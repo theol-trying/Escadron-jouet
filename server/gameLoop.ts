@@ -40,6 +40,13 @@ export function stepRoomTick(
     if (room.countdownTimer <= 0) {
       room.phase = 'playing';
       room.countdownTimer = 0;
+      // Everyone starts with a clean slate: no stale inputs, a normal time credit
+      for (const p of room.players.values()) {
+        p.inputQueue.length = 0;
+        p.dtBudget = 0;
+        p.idleTicks = 0;
+        p.extrapolated = 0;
+      }
       callbacks.emitRoomState(room);
     }
     return;

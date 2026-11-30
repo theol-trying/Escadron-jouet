@@ -290,7 +290,8 @@ export class RoomManager {
       const binding = this.socketToRoom.get(socket.id);
       if (!binding) return;
       const room = this.rooms.get(binding.roomCode);
-      if (!room || (room.phase !== 'playing' && room.phase !== 'countdown')) return;
+      // Planes only fly once the countdown is over: earlier inputs would pile up as lag
+      if (!room || room.phase !== 'playing') return;
       const player = room.players.get(binding.playerId);
       if (!player || player.isBot) return;
 
@@ -490,6 +491,8 @@ export class RoomManager {
       lastInput: null,
       idleRepeatTime: 0,
       dtBudget: 0.05,
+      idleTicks: 0,
+      extrapolated: 0,
       lastProcessedSeq: 0,
       kills: 0,
       crashes: 0,
@@ -754,6 +757,8 @@ export class RoomManager {
         lastInput: null,
         idleRepeatTime: 0,
         dtBudget: 0.05,
+        idleTicks: 0,
+        extrapolated: 0,
         lastProcessedSeq: 0,
         kills: 0,
         crashes: 0,

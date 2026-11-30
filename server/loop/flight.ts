@@ -34,8 +34,7 @@ function handleFlightContacts(
 
 /**
  * Flies one plane for this tick and returns the input it used (null when none). Bots: their AI.
- * Players: their queued inputs within an authoritative time budget (no speed or cooldown cheats);
- * with no input received, the last steering is held briefly (packet loss) then released.
+ * Players: their queued inputs (see stepHumanInputs).
  */
 export function stepPlayerFlight(
   room: ServerRoom,
@@ -60,83 +59,7 @@ export function stepPlayerFlight(
     );
     player.lastProcessedSeq = latestInput.seq;
   } else {
-    // Authoritative time budget prevents dt/packet-flood speed & cooldown cheats
-    player.dtBudget = Math.min(0.06, player.dtBudget + dt);
-
-    if (player.inputQueue.length > 0) {
-      let firedInTick = false;
-      let usedSecondaryInTick = false;
-      while (player.inputQueue.length > 0 && player.dtBudget >= 0.004) {
-        const inp = player.inputQueue.shift()!;
-        const reqDt = Math.min(0.05, Math.max(0.005, inp.dt));
-        const stepDt = Math.min(reqDt, player.dtBudget);
-        player.dtBudget -= stepDt;
-
-        const clampedInp: PlayerInputState = {
-          ...inp,
-          dt: stepDt,
-        };
-        const res = stepPlanePhysics(
-          player.sim,
-          clampedInp,
-          arch,
-          map,
-          room.elapsedTime,
-          room.destroyedColliderIds
-        );
-        player.lastProcessedSeq = clampedInp.seq;
-        player.lastInput = {
-          ...clampedInp,
-          fire: false,
-          useSecondary: false,
-          barrelRollDir: 0,
-        };
-        player.idleRepeatTime = 0;
-        if (clampedInp.fire) firedInTick = true;
-        if (clampedInp.useSecondary) usedSecondaryInTick = true;
-
-        handleFlightContacts(room, player, res, callbacks);
-        latestInput = clampedInp;
-      }
-      // Discard stale excess queue if client flooded inputs beyond budget
-      if (player.inputQueue.length > 6) {
-        player.inputQueue.splice(0, player.inputQueue.length - 6);
-      }
-      if (latestInput) {
-        latestInput = {
-          ...latestInput,
-          fire: firedInTick,
-          useSecondary: usedSecondaryInTick,
-        };
-      }
-    } else {
-      // Packet-loss smoothing: hold steering/throttle briefly (<=220ms) before returning to neutral
-      player.idleRepeatTime += dt;
-      const stepDt = Math.min(dt, player.dtBudget);
-      player.dtBudget = Math.max(0, player.dtBudget - stepDt);
-      const holdLast = player.lastInput !== null && player.idleRepeatTime <= 0.22;
-      latestInput = {
-        seq: player.lastProcessedSeq,
-        dt: stepDt > 0 ? stepDt : dt,
-        aimX: holdLast ? player.lastInput!.aimX : 0,
-        aimY: holdLast ? player.lastInput!.aimY : 0,
-        throttle: holdLast ? player.lastInput!.throttle : 0,
-        roll: holdLast ? player.lastInput!.roll : 0,
-        boost: holdLast ? player.lastInput!.boost : false,
-        fire: false,
-        useSecondary: false,
-        barrelRollDir: 0,
-      };
-      const res = stepPlanePhysics(
-        player.sim,
-        latestInput,
-        arch,
-        map,
-        room.elapsedTime,
-        room.destroyedColliderIds
-      );
-      handleFlightContacts(room, player, res, callbacks);
-    }
+    latestInput = stepHumanInputs(player, map, arch, dt, room, callbacks);
   }
 
   if (player.isBot && latestInput) {
@@ -151,6 +74,111 @@ export function stepPlayerFlight(
     handleFlightContacts(room, player, res, callbacks);
   }
   return latestInput;
+}
+
+/** Inputs a player may have waiting beyond the one being played (older ones are stale: dropped). */
+export const MAX_INPUT_BACKLOG = 2;
+/** Time credit a player may bank (s): enough for network jitter, too little to cheat with. */
+const MAX_TIME_CREDIT = 0.1;
+
+/**
+ * A player's queued inputs for this tick, within an authoritative time budget (no speed or cooldown
+ * cheats). Each input is played with its own dt, exactly like the client predicted it (the budget
+ * may go slightly negative and is paid back next ticks). The backlog never grows: stale inputs are
+ * dropped (their shots, items and rolls are kept). With nothing received, the plane waits one tick
+ * (jitter: the input is usually just late), then holds the last steering briefly (packet loss), and
+ * inputs arriving for moments already played that way are skipped.
+ */
+function stepHumanInputs(
+  player: ServerPlayer,
+  map: MapDefinition,
+  arch: PlaneArchetype,
+  dt: number,
+  room: ServerRoom,
+  callbacks: LoopCallbacks
+): PlayerInputState | null {
+  player.dtBudget = Math.min(MAX_TIME_CREDIT, player.dtBudget + dt);
+  const queue = player.inputQueue;
+  if (queue.length === 0) {
+    player.idleTicks++;
+    if (player.idleTicks < 2) return null; // probably just late: wait for it
+    player.idleRepeatTime += dt;
+    const stepDt = Math.max(0, Math.min(dt, player.dtBudget));
+    if (stepDt <= 0) return null;
+    player.dtBudget -= stepDt;
+    player.extrapolated += stepDt;
+    const holdLast = player.lastInput !== null && player.idleRepeatTime <= 0.22;
+    const held: PlayerInputState = {
+      seq: player.lastProcessedSeq,
+      dt: stepDt,
+      aimX: holdLast ? player.lastInput!.aimX : 0,
+      aimY: holdLast ? player.lastInput!.aimY : 0,
+      throttle: holdLast ? player.lastInput!.throttle : 0,
+      roll: holdLast ? player.lastInput!.roll : 0,
+      boost: holdLast ? player.lastInput!.boost : false,
+      fire: false,
+      useSecondary: false,
+      barrelRollDir: 0,
+    };
+    const res = stepPlanePhysics(player.sim, held, arch, map, room.elapsedTime, room.destroyedColliderIds);
+    handleFlightContacts(room, player, res, callbacks);
+    return held;
+  }
+
+  player.idleTicks = 0;
+  // One-off actions of the inputs we skip are carried to the next one played
+  const carry = { fire: false, useSecondary: false, barrelRollDir: 0 as -1 | 0 | 1 };
+  const skip = () => {
+    const old = queue.shift()!;
+    carry.fire ||= old.fire;
+    carry.useSecondary ||= old.useSecondary;
+    if (old.barrelRollDir !== 0) carry.barrelRollDir = old.barrelRollDir;
+    player.lastProcessedSeq = Math.max(player.lastProcessedSeq, old.seq);
+  };
+  // Late inputs for time already played by holding the last steering
+  while (queue.length > 1 && player.extrapolated > 0) {
+    player.extrapolated -= Math.min(0.05, Math.max(0.005, queue[0].dt));
+    skip();
+  }
+  player.extrapolated = 0;
+  // Backlog (burst after a stall, or a flooding client): keep only the freshest
+  while (queue.length > MAX_INPUT_BACKLOG + 1) skip();
+
+  let latest: PlayerInputState | null = null;
+  let firedInTick = false;
+  let usedSecondaryInTick = false;
+  while (queue.length > 0 && player.dtBudget > 0) {
+    const inp = queue.shift()!;
+    const played: PlayerInputState = {
+      ...inp,
+      dt: Math.min(0.05, Math.max(0.005, inp.dt)),
+      fire: inp.fire || carry.fire,
+      useSecondary: inp.useSecondary || carry.useSecondary,
+      barrelRollDir: inp.barrelRollDir !== 0 ? inp.barrelRollDir : carry.barrelRollDir,
+    };
+    carry.fire = false;
+    carry.useSecondary = false;
+    carry.barrelRollDir = 0;
+    player.dtBudget -= played.dt;
+    const res = stepPlanePhysics(player.sim, played, arch, map, room.elapsedTime, room.destroyedColliderIds);
+    player.lastProcessedSeq = played.seq;
+    player.lastInput = { ...played, fire: false, useSecondary: false, barrelRollDir: 0 };
+    player.idleRepeatTime = 0;
+    if (played.fire) firedInTick = true;
+    if (played.useSecondary) usedSecondaryInTick = true;
+    handleFlightContacts(room, player, res, callbacks);
+    latest = played;
+  }
+  // Out of time credit with actions still pending: they go with the next input
+  if (queue.length > 0 && (carry.fire || carry.useSecondary || carry.barrelRollDir !== 0)) {
+    queue[0] = {
+      ...queue[0],
+      fire: queue[0].fire || carry.fire,
+      useSecondary: queue[0].useSecondary || carry.useSecondary,
+      barrelRollDir: queue[0].barrelRollDir !== 0 ? queue[0].barrelRollDir : carry.barrelRollDir,
+    };
+  }
+  return latest ? { ...latest, fire: firedInTick, useSecondary: usedSecondaryInTick } : null;
 }
 
 /** Fires the primary gun (cooldown and overheating permitting). */

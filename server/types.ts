@@ -110,6 +110,9 @@ export interface ServerPlayer {
   lastInput: PlayerInputState | null;
   idleRepeatTime: number;
   dtBudget: number;
+  /** Ticks in a row with no input received, and time played by holding the last steering meanwhile */
+  idleTicks: number;
+  extrapolated: number;
   lastProcessedSeq: number;
   kills: number;
   deaths: number;

@@ -301,8 +301,10 @@ export function useFlightInput(deps: FlightInputDeps): void {
       engine.inputState.roll = roll;
       engine.inputState.boost = boost || touch.boost;
       engine.inputState.fire = fire || touch.fire;
+      // The countdown: planes wait on the starting line (nothing simulated, nothing sent)
+      if (currentRoom.phase !== 'playing') return;
 
-      const canControl = currentRoom.phase === 'playing' && !pausedRef.current && !engine.isReplaying();
+      const canControl = !pausedRef.current && !engine.isReplaying();
       const socket = getSocket();
       engine.stepAndSendInput(
         dt,

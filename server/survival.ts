@@ -92,6 +92,8 @@ function makeEnemy(kind: 'fly' | 'drone', id: string, nickname: string): ServerP
     lastInput: null,
     idleRepeatTime: 0,
     dtBudget: 0.05,
+    idleTicks: 0,
+    extrapolated: 0,
     lastProcessedSeq: 0,
     kills: 0,
     crashes: 0,

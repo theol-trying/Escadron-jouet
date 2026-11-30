@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { quatFromYaw } from '../shared/flightPhysics';
+import { quatFromYaw, stepPlanePhysics } from '../shared/flightPhysics';
 import { PLANE_ARCHETYPES } from '../shared/planes';
 import type { KillFeedEntry, PlayerInputState } from '../shared/types';
 import { MAPS } from '../shared/maps/index';
@@ -62,6 +62,8 @@ function makePlayer(id: string, overrides: Partial<ServerPlayer> = {}): ServerPl
     lastInput: null,
     idleRepeatTime: 0,
     dtBudget: 0,
+    idleTicks: 0,
+    extrapolated: 0,
     lastProcessedSeq: 0,
     kills: 0,
     crashes: 0,
@@ -174,10 +176,71 @@ test('stepRoomTick smooths single dropped packet without snapping steering to ze
   stepRoomTick(room, dt, cb);
   const yawAfterInput = Math.hypot(p.sim.qx, p.sim.qy, p.sim.qz);
 
-  // Next tick has empty inputQueue (transient drop) -> should hold last aimX for <=220ms
+  // First empty tick: the input is probably just late, the plane waits for it
+  stepRoomTick(room, dt, cb);
+  assert.equal(Math.hypot(p.sim.qx, p.sim.qy, p.sim.qz), yawAfterInput);
+  // Still nothing: packet loss, the last steering is held (<=220 ms) instead of snapping to zero
   stepRoomTick(room, dt, cb);
   const yawAfterDrop = Math.hypot(p.sim.qx, p.sim.qy, p.sim.qz);
-  assert.ok(yawAfterDrop > yawAfterInput, 'steering should continue smoothly across 1 dropped packet');
+  assert.ok(yawAfterDrop > yawAfterInput, 'steering should continue smoothly across dropped packets');
+});
+
+/** The client's own prediction: every input played in order with its own dt. */
+function predict(start: ServerPlayer['sim'], inputs: PlayerInputState[], map = MAPS.bathroom): ServerPlayer['sim'] {
+  const sim = { ...start };
+  for (const inp of inputs) stepPlanePhysics(sim, inp, PLANE_ARCHETYPES.plastic_jet, map, 5, new Set());
+  return sim;
+}
+
+test('inputs: arriving irregularly (0, 2, 0, 2… per tick), the server plays exactly what the client predicted', () => {
+  const p = makePlayer('jitter');
+  const room = makeRoom([p]);
+  room.settings.mapId = 'bathroom';
+  const start = { ...p.sim };
+  const inputs = Array.from({ length: 30 }, (_, i) =>
+    makeInput(i + 1, i % 3 === 0 ? 0.036 : 1 / 30, { aimX: Math.sin(i * 0.3) * 0.6, throttle: 0.5 })
+  );
+  const cb = makeCallbacks();
+  for (let tick = 0; tick < 30; tick++) {
+    if (tick % 2 === 1) p.inputQueue.push(inputs[tick - 1], inputs[tick]);
+    stepRoomTick(room, 1 / 30, cb);
+  }
+  stepRoomTick(room, 1 / 30, cb);
+  assert.equal(p.lastProcessedSeq, 30, 'every input played, none left waiting');
+  const ref = predict(start, inputs);
+  const gap = Math.hypot(p.sim.x - ref.x, p.sim.y - ref.y, p.sim.z - ref.z);
+  assert.ok(gap < 0.01, `server and client agree (gap ${gap.toFixed(3)} cm)`);
+});
+
+test('inputs: after a stall, the backlog is dropped at once (no lasting lag) and its shots are kept', () => {
+  const p = makePlayer('stall');
+  const room = makeRoom([p]);
+  room.settings.mapId = 'bathroom';
+  const cb = makeCallbacks();
+  // 300 ms without anything, then everything arrives at once (a shot in the middle)
+  for (let tick = 0; tick < 9; tick++) stepRoomTick(room, 1 / 30, cb);
+  for (let i = 1; i <= 9; i++) p.inputQueue.push(makeInput(i, 1 / 30, { throttle: 1, fire: i === 3 }));
+  const shotsBefore = room.projectiles.length;
+  stepRoomTick(room, 1 / 30, cb);
+  assert.ok(room.projectiles.length > shotsBefore, 'the shot of a skipped input still fires');
+  // Then one input per tick: the server stays within 2 inputs of the client
+  for (let i = 10; i <= 40; i++) {
+    p.inputQueue.push(makeInput(i, 1 / 30, { throttle: 1 }));
+    stepRoomTick(room, 1 / 30, cb);
+    assert.ok(i - p.lastProcessedSeq <= 2, `lag ${i - p.lastProcessedSeq} inputs at ${i}`);
+  }
+});
+
+test('countdown: inputs are not stored while planes wait, everyone starts with a clean queue', () => {
+  const p = makePlayer('ready');
+  const room = makeRoom([p]);
+  room.phase = 'countdown';
+  room.countdownTimer = 0.02;
+  p.inputQueue.push(makeInput(1, 1 / 30), makeInput(2, 1 / 30));
+  stepRoomTick(room, 1 / 30, makeCallbacks());
+  assert.equal(room.phase, 'playing');
+  assert.equal(p.inputQueue.length, 0);
+  assert.equal(p.dtBudget, 0);
 });
 
 test('glue_mine expires cleanly when ttl reaches zero', () => {
