@@ -640,6 +640,7 @@ export class ThreeGameEngine {
           [...own.map((c) => new THREE.Color(c).getHex()), 0xfacc15, 0x38bdf8, 0xf472b6, 0x22c55e, 0xffffff],
           70
         );
+        soundEngine.playConfetti(isLocal ? undefined : { x: pData.x, y: pData.y, z: pData.z });
         soundEngine.playPopExplosion(isLocal ? undefined : { x: pData.x, y: pData.y, z: pData.z });
         if (isLocal) {
           this.cameraRig.shake(0.75);
@@ -682,6 +683,7 @@ export class ThreeGameEngine {
             this.glow.flash(cfg.x, cfg.y, cfg.z, cfg.radius * 2.2, 0xffe4a0, 0.35, 0.7);
             this.glow.shockwave(cfg.x, cfg.y, cfg.z, cfg.radius * 1.6, 0xffffff, 0.4);
             this.confetti.burst(cfg.x, cfg.y, cfg.z, Math.round(36 * this.profile.effects), DebrisField.colorsOf(group), 55);
+            soundEngine.playConfetti({ x: cfg.x, y: cfg.y, z: cfg.z });
           }
           soundEngine.playPropBreak(cfg ? { x: cfg.x, y: cfg.y, z: cfg.z } : undefined);
         }
@@ -1008,12 +1010,14 @@ export class ThreeGameEngine {
     const c = roomContact(this.currentMap, p.x, p.y, p.z, r, t, this.destroyedColliderIds, this.frameMoving);
     if (c) {
       this.sparks.scrape(c.x, c.y, c.z, c.nx, c.ny, c.nz, this._vel.x, this._vel.y, this._vel.z, 1 + Math.round(4 * this.profile.effects));
+      soundEngine.playScrape(pv.id, c);
       this.glow.flash(c.x, c.y, c.z, 3.5, 0xffc46b, 0.12, 0.4);
       this.sparkCooldown.set(pv.id, 0.05);
       return;
     }
     if (inSprinklerSpray(this.currentMap, p.x, p.y, p.z, t)) {
       this.pool.spawnBurst(p.x, p.y, p.z, 2 + Math.round(4 * this.profile.effects), [0x7dd3fc, 0xe0f2fe, 0xffffff], 34, 0.55, 70, 0.45);
+      soundEngine.playSplash(pv.id, { x: p.x, y: p.y, z: p.z });
       this.sparkCooldown.set(pv.id, 0.07);
     }
   }
@@ -1255,6 +1259,8 @@ export class ThreeGameEngine {
       this._listenUp.y,
       this._listenUp.z
     );
+    // Room sounds (background, furniture, train, cat…) on the room clock
+    soundEngine.updateRoom(this.currentMap, this.latestSnapshot?.mapEventTime ?? this.elapsedTime, dt);
 
     if (!this.hudCallback) return;
     const sim = this.localSim;

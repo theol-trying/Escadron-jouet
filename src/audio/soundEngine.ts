@@ -1,4 +1,6 @@
 import type { PlaneId, PowerUpId } from '../../shared/types';
+import type { MapDefinition } from '../../shared/maps/types';
+import { RoomSoundscape } from './roomSoundscape';
 import { EARSHOT, spatialModel } from './spatialMix';
 
 export interface AudioSettings {
@@ -79,7 +81,10 @@ class SoundEngine {
   private engineVoice: EngineVoice | null = null;
   private enginePlane: PlaneId | null = null;
   private flightActive = false;
-  private ambienceTimer: number | null = null;
+  /** Sounds of the room we fly in (background, furniture, train, cat…), see roomSoundscape.ts */
+  private room: RoomSoundscape | null = null;
+  /** Effects that may repeat fast (sparks, crackles): when each may sound again */
+  private readonly lastPlayed = new Map<string, number>();
   private unlockListeners: Array<() => void> = [];
   private settings: AudioSettings = loadAudioSettings();
 
@@ -209,9 +214,9 @@ class SoundEngine {
    * panner — HRTF for the few nearest sounds, the cheap equal-power panner otherwise
    * (src/audio/spatialMix.ts). The panner is released once the sound is over.
    */
-  private output(pos: SoundPos | undefined, dur: number): AudioNode | null {
-    if (!this.ctx || !this.sfxGain) return null;
-    if (!pos) return this.sfxGain;
+  private output(pos: SoundPos | undefined, dur: number, bus: GainNode | null = this.sfxGain): AudioNode | null {
+    if (!this.ctx || !bus) return null;
+    if (!pos) return bus;
     const lp = this.listenerPos;
     const model = spatialModel(Math.hypot(pos.x - lp.x, pos.y - lp.y, pos.z - lp.z), this.hrtfVoices);
     if (!model) return null;
@@ -228,7 +233,7 @@ class SoundEngine {
     } else {
       (p as unknown as { setPosition: (x: number, y: number, z: number) => void }).setPosition(pos.x, pos.y, pos.z);
     }
-    p.connect(this.sfxGain);
+    p.connect(bus);
     if (model === 'HRTF') this.hrtfVoices++;
     globalThis.setTimeout(() => {
       p.disconnect();
@@ -245,9 +250,10 @@ class SoundEngine {
     gain: number,
     dur: number,
     pos?: SoundPos,
-    delay = 0
+    delay = 0,
+    bus: GainNode | null = this.sfxGain
   ): void {
-    const out = this.output(pos, delay + dur);
+    const out = this.output(pos, delay + dur, bus);
     if (!this.ctx || !out) return;
     const t = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
@@ -271,9 +277,10 @@ class SoundEngine {
     gain: number,
     dur: number,
     pos?: SoundPos,
-    q = 1.2
+    q = 1.2,
+    bus: GainNode | null = this.sfxGain
   ): void {
-    const out = this.output(pos, dur);
+    const out = this.output(pos, dur, bus);
     if (!this.ctx || !out || !this.noiseBuffer) return;
     const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
@@ -500,12 +507,6 @@ class SoundEngine {
       this.enginePlane = planeId;
     }
 
-    if (this.ambienceTimer === null) {
-      // Gentle toy-room clock tick ambience
-      this.ambienceTimer = window.setInterval(() => {
-        this.playClockTick();
-      }, 1000);
-    }
   }
 
   public stopFlightAudio(): void {
@@ -513,10 +514,37 @@ class SoundEngine {
     if (this.engineVoice && this.ctx) {
       this.engineVoice.silence(this.ctx.currentTime);
     }
-    if (this.ambienceTimer !== null) {
-      clearInterval(this.ambienceTimer);
-      this.ambienceTimer = null;
+    this.room?.stop();
+    this.room = null;
+  }
+
+  /**
+   * Room sounds, every frame while flying: `time` is the room clock (same as the server), so the
+   * train, the sprinkler and the cat are heard exactly where they are seen.
+   */
+  public updateRoom(map: MapDefinition, time: number, dt: number): void {
+    if (!this.flightActive || !this.ctx || !this.ambienceGain || !this.noiseBuffer) return;
+    if (!this.room) {
+      const ambience = this.ambienceGain;
+      this.room = new RoomSoundscape({
+        ctx: this.ctx,
+        ambience,
+        noise: this.noiseBuffer,
+        blip: (type, f0, f1, gain, dur, pos, delay = 0) => this.blip(type, f0, f1, gain * 1.5, dur, pos, delay, ambience),
+        noiseBurst: (type, f0, f1, gain, dur, pos, q = 1.2) => this.noiseBurst(type, f0, f1, gain * 1.5, dur, pos, q, ambience),
+        catSwipe: (pos) => this.playCatSwipe(pos),
+      });
     }
+    this.room.update(map, time, dt);
+  }
+
+  /** True at most every `gap` seconds for a given key (rate limit for fast-repeating effects). */
+  private allow(key: string, gap: number): boolean {
+    if (!this.ctx) return false;
+    const now = this.ctx.currentTime;
+    if (now - (this.lastPlayed.get(key) ?? -1) < gap) return false;
+    this.lastPlayed.set(key, now);
+    return true;
   }
 
   public updateEnginePitch(speedRatio: number, alive: boolean, boosting: boolean): void {
@@ -527,22 +555,6 @@ class SoundEngine {
       return;
     }
     this.engineVoice.update(Math.max(0, Math.min(1, speedRatio)), boosting, t);
-  }
-
-  private playClockTick(): void {
-    if (!this.ctx || !this.ambienceGain || this.settings.muted) return;
-    const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(1100, t);
-    osc.frequency.exponentialRampToValueAtTime(420, t + 0.025);
-    g.gain.setValueAtTime(0.05, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
-    osc.connect(g);
-    g.connect(this.ambienceGain);
-    osc.start(t);
-    osc.stop(t + 0.035);
   }
 
   // ── One-shot effects (optional `pos` = heard from that point in the room) ────────────────────
@@ -638,6 +650,72 @@ class SoundEngine {
     } else {
       this.blip('triangle', 440, 880, 0.16, 0.22, pos);
     }
+  }
+
+  /** A plane scraping a wall or a piece of furniture: gritty metallic scratch. */
+  public playScrape(key: string, pos?: SoundPos): void {
+    if (!this.allow('scrape:' + key, 0.09)) return;
+    this.noiseBurst('highpass', 3800 + Math.random() * 1500, 2200, 0.09, 0.12, pos, 1.4);
+    this.blip('square', 1900 + Math.random() * 700, 900, 0.025, 0.06, pos);
+  }
+
+  /** Explosion turning into plastic confetti: party-popper pop and a flutter of paper. */
+  public playConfetti(pos?: SoundPos): void {
+    this.blip('sine', 260, 120, 0.12, 0.08, pos);
+    this.noiseBurst('bandpass', 5200, 2600, 0.06, 0.9, pos, 2.5);
+  }
+
+  /** A part breaking off a damaged plane: little plastic crack and clatter. */
+  public playPartBreak(pos?: SoundPos): void {
+    this.blip('square', 1500, 600, 0.06, 0.05, pos);
+    this.blip('triangle', 700, 350, 0.06, 0.08, pos, 0.04);
+    this.noiseBurst('bandpass', 3000, 1200, 0.05, 0.18, pos, 2);
+  }
+
+  /** Burning engine: a few crackles now and then. */
+  public playFireCrackle(key: string, pos?: SoundPos): void {
+    if (!this.allow('fire:' + key, 0.18 + Math.random() * 0.25)) return;
+    this.noiseBurst('highpass', 2500 + Math.random() * 2000, 1500, 0.045, 0.05, pos, 0.8);
+  }
+
+  /** A plane through the sprinkler's jet: water splashing on it. */
+  public playSplash(key: string, pos?: SoundPos): void {
+    if (!this.allow('splash:' + key, 0.25)) return;
+    this.noiseBurst('bandpass', 1800, 900, 0.08, 0.28, pos, 0.9);
+    this.blip('sine', 900, 1500, 0.025, 0.06, pos);
+  }
+
+  /** The giant cat swats: a « miaou » and the whoosh of its paw. */
+  public playCatSwipe(pos?: SoundPos): void {
+    if (!this.allow('cat', 1)) return;
+    if (Math.random() < 0.55) {
+      // Meow: a vowel-like sweep (sawtooth through a moving band)
+      const out = this.output(pos, 0.7);
+      if (this.ctx && out) {
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(420, t);
+        osc.frequency.linearRampToValueAtTime(640, t + 0.18);
+        osc.frequency.linearRampToValueAtTime(380, t + 0.6);
+        const f = this.ctx.createBiquadFilter();
+        f.type = 'bandpass';
+        f.Q.value = 3;
+        f.frequency.setValueAtTime(900, t);
+        f.frequency.linearRampToValueAtTime(1600, t + 0.2);
+        f.frequency.linearRampToValueAtTime(700, t + 0.6);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0008, t);
+        g.gain.exponentialRampToValueAtTime(0.16, t + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.65);
+        osc.connect(f);
+        f.connect(g);
+        g.connect(out);
+        osc.start(t);
+        osc.stop(t + 0.7);
+      }
+    }
+    this.noiseBurst('bandpass', 500, 1400, 0.12, 0.35, pos, 1.1);
   }
 
   public playVacuumAlert(): void {

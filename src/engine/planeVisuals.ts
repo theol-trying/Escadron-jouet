@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PaintId, PlaneId, SnapshotPlane, StickerId } from '../../shared/types';
 import type { ActivePlaneVisual } from './engineTypes';
+import { soundEngine } from '../audio/soundEngine';
 import type { FallingParts } from './fallingParts';
 import type { GlowFx } from './glowFx';
 import type { ParticleAndProjectilePool } from './particlePool';
@@ -146,6 +147,7 @@ function updateDetachedParts(pv: ActivePlaneVisual, latest: SnapshotPlane, maxHp
       part.getWorldPosition(_rear);
       fx.glow.flash(_rear.x, _rear.y, _rear.z, 6, 0xffc46b, 0.25, 0.8);
       fx.pool.spawnBurst(_rear.x, _rear.y, _rear.z, 6, [0xfacc15, 0xffffff, 0xf97316], 30, 0.7, 30, 0.35);
+      soundEngine.playPartBreak({ x: _rear.x, y: _rear.y, z: _rear.z });
     }
     part.visible = false;
   }
@@ -213,6 +215,7 @@ export function animatePlaneVisual(
       const flicker = 0.7 + 0.3 * Math.sin(elapsedTime * 31 + pv.interpPos.x) * Math.sin(elapsedTime * 17);
       fx.glow.add(_rear.x, _rear.y, _rear.z, 4.5 * flicker, 0xff7a1a, 0.9);
       fx.glow.add(_rear.x, _rear.y, _rear.z, 2, 0xfff1b0, 0.8 * flicker);
+      soundEngine.playFireCrackle(pv.id, { x: _rear.x, y: _rear.y, z: _rear.z });
     }
   }
   pv.prevQuat.copy(pv.interpQuat);
