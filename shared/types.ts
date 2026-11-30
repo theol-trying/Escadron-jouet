@@ -342,6 +342,8 @@ export interface ClientToServerEvents {
   'room:updateCosmetics': (cosmetics: PlayerCosmetics) => void;
   'room:startMatch': () => void;
   'room:playAgain': () => void;
+  /** Host, after a match: back to the room's lobby (change room, mode, bots, planes) without losing anyone */
+  'room:backToLobby': () => void;
   'game:input': (input: PlayerInputState) => void;
   'net:ping': (clientSentAt: number, ack: (clientSentAt: number) => void) => void;
   /** Quick message 0..3 (« Bien joué ! », « Oups ! »…; texts in src/i18n/fr.ts) */

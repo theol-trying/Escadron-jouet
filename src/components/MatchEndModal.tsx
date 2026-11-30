@@ -10,6 +10,8 @@ interface MatchEndModalProps {
   /** Paints / stickers this match just unlocked */
   newUnlocks?: UnlockedItem[];
   onPlayAgain: () => void;
+  /** Host: back to the lobby (change room, mode, bots, planes) */
+  onBackToLobby: () => void;
   onLeaveToMenu: () => void;
 }
 
@@ -26,6 +28,7 @@ export function MatchEndModal({
   localPlayerId,
   newUnlocks = [],
   onPlayAgain,
+  onBackToLobby,
   onLeaveToMenu,
 }: MatchEndModalProps) {
   const isHost = Boolean(room.players.find((p) => p.id === localPlayerId)?.isHost);
@@ -166,6 +169,16 @@ export function MatchEndModal({
           >
             {FR.hud.quitToMenu}
           </button>
+          {!isHost && <p className="mr-auto self-center text-sm font-semibold text-slate-500">{FR.hud.hostDecides}</p>}
+          {isHost && (
+            <button
+              type="button"
+              onClick={onBackToLobby}
+              className="toy-btn rounded-xl bg-sky-300 px-5 py-3 text-sm font-extrabold text-slate-950"
+            >
+              {FR.hud.backToLobby}
+            </button>
+          )}
           {isHost && (
             <button
               type="button"

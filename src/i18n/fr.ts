@@ -391,6 +391,7 @@ export const FR = {
     nextRoundSoon: 'Prochaine manche dans un instant…',
     podiumTitle: 'Podium final',
     playAgain: 'Rejouer',
+    hostDecides: 'L’hôte choisit : rejouer tout de suite ou revenir au salon…',
     backToLobby: 'Retour au salon',
     vacuumWarning: 'L’aspirateur arrive !',
     vacuumDangerSub: 'Reste près du centre et évite le tuyau géant !',

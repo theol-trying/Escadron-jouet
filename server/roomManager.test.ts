@@ -401,3 +401,47 @@ test('quick messages: relayed to the room with the sender, invalid or too freque
     rm.dispose();
   }
 });
+
+test('after a match the host can go back to the lobby: same room and pilots, settings and planes can change', () => {
+  const { rm, connect } = createHarness();
+  try {
+    const host = connect('h1');
+    const friend = connect('f1');
+    let joined: { ok: boolean; room?: RoomState; playerId?: string } = { ok: false };
+    host.trigger(
+      'room:join',
+      { mode: 'create', nickname: 'Hote', cosmetics: { planeId: 'plastic_jet', paintId: 'red', stickerId: 'star' }, sessionToken: 'tok_h', isPrivate: true },
+      (res: typeof joined) => (joined = res)
+    );
+    assert.ok(joined.ok && joined.room);
+    const code = joined.room!.code;
+    let friendJoined: { ok: boolean; playerId?: string } = { ok: false };
+    friend.trigger(
+      'room:join',
+      { mode: 'join', roomCode: code, nickname: 'Ami', cosmetics: { planeId: 'foam_glider', paintId: 'blue', stickerId: 'star' }, sessionToken: 'tok_f' },
+      (res: typeof friendJoined) => (friendJoined = res)
+    );
+    assert.ok(friendJoined.ok);
+    const room = (rm as unknown as { rooms: Map<string, { phase: string; settings: { mapId: string }; players: Map<string, { isBot: boolean; cosmetics: { planeId: string } }> }> }).rooms.get(code)!;
+    host.trigger('room:startMatch');
+    assert.notEqual(room.phase, 'lobby');
+    room.phase = 'match_end';
+
+    // Only the host decides
+    friend.trigger('room:backToLobby');
+    assert.equal(room.phase, 'match_end');
+    host.trigger('room:backToLobby');
+    assert.equal(room.phase, 'lobby');
+    assert.equal(Array.from(room.players.values()).filter((p) => !p.isBot).length, 2, 'nobody lost');
+
+    // Back in the lobby: the host changes the room, the friend changes plane, and they launch again
+    host.trigger('room:updateSettings', { mapId: 'garage' });
+    assert.equal(room.settings.mapId, 'garage');
+    friend.trigger('room:updateCosmetics', { planeId: 'paper_plane', paintId: 'blue', stickerId: 'star' });
+    assert.equal(room.players.get(friendJoined.playerId!)!.cosmetics.planeId, 'paper_plane');
+    host.trigger('room:startMatch');
+    assert.equal(room.phase, 'countdown');
+  } finally {
+    rm.dispose();
+  }
+});

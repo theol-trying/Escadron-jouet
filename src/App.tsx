@@ -262,6 +262,12 @@ export default function App() {
     getSocket().emit('room:playAgain');
   };
 
+  const handleBackToLobby = () => {
+    soundEngine.playUiClick();
+    setErrorMessage(null);
+    getSocket().emit('room:backToLobby');
+  };
+
   const handleChangeAudio = (partial: Partial<AudioSettings>) => {
     setAudioSettings((prev) => {
       const next = { ...prev, ...partial };
@@ -389,6 +395,7 @@ export default function App() {
           localPlayerId={localPlayerId}
           newUnlocks={newUnlocks}
           onPlayAgain={handlePlayAgain}
+          onBackToLobby={handleBackToLobby}
           onLeaveToMenu={handleLeaveRoom}
         />
       )}

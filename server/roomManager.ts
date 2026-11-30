@@ -265,6 +265,17 @@ export class RoomManager {
       this.startMatch(room);
     });
 
+    socket.on('room:backToLobby', () => {
+      if (!this.checkRateLimit(socket.id, 'control')) return;
+      const binding = this.socketToRoom.get(socket.id);
+      if (!binding) return;
+      const room = this.rooms.get(binding.roomCode);
+      if (!room || room.phase !== 'match_end') return;
+      const player = room.players.get(binding.playerId);
+      if (!player || !player.isHost) return;
+      this.returnToLobby(room);
+    });
+
     socket.on('chat:quick', (index) => {
       if (!this.checkRateLimit(socket.id, 'control')) return;
       if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= QUICK_MESSAGE_COUNT) return;
@@ -779,6 +790,30 @@ export class RoomManager {
     if (room.settings.mode === 'last_plane_teams') {
       rebalanceBotTeams(Array.from(room.players.values()));
     }
+  }
+
+  /**
+   * After a match: the room goes back to its lobby with everyone in it, so the host can change the
+   * room, mode or bots and each pilot their plane, then launch again (same code, nobody to re-invite).
+   */
+  private returnToLobby(room: ServerRoom): void {
+    removeEnemies(room);
+    room.phase = 'lobby';
+    room.projectiles.length = 0;
+    room.secondaryProjectiles.length = 0;
+    room.powerUps.length = 0;
+    room.suddenDeath = false;
+    room.suddenDeathElapsed = 0;
+    room.countdownTimer = 0;
+    room.roundEndTimer = 0;
+    room.rewindHistory.length = 0;
+    for (const p of room.players.values()) {
+      p.inputQueue.length = 0;
+      p.idleTicks = 0;
+      p.extrapolated = 0;
+    }
+    this.syncBots(room);
+    this.broadcastRoomState(room);
   }
 
   private startMatch(room: ServerRoom): void {
