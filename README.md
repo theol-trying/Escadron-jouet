@@ -77,6 +77,8 @@ et qui **donne des coups de patte** à ceux qui passent devant lui), ou le coura
   cours, puis on rejoint le combat à la suivante ; en course et au roi du ciel, on vole tout de suite).
 - **Salon privé** : un code à 5 lettres. Le bouton **Inviter** partage (ou copie) un lien `…/?salon=CODE` qui fait
   rejoindre directement.
+- **En fin de match**, l’hôte choisit **Rejouer** (mêmes réglages) ou **Retour au salon** : tout le monde y revient
+  ensemble pour changer de pièce, de mode, de bots ou d’avion, sans recréer de salon.
 
 ### Progression
 
@@ -148,7 +150,8 @@ Dans **Paramètres** (enregistrés dans le navigateur) :
 Style dessin animé : contours noirs d’épaisseur égale sur tous les jouets, halos autour des balles traçantes et des
 explosions, traits de vitesse au turbo. Les pièces ont des rayons de soleil par les fenêtres (et la lucarne du grenier)
 avec de la poussière qui flotte dedans, des coins plus sombres, du bois veiné, du carrelage émaillé et, au jardin, de
-l’herbe qui ondule au vent et l’arroseur qui projette de vraies gouttes. Les avions abîmés fument de plus en plus,
+l’herbe qui ondule au vent et l’arroseur qui projette de vraies gouttes. Chaque pièce a sa propre lumière du jour
+(soleil qui entre par sa fenêtre, ombres dans le même sens que les rayons) et ses lampes s’éteignent pendant la panne. Les avions abîmés fument de plus en plus,
 perdent des morceaux et prennent feu ; leurs gouvernes bougent quand ils manœuvrent. Les explosions finissent en
 confettis de plastique, et un avion qui frôle un mur fait des étincelles.
 

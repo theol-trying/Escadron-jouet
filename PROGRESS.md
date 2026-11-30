@@ -93,7 +93,21 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
         essaie le niveau au-dessus s'il y a de la marge (gardé s'il tient, sinon interdit pour cette carte) ;
         mémoire ej_auto_quality ; herbe/rayons reconstruits au prochain moment calme (setMode).
 
-➜ REPRENDRE ICI (30/11) : rien en cours. 7 pièces, 6 avions, 5 modes + Premier vol ; 133 tests.
+19. [x] Correctifs (30/11), un commit poussé chacun :
+        - [x] retard de commandes après le compte à rebours (rien simulé/envoyé en countdown, files vidées au
+              départ, chaque commande avec son dt, retard borné à 2 commandes en gardant tirs/objets/tonneaux,
+              attente d'un tick avant d'extrapoler) — server/loop/flight.ts stepHumanInputs, tests gameLoop
+        - [x] billes et objets testés sur tout leur trajet (segmentHitsCollider) contre décor + train, mobile,
+              chat et sa patte
+        - [x] bots : restent dans le cercle de l'aspirateur, s'écartent de la buse vers le milieu, évitent le chat ;
+              demi-tour franc quand la cible est derrière
+        - [x] « Retour au salon » en fin de match (room:backToLobby, hôte)
+        - [x] soleil propre à chaque pièce (src/engine/maps/roomLighting.ts), lampes des pièces éteintes en panne
+        - [x] Auto ne baisse plus quand seul le navigateur ralentit ; bois moins noueux
+        Reste de la liste des défauts : robustesse serveur (exception d'un salon → tout tombe ; déploiement qui
+        disperse les joueurs).
+
+➜ REPRENDRE ICI (30/11) : rien en cours. 7 pièces, 6 avions, 5 modes + Premier vol ; 142 tests.
 
 Pistes (30/11, revue par 5 agents : jeu, graphismes, multijoueur, technique, contenu) — rien n'est lancé :
   Défauts réels vérifiés :
