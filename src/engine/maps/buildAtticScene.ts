@@ -267,6 +267,7 @@ export function buildAtticScene(scene: THREE.Scene, maxAniso: number, opts: Scen
     cameraColliders,
     destructibleGroups,
     powerUpZoneRings,
+    roomLights: [{ light: bulbLight, base: bulbLight.intensity }],
     updateAnimations: (elapsedTime: number, dt: number) => {
       for (const f of roomFx) f.update(elapsedTime);
       // The bulb sways gently on its cord

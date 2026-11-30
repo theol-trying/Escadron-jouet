@@ -64,6 +64,7 @@ import {
 } from '../settings/graphicsQuality';
 import { AutoQualityController, autoStartLevel, loadAutoMemory, saveAutoMemory } from '../settings/autoQuality';
 import { setOutlinePixelScale, setRoomOutlinesVisible } from './toonMaterials';
+import { roomLighting } from './maps/roomLighting';
 import { TitleTour } from './titleTour';
 import { RaceGhostRunner } from './raceGhost';
 import { REPLAY_AFTER_MS, REPLAY_BEFORE_MS, ReplayBuffer } from './replayBuffer';
@@ -132,6 +133,7 @@ export class ThreeGameEngine {
   /** Room events: lights dimmed during a blackout, the giant cat */
   private lights: Array<{ light: THREE.Light; base: number }>;
   private sun: THREE.DirectionalLight;
+  private hemi: THREE.HemisphereLight;
   private lightLevel = 1;
   /** « Qualité graphique »: what the 3D view draws and how finely */
   private profile: GraphicsProfile;
@@ -296,6 +298,8 @@ export class ThreeGameEngine {
     const roomLights = addRoomLights(this.scene, this.isSoftwareGl, this.profile);
     this.lights = roomLights.lights;
     this.sun = roomLights.sun;
+    this.hemi = roomLights.hemi;
+    this.applyRoomLighting('desk');
     this.cat = new CatVisual(this.scene);
 
     // Build initial 3D world
@@ -457,10 +461,27 @@ export class ThreeGameEngine {
     }
   }
 
+  /** Each room's daylight: sun direction (shadows agree with the light shafts), colours, strength. */
+  private applyRoomLighting(mapId: MapId): void {
+    const L = roomLighting(mapId);
+    const d = this._v1.set(L.sunDir[0], L.sunDir[1], L.sunDir[2]).normalize();
+    this.sun.position.copy(d).multiplyScalar(-340 * ARENA_SCALE);
+    this.sun.target.position.set(0, 0, 0);
+    this.sun.color.setHex(L.sunColor);
+    this.hemi.color.setHex(L.skyColor);
+    this.hemi.groundColor.setHex(L.groundColor);
+    for (const l of this.lights) {
+      if (l.light === this.sun) l.base = L.sunIntensity;
+      else if (l.light === this.hemi) l.base = L.hemiIntensity;
+      l.light.intensity = l.base * this.lightLevel;
+    }
+  }
+
   private applyMapScene(mapId: MapId): void {
     this.roomQualityStale = false;
     this.mapHandles.dispose();
     this.mapHandles = this.buildMapScene(mapId);
+    this.applyRoomLighting(mapId);
     this.scene.background = new THREE.Color(this.currentMap.skyColor);
     this.scene.fog = roomFog(mapId, this.currentMap.fogColor);
     if (!this.isSoftwareGl) {
@@ -486,6 +507,9 @@ export class ThreeGameEngine {
     const target = ev?.kind === 'blackout' ? 0.16 : 1;
     this.lightLevel += (target - this.lightLevel) * Math.min(1, dt * 4);
     for (const l of this.lights) l.light.intensity = l.base * this.lightLevel;
+    // The room's own lamps go out too (bedside lamp, bulb, neon tubes)
+    for (const l of this.mapHandles.roomLights ?? []) l.light.intensity = l.base * this.lightLevel;
+    this.mapHandles.setPower?.(this.lightLevel);
 
     let fridgeOpening = false;
     if (this.currentMapId === 'kitchen' && this.mode === 'playing') {

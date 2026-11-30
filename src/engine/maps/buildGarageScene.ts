@@ -255,7 +255,7 @@ export function buildGarageScene(scene: THREE.Scene, maxAniso: number, opts: Sce
     addBeam(x0, 214, -80, x0 + 120, 214, -80, 4, neonMat, rootGroup, false);
     const l = new THREE.PointLight(0xf0f9ff, 0.55, 380, 1.2);
     l.position.set(x0 + 60, 200, -80);
-    rootGroup.add(l);
+    kit.lamp(l);
   }
 
   // Overhead door: street through the opening, the panel lowered half way, rails under the ceiling
@@ -271,11 +271,7 @@ export function buildGarageScene(scene: THREE.Scene, maxAniso: number, opts: Sce
     addBeam(x, 214, 185, x, 214, 60, 2, darkSteelMat);
     addBox(x - 4, 0, 182, x + 4, 110, 186, darkSteelMat, rootGroup, false, false);
   }
-  // Sunlight coming in through the door
-  const sun = new THREE.SpotLight(0xfff1c1, 0.85, 520, 0.7, 0.6, 1);
-  sun.position.set(0, 120, 230);
-  sun.target.position.set(0, 0, 20);
-  rootGroup.add(sun, sun.target);
+  // (the sunlight through the door is the room's sun: src/engine/maps/roomLighting.ts)
 
   // Lawnmower: body, wheels, grass bag, handle
   addBox(-235, 0, 100, -175, 40, 150, redMat);
@@ -354,12 +350,13 @@ export function buildGarageScene(scene: THREE.Scene, maxAniso: number, opts: Sce
   kit.addPowerUpRings(GARAGE_MAP_DESIGN.powerUpSpots);
 
   const wind = GARAGE_MAP_DESIGN.windZones[0];
+  let power = 1;
   return kit.finish((t) => {
     for (const f of roomFx) f.update(t);
     // Front wheel of the bike turning slowly (someone gave it a push)
     wheels[1].rotation.z = -t * 0.9;
     // Neon flicker now and then
-    neonMat.emissiveIntensity = Math.sin(t * 0.7) > 0.97 && Math.sin(t * 40) > 0 ? 0.3 : 1;
+    neonMat.emissiveIntensity = (Math.sin(t * 0.7) > 0.97 && Math.sin(t * 40) > 0 ? 0.3 : 1) * power;
     // Leaves swept from the door toward the back, following the gust direction
     const gustYaw = wind.baseYaw + Math.sin(t * wind.sweepSpeed) * wind.sweepAmplitude;
     leaves.forEach((leaf, i) => {
@@ -374,5 +371,8 @@ export function buildGarageScene(scene: THREE.Scene, maxAniso: number, opts: Sce
       leaf.rotation.set(t * 3 + i, t * 2 + i * 0.7, t * 1.3);
       leaf.scale.setScalar(Math.sin(k * Math.PI) * 1.2);
     });
+  }, (level) => {
+    // Neon tubes go dark in a blackout (their light, through kit.lamp, too)
+    power = level;
   });
 }

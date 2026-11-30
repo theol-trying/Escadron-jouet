@@ -156,7 +156,7 @@ export function buildBathroomScene(scene: THREE.Scene, maxAniso: number, opts: S
   lamp.position.set(0, 224, 0);
   const lampLight = new THREE.PointLight(0xfff4e0, 0.8, 420, 1.2);
   lampLight.position.set(0, 200, 0);
-  rootGroup.add(lampLight);
+  kit.lamp(lampLight);
 
   // Door in the front wall (decoration, flush with the wall)
   addBox(110, 0, 184.5, 180, 190, 187, woodMat, rootGroup, false, false);

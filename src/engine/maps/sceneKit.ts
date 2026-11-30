@@ -14,6 +14,7 @@ export function createRoomKit(scene: THREE.Scene) {
   const cameraColliders: THREE.Object3D[] = [];
   const destructibleGroups = new Map<string, THREE.Object3D>();
   const powerUpZoneRings: THREE.Mesh[] = [];
+  const roomLights: Array<{ light: THREE.Light; base: number }> = [];
   const rootGroup = new THREE.Group();
   rootGroup.scale.setScalar(ARENA_SCALE);
   scene.add(rootGroup);
@@ -126,7 +127,19 @@ export function createRoomKit(scene: THREE.Scene) {
     return g;
   };
 
-  const finish = (animate: (elapsedTime: number, dt: number) => void): MapSceneHandles => ({
+  /** A lamp of the room (dimmed with the blackout); returns the light. */
+  const lamp = <L extends THREE.Light>(light: L, parent: THREE.Object3D = rootGroup): L => {
+    parent.add(light);
+    roomLights.push({ light, base: light.intensity });
+    return light;
+  };
+
+  const finish = (
+    animate: (elapsedTime: number, dt: number) => void,
+    setPower?: (level: number) => void
+  ): MapSceneHandles => ({
+    roomLights,
+    setPower,
     cameraColliders,
     destructibleGroups,
     powerUpZoneRings,
@@ -145,5 +158,5 @@ export function createRoomKit(scene: THREE.Scene) {
     },
   });
 
-  return { rootGroup, own, mat, addMesh, addBox, addBeam, addSphere, addShell, addPowerUpRings, destructible, finish };
+  return { rootGroup, own, mat, addMesh, addBox, addBeam, addSphere, addShell, addPowerUpRings, destructible, lamp, finish };
 }

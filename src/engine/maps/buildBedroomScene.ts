@@ -65,7 +65,7 @@ export function buildBedroomScene(scene: THREE.Scene, maxAniso: number, opts: Sc
   (shade.material as THREE.Material).side = THREE.DoubleSide;
   const lampLight = new THREE.PointLight(0xffd7a8, 0.9, 300, 1.4);
   lampLight.position.set(-78, 84, -172);
-  rootGroup.add(lampLight);
+  kit.lamp(lampLight);
 
   // Wardrobe with two doors and knobs
   addBox(150, 0, -185, 248, 205, -125, woodMat);
