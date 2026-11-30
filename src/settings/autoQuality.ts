@@ -133,7 +133,10 @@ export class AutoQualityController {
     if (measured) {
       const sorted = [...this.gpuTimes].sort((a, b) => a - b);
       const typical = sorted[Math.floor(sorted.length * 0.75)]; // a busy moment, not the average
-      if (typical > GPU_HEAVY_MS || fps < BAD_FPS * 0.8) return 'bad';
+      if (typical > GPU_HEAVY_MS) return 'bad';
+      // Few images but an idle graphics card: the browser or the processor holds the game back
+      // (throttled tab, busy computer), lowering the graphics would not help
+      if (fps < BAD_FPS * 0.8) return typical > GPU_ROOM_MS ? 'bad' : null;
       return typical < GPU_ROOM_MS ? 'room' : 'ok';
     }
     // No GPU timing: frame rate only. A rock-steady 30 fps is a cap (power saving, 30 Hz screen),

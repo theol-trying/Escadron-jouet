@@ -62,10 +62,11 @@ export function createWoodGrainMaps(
     ctx.fillRect(0, y0, size, ph);
 
     // Knots on this plank: the grain bends around them
-    const knots = Array.from({ length: 1 + Math.floor(rnd() * 2) }, () => ({
+    // About one plank in two has a (small) knot: big floors repeat the texture many times
+    const knots = Array.from({ length: rnd() < 0.55 ? 1 : 0 }, () => ({
       x: rnd() * size,
       y: y0 + ph * (0.3 + rnd() * 0.4),
-      r: (10 + rnd() * 12) * u,
+      r: (7 + rnd() * 8) * u,
     }));
     const lines = 26;
     for (let i = 0; i < lines; i++) {

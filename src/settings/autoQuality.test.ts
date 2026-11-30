@@ -81,3 +81,13 @@ test('auto quality: a loading hitch is ignored; Auto starts where it settled las
   assert.equal(autoStartLevel('medium', 'Another card', memory), 'medium');
   assert.equal(parseAutoMemory({ level: 'low' }), null);
 });
+
+test('auto quality: few images while the graphics card idles (throttled tab, busy processor) is not its fault', () => {
+  const c = new AutoQualityController('medium', 'Intel Iris Xe');
+  // 10 images per second, but only 3 ms of graphics work each: no drop
+  assert.deepEqual(play(c, windows(4), 100, 3), []);
+  assert.equal(c.current, 'medium');
+  // 30 images per second with a busy card (9 ms): that one is too heavy
+  const busy = new AutoQualityController('medium', 'Intel Iris Xe');
+  assert.deepEqual(play(busy, windows(2), 33, 9).map((d) => d.level), ['low']);
+});
