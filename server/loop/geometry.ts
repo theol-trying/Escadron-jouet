@@ -78,3 +78,99 @@ export function pointInsideCollider(
   const dz = z - (col.az + abz * t);
   return dx * dx + dy * dy + dz * dz <= col.radius * col.radius;
 }
+
+/** Shortest distance² between segments p1→q1 and p2→q2 (closest points of two segments). */
+function segmentSegmentDistSq(
+  p1x: number, p1y: number, p1z: number, q1x: number, q1y: number, q1z: number,
+  p2x: number, p2y: number, p2z: number, q2x: number, q2y: number, q2z: number
+): number {
+  const d1x = q1x - p1x, d1y = q1y - p1y, d1z = q1z - p1z;
+  const d2x = q2x - p2x, d2y = q2y - p2y, d2z = q2z - p2z;
+  const rx = p1x - p2x, ry = p1y - p2y, rz = p1z - p2z;
+  const a = d1x * d1x + d1y * d1y + d1z * d1z;
+  const e = d2x * d2x + d2y * d2y + d2z * d2z;
+  const f = d2x * rx + d2y * ry + d2z * rz;
+  let s = 0;
+  let t = 0;
+  if (a <= 1e-9 && e <= 1e-9) {
+    s = 0;
+    t = 0;
+  } else if (a <= 1e-9) {
+    t = Math.max(0, Math.min(1, f / e));
+  } else {
+    const c = d1x * rx + d1y * ry + d1z * rz;
+    if (e <= 1e-9) {
+      s = Math.max(0, Math.min(1, -c / a));
+    } else {
+      const b = d1x * d2x + d1y * d2y + d1z * d2z;
+      const denom = a * e - b * b;
+      s = denom > 1e-9 ? Math.max(0, Math.min(1, (b * f - c * e) / denom)) : 0;
+      t = (b * s + f) / e;
+      if (t < 0) {
+        t = 0;
+        s = Math.max(0, Math.min(1, -c / a));
+      } else if (t > 1) {
+        t = 1;
+        s = Math.max(0, Math.min(1, (b - c) / a));
+      }
+    }
+  }
+  const dx = p1x + d1x * s - (p2x + d2x * t);
+  const dy = p1y + d1y * s - (p2y + d2y * t);
+  const dz = p1z + d1z * s - (p2z + d2z * t);
+  return dx * dx + dy * dy + dz * dz;
+}
+
+/**
+ * Does a pellet moving from a to b during this tick touch the collider anywhere on the way?
+ * (Testing only where it lands lets fast pellets skip through thin beams, cords and moving toys.)
+ */
+export function segmentHitsCollider(
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+  col: MapCollider,
+  elapsedTime = 0
+): boolean {
+  if (col.kind === 'sphere') return segmentIntersectsSphere(ax, ay, az, bx, by, bz, col.x, col.y, col.z, col.radius);
+  if (col.kind === 'capsule') {
+    return (
+      segmentSegmentDistSq(ax, ay, az, bx, by, bz, col.ax, col.ay, col.az, col.bx, col.by, col.bz) <=
+      col.radius * col.radius
+    );
+  }
+  if (col.hinge) {
+    // A swinging door: check points every 2 units along the way
+    const len = Math.hypot(bx - ax, by - ay, bz - az);
+    const steps = Math.max(1, Math.ceil(len / 2));
+    for (let i = 1; i <= steps; i++) {
+      const k = i / steps;
+      if (pointInsideCollider(ax + (bx - ax) * k, ay + (by - ay) * k, az + (bz - az) * k, col, elapsedTime)) return true;
+    }
+    return false;
+  }
+  // Box: slab method
+  let t0 = 0;
+  let t1 = 1;
+  const axes: Array<[number, number, number, number]> = [
+    [ax, bx - ax, col.minX, col.maxX],
+    [ay, by - ay, col.minY, col.maxY],
+    [az, bz - az, col.minZ, col.maxZ],
+  ];
+  for (const [o, d, lo, hi] of axes) {
+    if (Math.abs(d) < 1e-9) {
+      if (o < lo || o > hi) return false;
+      continue;
+    }
+    let tNear = (lo - o) / d;
+    let tFar = (hi - o) / d;
+    if (tNear > tFar) [tNear, tFar] = [tFar, tNear];
+    t0 = Math.max(t0, tNear);
+    t1 = Math.min(t1, tFar);
+    if (t0 > t1) return false;
+  }
+  return true;
+}

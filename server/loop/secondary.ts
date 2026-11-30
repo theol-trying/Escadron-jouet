@@ -4,7 +4,9 @@ import { canDamageTarget } from '../../shared/rules';
 import type { ServerPlayer, ServerRoom } from '../types';
 import type { LoopCallbacks } from './callbacks';
 import { applyCombatDamage, damageDestructible } from './damage';
-import { pointInsideCollider, round2, segmentIntersectsSphere } from './geometry';
+import { round2, segmentHitsCollider, segmentIntersectsSphere } from './geometry';
+import { getMoverColliders } from '../../shared/maps/movers';
+import { getEventColliders } from '../../shared/roomEvents';
 
 /**
  * Special items in flight: rubber missile (homes gently), water bomb (falls, splashes around),
@@ -17,6 +19,9 @@ export function stepSecondaryProjectiles(
   dt: number,
   callbacks: LoopCallbacks
 ): void {
+  // Furniture, plus what moves this tick (mobile, toy train, the event cat and its paw)
+  const moving =
+    room.secondaryProjectiles.length > 0 ? [...getMoverColliders(map, room.elapsedTime), ...getEventColliders(map, room.elapsedTime)] : [];
   for (let i = room.secondaryProjectiles.length - 1; i >= 0; i--) {
     const sp = room.secondaryProjectiles[i];
     const owner = room.players.get(sp.ownerId);
@@ -84,10 +89,10 @@ export function stepSecondaryProjectiles(
       sp.y > hb.maxY ||
       sp.z < hb.minZ ||
       sp.z > hb.maxZ ||
-      map.colliders.some(
+      [...map.colliders, ...moving].some(
         (c) =>
           !room.destroyedColliderIds.has(c.id) &&
-          pointInsideCollider(sp.x, sp.y, sp.z, c, room.elapsedTime)
+          segmentHitsCollider(prevX, prevY, prevZ, sp.x, sp.y, sp.z, c, room.elapsedTime)
       );
 
     // Check destructibles

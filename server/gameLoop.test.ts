@@ -6,6 +6,8 @@ import type { KillFeedEntry, PlayerInputState } from '../shared/types';
 import { MAPS } from '../shared/maps/index';
 import { KING_CONTESTED_RATE, getKingZone, getRaceCourse } from '../shared/objectives';
 import { initRoundEntities, stepRoomTick, type LoopCallbacks } from './gameLoop';
+import { segmentHitsCollider } from './loop/geometry';
+import { getMoverColliders } from '../shared/maps/movers';
 import { DEFAULT_ROOM_SETTINGS, type ServerPlayer, type ServerRoom } from './types';
 
 function makePlayer(id: string, overrides: Partial<ServerPlayer> = {}): ServerPlayer {
@@ -423,4 +425,41 @@ test('king of the sky: alone = full rate, shared = only the closest to the centr
   stepRoomTick(room, 1 / 30, makeCallbacks());
   assert.ok(Math.abs(a.objective - before - (1 / 30) * KING_CONTESTED_RATE) < 1e-9, 'shared: half rate for the closest');
   assert.equal(b.objective, 0, 'shared: the other one does not score');
+});
+
+test('pellets: a fast pellet no longer slips through a thin cord, nor through the toy train', () => {
+  const s = MAPS.attic.arenaScale ?? 1;
+  const p = makePlayer('gunner');
+  const room = makeRoom([p]);
+  room.settings.mapId = 'attic';
+  // Across the light bulb's cord (radius 1.5 cm × scale), 13 units per tick: it used to land on both sides
+  room.projectiles.push({ id: 99, ownerId: 'nobody', team: 'none', x: -20, y: 190 * s, z: 0, vx: 390, vy: 0, vz: 0, damage: 5, heavy: false, ttl: 1 });
+  const cb = makeCallbacks();
+  for (let tick = 0; tick < 4; tick++) stepRoomTick(room, 1 / 30, cb);
+  assert.equal(room.projectiles.find((q) => q.id === 99), undefined, 'stopped by the cord');
+
+  // Bedroom: a pellet fired low across the train's track, at the engine
+  const bed = makeRoom([makePlayer('kid')]);
+  bed.settings.mapId = 'bedroom';
+  const train = getMoverColliders(MAPS.bedroom, bed.elapsedTime + 1 / 30)[4];
+  assert.equal(train.kind, 'capsule');
+  const tx = train.kind === 'capsule' ? (train.ax + train.bx) / 2 : 0;
+  const tz = train.kind === 'capsule' ? (train.az + train.bz) / 2 : 0;
+  const ty = train.kind === 'capsule' ? train.ay : 0;
+  bed.projectiles.push({ id: 7, ownerId: 'nobody', team: 'none', x: tx - 6, y: ty, z: tz - 6, vx: 300, vy: 0, vz: 300, damage: 5, heavy: false, ttl: 1 });
+  stepRoomTick(bed, 1 / 30, cb);
+  assert.equal(bed.projectiles.find((q) => q.id === 7), undefined, 'stopped by the train');
+});
+
+test('segment hit test: boxes, spheres and capsules along the whole way', () => {
+  const box = { id: 'b', kind: 'box' as const, tier: 'static' as const, minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 10, maxZ: 10 };
+  assert.ok(segmentHitsCollider(-5, 5, 5, 6, 5, 5, box), 'crosses a 1-unit-thin board');
+  assert.ok(!segmentHitsCollider(-5, 15, 5, 6, 15, 5, box), 'passes above it');
+  const ball = { id: 's', kind: 'sphere' as const, tier: 'static' as const, x: 0, y: 0, z: 0, radius: 1 };
+  assert.ok(segmentHitsCollider(-5, 0.5, 0, 5, 0.5, 0, ball));
+  assert.ok(!segmentHitsCollider(-5, 2, 0, 5, 2, 0, ball));
+  const rod = { id: 'c', kind: 'capsule' as const, tier: 'static' as const, ax: 0, ay: -5, az: 0, bx: 0, by: 5, bz: 0, radius: 0.5 };
+  assert.ok(segmentHitsCollider(-5, 0, 0.3, 5, 0, 0.3, rod));
+  assert.ok(!segmentHitsCollider(-5, 0, 1, 5, 0, 1, rod));
+  assert.ok(!segmentHitsCollider(-5, 8, 0, 5, 8, 0, rod), 'beyond its end');
 });
