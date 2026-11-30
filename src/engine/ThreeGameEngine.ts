@@ -54,7 +54,15 @@ import {
   roomFog,
   type SceneBuilder,
 } from './sceneSetup';
-import { graphicsProfile, type GraphicsProfile, type GraphicsQuality } from '../settings/graphicsQuality';
+import {
+  detectGpu,
+  detectGraphicsQuality,
+  graphicsProfile,
+  type GraphicsProfile,
+  type GraphicsQuality,
+  type GraphicsQualitySetting,
+} from '../settings/graphicsQuality';
+import { AutoQualityController, autoStartLevel, loadAutoMemory, saveAutoMemory } from '../settings/autoQuality';
 import { setOutlinePixelScale, setRoomOutlinesVisible } from './toonMaterials';
 import { TitleTour } from './titleTour';
 import { RaceGhostRunner } from './raceGhost';
@@ -127,6 +135,12 @@ export class ThreeGameEngine {
   private lightLevel = 1;
   /** « Qualité graphique »: what the 3D view draws and how finely */
   private profile: GraphicsProfile;
+  /** « Auto »: adapts the level to how heavy the game is for this computer (null = level chosen by hand) */
+  private autoQuality: AutoQualityController | null = null;
+  /** Graphics card timing (EXT_disjoint_timer_query_webgl2) when available: queries waiting for results */
+  private gpuTimer: { ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }; pending: WebGLQuery[] } | null = null;
+  /** The room was built for another quality level: rebuilt at the next calm moment (not mid-fight) */
+  private roomQualityStale = false;
   private cat: CatVisual;
   private gameMode: GameModeId = 'last_plane_ffa';
   private readonly podiumAnchor = new THREE.Vector3();
@@ -334,8 +348,12 @@ export class ThreeGameEngine {
     return (this.sceneBuilders.get(mapId) ?? buildDeskScene)(this.scene, this.maxAniso, { profile: this.profile });
   }
 
-  /** « Qualité graphique »: shadows, pixel density, outlines and the room's extras (rebuilt). */
-  public setGraphicsQuality(quality: GraphicsQuality): void {
+  /**
+   * « Qualité graphique »: shadows, pixel density, outlines and the room's extras. With `deferRoom`
+   * (Auto changing level during play), the room's extras (grass, light shafts…) are rebuilt at the
+   * next calm moment instead of now.
+   */
+  public setGraphicsQuality(quality: GraphicsQuality, deferRoom = false): void {
     const next = graphicsProfile(this.isSoftwareGl ? 'low' : quality);
     if (next === this.profile) return;
     this.profile = next;
@@ -343,7 +361,69 @@ export class ThreeGameEngine {
     this.handleResize();
     applyShadowProfile(this.renderer, this.scene, this.sun, next, this.isSoftwareGl);
     setRoomOutlinesVisible(next.roomOutlines);
-    if (this.sceneBuilders.has(this.currentMapId)) this.applyMapScene(this.currentMapId);
+    if (deferRoom) this.roomQualityStale = true;
+    else if (this.sceneBuilders.has(this.currentMapId)) this.applyMapScene(this.currentMapId);
+  }
+
+  /** The player's « Qualité graphique » setting: a fixed level, or Auto (adapts while playing). */
+  public configureQuality(setting: GraphicsQualitySetting): void {
+    if (setting !== 'auto' || this.isSoftwareGl) {
+      this.autoQuality = null;
+      this.setGraphicsQuality(setting === 'auto' ? 'low' : setting);
+      return;
+    }
+    const gpu = detectGpu();
+    const memory = loadAutoMemory();
+    const start = autoStartLevel(detectGraphicsQuality(gpu.name, gpu.software), gpu.name, memory);
+    this.autoQuality = new AutoQualityController(start, gpu.name, memory?.gpu === gpu.name ? memory.failed : []);
+    this.setGraphicsQuality(start);
+    if (!this.gpuTimer) {
+      const gl = this.renderer.getContext();
+      const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
+      if (ext && 'createQuery' in gl) this.gpuTimer = { ext, pending: [] };
+    }
+  }
+
+  /** Level currently drawn (what Auto settled on, or the chosen one). */
+  public getGraphicsQuality(): GraphicsQuality {
+    return this.profile.quality;
+  }
+
+  /**
+   * Auto, once per frame: measures this frame (graphics card time when available) and changes level
+   * when the controller decides. Only while playing in a visible tab.
+   */
+  private measureForAuto(frameMs: number, render: () => void): void {
+    const auto = this.autoQuality;
+    if (!auto || this.mode !== 'playing' || document.hidden) {
+      auto?.pause();
+      render();
+      return;
+    }
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const timer = this.gpuTimer;
+    let query: WebGLQuery | null = null;
+    if (timer && timer.pending.length < 4) {
+      query = gl.createQuery();
+      if (query) gl.beginQuery(timer.ext.TIME_ELAPSED_EXT, query);
+    }
+    render();
+    if (timer && query) {
+      gl.endQuery(timer.ext.TIME_ELAPSED_EXT);
+      timer.pending.push(query);
+    }
+    // Results arrive a frame or two later
+    while (timer && timer.pending.length > 0) {
+      const q = timer.pending[0];
+      if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) break;
+      if (!gl.getParameter(timer.ext.GPU_DISJOINT_EXT)) auto.gpuSample(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+      gl.deleteQuery(q);
+      timer.pending.shift();
+    }
+    const decision = auto.frameSample(frameMs);
+    if (!decision) return;
+    saveAutoMemory(auto.memory());
+    if (decision.level !== this.profile.quality) this.setGraphicsQuality(decision.level, true);
   }
 
   /** Loads the other rooms' scene code in the background so switching rooms is instant. */
@@ -378,6 +458,7 @@ export class ThreeGameEngine {
   }
 
   private applyMapScene(mapId: MapId): void {
+    this.roomQualityStale = false;
     this.mapHandles.dispose();
     this.mapHandles = this.buildMapScene(mapId);
     this.scene.background = new THREE.Color(this.currentMap.skyColor);
@@ -434,6 +515,11 @@ export class ThreeGameEngine {
 
   public setMode(mode: EngineMode, cosmetics?: PlayerCosmetics): void {
     this.mode = mode;
+    // A level changed by Auto during play: the room's extras follow now (menus, podium, new match)
+    if (this.roomQualityStale) {
+      this.roomQualityStale = false;
+      if (this.sceneBuilders.has(this.currentMapId)) this.applyMapScene(this.currentMapId);
+    }
     this.objectives3d.setVisible(mode === 'playing' && isObjectiveMode(this.gameMode));
     if (mode !== 'podium' && this.podium) {
       this.podium.dispose();
@@ -891,13 +977,14 @@ export class ThreeGameEngine {
     const tick = () => {
       if (this.disposed) return;
       const now = performance.now();
-      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTickTime) / 1000));
+      const frameMs = now - this.lastTickTime;
+      const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000));
       this.lastTickTime = now;
       this.elapsedTime += dt;
 
       this.updateScene(dt, now);
       setOutlinePixelScale(this.camera.fov, this.container.clientHeight || 600);
-      this.renderer.render(this.scene, this.camera);
+      this.measureForAuto(frameMs, () => this.renderer.render(this.scene, this.camera));
 
       if (this.isSoftwareGl) {
         this.afterDraw(tick);

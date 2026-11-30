@@ -3,7 +3,7 @@ import type { RoomState } from '../../shared/types';
 import type { HudHandle } from '../components/HudOverlay';
 import type { HudFrameData, ThreeGameEngine } from '../engine/ThreeGameEngine';
 import type { GameplaySettings } from '../settings/gameplaySettings';
-import { detectedQualityHere, resolveGraphicsQuality } from '../settings/graphicsQuality';
+import { startingQuality } from '../settings/autoQuality';
 
 export interface GameEngineDeps {
   canvasMountRef: RefObject<HTMLDivElement | null>;
@@ -37,8 +37,9 @@ export function useGameEngine(deps: GameEngineDeps): void {
             engine.inputState.boost
           );
         },
-        resolveGraphicsQuality(gameplayRef.current.graphicsQuality, detectedQualityHere())
+        startingQuality(gameplayRef.current.graphicsQuality)
       );
+      engine.configureQuality(gameplayRef.current.graphicsQuality);
       engineRef.current = engine;
       // Development only: the engine is reachable from the browser console for checks
       if (import.meta.env.DEV) (window as unknown as { __engine?: ThreeGameEngine }).__engine = engine;

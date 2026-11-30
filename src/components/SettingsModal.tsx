@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import type { AudioSettings } from '../audio/soundEngine';
 import { FR } from '../i18n/fr';
 import type { GameplaySettings } from '../settings/gameplaySettings';
-import { detectedQualityHere } from '../settings/graphicsQuality';
+import { currentAutoLevel } from '../settings/autoQuality';
 
 interface SettingsModalProps {
   audio: AudioSettings;
@@ -154,7 +154,7 @@ export function SettingsModal({
               ))}
             </div>
             <p className="mt-1 text-xs font-medium text-slate-500">
-              {FR.settings.graphicsHint(FR.settings.graphicsLevels[detectedQualityHere()].toLowerCase())}
+              {FR.settings.graphicsHint(FR.settings.graphicsLevels[currentAutoLevel()].toLowerCase())}
             </p>
           </div>
 

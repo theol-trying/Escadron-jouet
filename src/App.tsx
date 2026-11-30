@@ -27,7 +27,6 @@ import {
   saveGameplaySettings,
   type GameplaySettings,
 } from './settings/gameplaySettings';
-import { detectedQualityHere, resolveGraphicsQuality } from './settings/graphicsQuality';
 
 const DEFAULT_COSMETICS: PlayerCosmetics = {
   planeId: 'plastic_jet',
@@ -122,9 +121,9 @@ export default function App() {
     engineRef.current?.setCameraView(gameplaySettings.cameraView);
   }, [gameplaySettings.cameraView]);
 
-  // « Qualité graphique » (auto = from the graphics card)
+  // « Qualité graphique » (Auto = from the graphics card, then adapted while playing)
   useEffect(() => {
-    engineRef.current?.setGraphicsQuality(resolveGraphicsQuality(gameplaySettings.graphicsQuality, detectedQualityHere()));
+    engineRef.current?.configureQuality(gameplaySettings.graphicsQuality);
   }, [gameplaySettings.graphicsQuality]);
 
   // In a match, ask before leaving the page: on a QWERTY keyboard, pressing Ctrl (special item) while
