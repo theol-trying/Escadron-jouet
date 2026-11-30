@@ -1,6 +1,7 @@
 import { getPlaneForward, stepPlanePhysics } from '../../shared/flightPhysics';
 import type { MapDefinition } from '../../shared/maps/types';
 import { roundDuration } from '../../shared/objectives';
+import { computeVacuumState } from '../../shared/powerups';
 import type { PlaneArchetype } from '../../shared/planes';
 import type { PlayerInputState } from '../../shared/types';
 import { computeBotInput } from '../bots';
@@ -55,7 +56,8 @@ export function stepPlayerFlight(
       dt,
       room.elapsedTime,
       room.powerUps,
-      roundDuration(room.settings.mode) - room.roundTimer
+      roundDuration(room.settings.mode) - room.roundTimer,
+      room.suddenDeath ? computeVacuumState(room.suddenDeathElapsed, map) : null
     );
     player.lastProcessedSeq = latestInput.seq;
   } else {

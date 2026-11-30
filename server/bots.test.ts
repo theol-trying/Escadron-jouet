@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getPlaneForward, quatFromYaw } from '../shared/flightPhysics';
+import { getPlaneForward, quatFromYaw, stepPlanePhysics } from '../shared/flightPhysics';
+import { computeVacuumState } from '../shared/powerups';
+import { PLANE_SPEED_SCALE } from '../shared/constants';
+import { getCatPaw, getCatPose } from '../shared/roomEvents';
 import { MAPS } from '../shared/maps/index';
 import { PLANE_ARCHETYPES } from '../shared/planes';
 import type { BotDifficulty } from '../shared/types';
-import { BOT_SKILL, computeBotInput } from './bots';
+import { BOT_SKILL, botObstacles, computeBotInput } from './bots';
 import { DEFAULT_ROOM_SETTINGS, type ServerPlayer } from './types';
 
 function makePlane(id: string, isBot: boolean, x: number, y: number, z: number, yaw: number): ServerPlayer {
@@ -100,4 +103,43 @@ test('bot difficulty: expert shoots from farther away, easy needs to be closer a
   // Opening grace: easy bots wait longer before shooting
   assert.equal(firesAt('easy', 120, BOT_SKILL.normal.grace + 0.5), false);
   assert.equal(firesAt('normal', 120, BOT_SKILL.normal.grace + 0.5), true);
+});
+
+test('sudden death: a bot caught outside the shrinking circle flies back in instead of circling out there', () => {
+  const map = MAPS.desk;
+  const A = map.arenaScale ?? 1;
+  // Late in sudden death: small safe circle; the bot is far out, heading further out (+X)
+  const bot = makePlane('bot_v', true, 150 * A, 130 * A, 0, -Math.PI / 2);
+  const settings = { ...DEFAULT_ROOM_SETTINGS };
+  const arch = PLANE_ARCHETYPES.plastic_jet;
+  let worst = 0;
+  for (let i = 0; i < 180; i++) {
+    const t = 40 + i / 30;
+    const vac = computeVacuumState(t, map);
+    const inp = computeBotInput(bot, [bot], settings, map, 1 / 30, 60 + i / 30, [], 0, vac);
+    stepPlanePhysics(bot.sim, inp, arch, map, 60 + i / 30, new Set());
+    // The vacuum's pull toward the middle, as in server/loop/suddenDeath.ts
+    const r = Math.hypot(bot.sim.x, bot.sim.z);
+    if (r > vac.safeRadius) {
+      const pull = 55 * PLANE_SPEED_SCALE * (1 / 30);
+      bot.sim.x -= (bot.sim.x / r) * pull;
+      bot.sim.z -= (bot.sim.z / r) * pull;
+    }
+    if (i > 120) worst = Math.max(worst, r - vac.safeRadius);
+  }
+  assert.ok(worst < 24 * A, `back inside the safe circle (worst ${worst.toFixed(1)} beyond it)`);
+});
+
+test('bots look out for the giant cat and its paw like any obstacle', () => {
+  const map = MAPS.kitchen;
+  let catT = -1;
+  let pawT = -1;
+  for (let t = 70; t < 2000 && (catT < 0 || pawT < 0); t += 0.05) {
+    if (catT < 0 && (getCatPose(map, t)?.presence ?? 0) > 0.9) catT = t;
+    if (pawT < 0 && getCatPaw(map, t)?.striking) pawT = t;
+  }
+  assert.ok(catT > 0 && pawT > 0);
+  assert.ok(botObstacles(map, catT).some((c) => c.id === 'event_cat'));
+  assert.ok(botObstacles(map, pawT).some((c) => c.id === 'event_cat_paw'));
+  assert.ok(!botObstacles(map, 10).some((c) => c.id.startsWith('event_cat')), 'no cat, nothing to dodge');
 });

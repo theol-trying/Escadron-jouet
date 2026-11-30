@@ -6,6 +6,8 @@ import {
   resolveSphereVsCollider,
 } from '../shared/flightPhysics';
 import { getMoverColliders } from '../shared/maps/movers';
+import type { VacuumState } from '../shared/powerups';
+import { getEventColliders } from '../shared/roomEvents';
 import type { MapCollider, MapDefinition } from '../shared/maps/types';
 import { PLANE_ARCHETYPES, PAINT_ORDER, PLANE_ORDER, STICKER_ORDER } from '../shared/planes';
 import { RING_RADIUS, getKingZone, getRaceCourse } from '../shared/objectives';
@@ -111,6 +113,16 @@ function pointInsideExpandedCollider(
 
 import type { ServerPowerUpPickup } from './types';
 
+/** Which way each bot is turning around (kept until the target is in front again). */
+const turnAroundMemory = new WeakMap<ServerPlayer, 1 | -1>();
+
+/** What a bot's obstacle probe looks out for: furniture, moving pieces, the event cat and its paw. */
+export function botObstacles(map: MapDefinition, time: number): MapDefinition['colliders'] {
+  const movers = getMoverColliders(map, time);
+  const eventObstacles = getEventColliders(map, time);
+  return movers.length > 0 || eventObstacles.length > 0 ? [...map.colliders, ...movers, ...eventObstacles] : map.colliders;
+}
+
 export function computeBotInput(
   bot: ServerPlayer,
   allPlayers: ServerPlayer[],
@@ -120,7 +132,9 @@ export function computeBotInput(
   elapsedTime: number,
   powerUps: ServerPowerUpPickup[] = [],
   /** Seconds since the round started (objective modes: zone schedule) */
-  roundElapsed = 0
+  roundElapsed = 0,
+  /** Sudden death: the giant vacuum (its safe circle shrinks, its nozzle sucks planes in) */
+  vacuum: VacuumState | null = null
 ): PlayerInputState {
   const sim = bot.sim;
   const fwd = getPlaneForward(sim);
@@ -288,6 +302,56 @@ export function computeBotInput(
     }
   }
 
+  // Sudden death: stay inside the shrinking safe circle and keep clear of the nozzle
+  if (vacuum?.active) {
+    const keep = vacuum.safeRadius * 0.62;
+    const myR = Math.hypot(sim.x, sim.z);
+    if (!targetIsEnemy) {
+      // Patrol: circle the middle at a safe distance (aim a little ahead along the circle)
+      const ang = Math.atan2(sim.z, sim.x) + 0.9;
+      targetX = Math.cos(ang) * keep;
+      targetZ = Math.sin(ang) * keep;
+    } else {
+      const tR = Math.hypot(targetX, targetZ);
+      if (tR > keep) {
+        targetX *= keep / tR;
+        targetZ *= keep / tR;
+      }
+    }
+    if (myR > vacuum.safeRadius * 0.85) {
+      // Outside (or about to be): back toward the middle, with the turbo once facing it
+      targetIsEnemy = false;
+      targetX = 0;
+      targetZ = 0;
+      targetY = Math.min(Math.max(sim.y, 80 * A), 170 * A);
+      const facingIn = myR > 1 ? -(fwd.x * sim.x + fwd.z * sim.z) / myR : 1;
+      wantsBoost = facingIn > 0.75;
+    } else {
+      wantsBoost = false;
+    }
+    // Small circle: fly slowly to turn tight inside it
+    if (vacuum.safeRadius < 140 * A && myR <= vacuum.safeRadius * 0.85) throttleOverride = -0.7;
+    const nx = sim.x - vacuum.nozzleX;
+    const ny = sim.y - vacuum.nozzleY;
+    const nz = sim.z - vacuum.nozzleZ;
+    const nd = Math.hypot(nx, ny, nz) || 1;
+    if (nd < vacuum.suctionRadius + 25 * A) {
+      // Too close to the nozzle: away from it, but toward the middle rather than out of the circle
+      const cx = myR > 1 ? -sim.x / myR : 0;
+      const cz = myR > 1 ? -sim.z / myR : 0;
+      let ax = nx / nd + cx * 0.8;
+      let az = nz / nd + cz * 0.8;
+      const aLen = Math.hypot(ax, az) || 1;
+      ax /= aLen;
+      az /= aLen;
+      targetIsEnemy = false;
+      targetX = sim.x + ax * 80 * A;
+      targetY = sim.y + (ny / nd) * 40 * A;
+      targetZ = sim.z + az * 80 * A;
+      wantsBoost = vacuum.safeRadius > 140 * A;
+    }
+  }
+
   // Soft boundary priority recovery
   if (isOutsideSoftBounds(sim.x, sim.y, sim.z, map)) {
     targetIsEnemy = false;
@@ -296,9 +360,9 @@ export function computeBotInput(
     targetZ = 0;
   }
 
-  // Ahead obstacle probe: check 26cm & 48cm ahead (fixed furniture and what moves: mobile, train)
-  const movers = getMoverColliders(map, elapsedTime);
-  const obstacles = movers.length > 0 ? [...map.colliders, ...movers] : map.colliders;
+  // Ahead obstacle probe: check 26cm & 48cm ahead (fixed furniture and what moves: mobile, train,
+  // the event cat and its swatting paw)
+  const obstacles = botObstacles(map, elapsedTime);
   let avoidX = 0;
   let avoidY = 0;
   let avoidZ = 0;
@@ -374,7 +438,16 @@ export function computeBotInput(
     }
   }
 
-  const aimX = Math.max(-1, Math.min(1, dotRight * skill.steer));
+  let aimX = Math.max(-1, Math.min(1, dotRight * skill.steer));
+  // Target behind: turn around hard (straight behind, the sideways part alone would be ~0),
+  // always the same way until it is in front (no dithering left / right)
+  if (dotFwd < -0.2 && Math.abs(dotRight) < 0.35) {
+    const dir = turnAroundMemory.get(bot) ?? (dotRight >= 0 ? 1 : -1);
+    turnAroundMemory.set(bot, dir);
+    aimX = dir;
+  } else if (dotFwd > 0) {
+    turnAroundMemory.delete(bot);
+  }
   const aimY = Math.max(-1, Math.min(1, dotUp * skill.steer * 0.91));
 
   // Shoot when enemy is in front cone and weapon is cool enough (after 3s opening grace)
