@@ -94,6 +94,25 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
         mémoire ej_auto_quality ; herbe/rayons reconstruits au prochain moment calme (setMode).
 
 ➜ REPRENDRE ICI (30/11) : rien en cours. 7 pièces, 6 avions, 5 modes + Premier vol ; 133 tests.
+
+Pistes (30/11, revue par 5 agents : jeu, graphismes, multijoueur, technique, contenu) — rien n'est lancé :
+  Défauts réels vérifiés :
+  - retard de ~200 ms des commandes après chaque compte à rebours (file d'entrées serveur coupée à 6 sans être
+    vidée, server/loop/flight.ts ~101 ; entrées acceptées en countdown, roomManager.ts ~293) ;
+  - billes qui traversent poutres, fil d'ampoule, chat, train, mobile (test du point d'arrivée seulement) ;
+  - soleil/ombres identiques dans toutes les pièces : à contre-sens des rayons au grenier, chambre, garage ;
+    lampes des pièces qui ignorent la panne ;
+  - bots qui ignorent l'aspirateur et le chat ; pas de « Retour au salon » après un match (texte FR inutilisé) ;
+  - une exception dans un salon fait tomber tout le serveur ; un déploiement disperse les joueurs.
+  Ressenti : retour de touche (viseur, flèche de dégâts, vignette), ombre-repère sous les avions, caméra qui
+    penche, avion local fluide sur écran rapide, horloge de pièce lissée, armes spéciales visibles, feux de nav.
+  Jeu : mutateurs « Règles du jour », événements propres à chaque pièce (chasse d'eau, averse…), coup de grâce
+    rejoué en fin de manche, Survie (cartes d'amélioration, boss), pouvoir par avion, modes Contagion /
+    Vole la chaussette, nouveaux objets, séries et assistances.
+  Contenu : Noël automatique (1/12 → 6/1), billes dorées cachées, variante nuit, musique par pièce + jingles,
+    balançoire/toasts/porte de garage mobiles, 8e pièce « le salon », klaxons.
+  Entre amis : messages partout + messages d'équipe + « Marquer », tableau de la série du salon, salon public
+    autonome avec vote, reprise après F5, accessibilité, spectateur réalisateur, carnet de vol et défis.
   Pistes si l’utilisateur en redemande : essais à plusieurs sur le site, réglages (niveaux des bots, Survie).
 
 ### Chantier précédent (terminé) : correctifs d'audit + arènes ×1,4 / avions ×0,85
