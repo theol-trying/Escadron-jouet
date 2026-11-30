@@ -104,10 +104,14 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
         - [x] « Retour au salon » en fin de match (room:backToLobby, hôte)
         - [x] soleil propre à chaque pièce (src/engine/maps/roomLighting.ts), lampes des pièces éteintes en panne
         - [x] Auto ne baisse plus quand seul le navigateur ralentit ; bois moins noueux
-        Reste de la liste des défauts : robustesse serveur (exception d'un salon → tout tombe ; déploiement qui
-        disperse les joueurs).
+20. [x] Serveur plus solide (30/11) : salons isolés (tickRoom + recoverRoom : erreur → retour au salon, fermé si
+        ça boucle), messages des sockets protégés, uncaughtException journalisée ; SIGTERM → « server:restarting »,
+        room:join avec « restore » recrée le salon (même code, réglages) ; dernier salon gardé en sessionStorage
+        (retour après rechargement, 3 min) ; ping 8 s/7 s, reconnexion si 4 s sans mise à jour en match.
+        Essai local : serveur redémarré en pleine partie → retour dans le même salon.
 
-➜ REPRENDRE ICI (30/11) : rien en cours. 7 pièces, 6 avions, 5 modes + Premier vol ; 142 tests.
+➜ REPRENDRE ICI (30/11) : rien en cours. 7 pièces, 6 avions, 5 modes + Premier vol ; 144 tests.
+  Suite proposée : décor de Noël (1/12 → 6/1), puis les « Règles du jour » (mutateurs).
 
 Pistes (30/11, revue par 5 agents : jeu, graphismes, multijoueur, technique, contenu) — rien n'est lancé :
   Défauts réels vérifiés :

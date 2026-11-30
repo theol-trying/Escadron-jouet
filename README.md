@@ -286,3 +286,8 @@ Le projet se déploie en **un seul Web Service Node.js** (client, API et Socket.
 
 Sur l’offre gratuite, le serveur s’endort après ~15 minutes sans joueur et met jusqu’à une minute à repartir ; le jeu
 affiche alors « Le serveur se réveille… » et se reconnecte tout seul.
+
+Chaque push redéploie : le serveur prévient les joueurs (« Mise à jour du jeu… ») avant de s’arrêter, puis le premier
+qui revient recrée le salon avec **le même code et les mêmes réglages** ; les autres le rejoignent tout seuls (après un
+rechargement de page aussi). Une erreur dans un salon ne touche que ce salon : il revient au salon d’attente et les
+autres parties continuent.
