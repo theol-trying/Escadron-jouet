@@ -9,7 +9,7 @@ const SHOW_AFTER_MS = 3000;
  * "Le serveur se réveille…" banner. On Render's free plan the server sleeps after ~15 minutes
  * without players and needs up to a minute to restart; Socket.io keeps retrying meanwhile.
  */
-export function ServerWakeBanner({ connected }: { connected: boolean }) {
+export function ServerWakeBanner({ connected, restarting = false }: { connected: boolean; restarting?: boolean }) {
   const [waitingSince, setWaitingSince] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
@@ -23,8 +23,10 @@ export function ServerWakeBanner({ connected }: { connected: boolean }) {
     return () => window.clearInterval(timer);
   }, [connected]);
 
-  if (connected || waitingSince === null || now - waitingSince < SHOW_AFTER_MS) return null;
-  const seconds = Math.floor((now - waitingSince) / 1000);
+  // A new version is being deployed: say so at once (not « the server wakes up »)
+  if (!restarting && (connected || waitingSince === null || now - waitingSince < SHOW_AFTER_MS)) return null;
+  const seconds = waitingSince === null ? 0 : Math.floor((now - waitingSince) / 1000);
+  const text = restarting ? FR.restarting : FR.wake;
 
   return (
     <div
@@ -36,9 +38,9 @@ export function ServerWakeBanner({ connected }: { connected: boolean }) {
         <Plane className="h-6 w-6 shrink-0 animate-bounce text-slate-800" />
         <div>
           <div className="font-display text-base font-extrabold">
-            {FR.wake.title} <span className="font-mono-num text-sm text-slate-600">{seconds} s</span>
+            {text.title} {seconds > 0 && <span className="font-mono-num text-sm text-slate-600">{seconds} s</span>}
           </div>
-          <div className="text-xs font-semibold text-slate-700">{FR.wake.detail}</div>
+          <div className="text-xs font-semibold text-slate-700">{text.detail}</div>
         </div>
       </div>
     </div>

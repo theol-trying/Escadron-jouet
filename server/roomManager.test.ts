@@ -445,3 +445,94 @@ test('after a match the host can go back to the lobby: same room and pilots, set
     rm.dispose();
   }
 });
+
+test('robustness: a broken message or a failing room does not bring the server down', () => {
+  const { io, rm, connect } = createHarness();
+  try {
+    const sock = connect('s1');
+    let joined: { ok: boolean; room?: RoomState } = { ok: false };
+    sock.trigger(
+      'room:join',
+      { mode: 'create', nickname: 'Hote', cosmetics: { planeId: 'plastic_jet', paintId: 'red', stickerId: 'star' }, sessionToken: 'tok_r' },
+      (res: typeof joined) => (joined = res)
+    );
+    const code = joined.room!.code;
+    // A message whose reading throws (hostile payload): logged, not thrown
+    const hostile = {};
+    Object.defineProperty(hostile, 'mode', {
+      get() {
+        throw new Error('boom');
+      },
+      enumerable: true,
+    });
+    const errors: unknown[] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => errors.push(args);
+    try {
+      assert.doesNotThrow(() => sock.trigger('room:updateSettings', hostile));
+    } finally {
+      console.error = original;
+    }
+    assert.ok(errors.length > 0, 'the error is logged');
+
+    // A room whose tick failed: back to its lobby with a message, players kept
+    const internal = rm as unknown as {
+      rooms: Map<string, { phase: string; players: Map<string, unknown> }>;
+      recoverRoom: (room: unknown, err: unknown) => void;
+    };
+    const room = internal.rooms.get(code)!;
+    sock.trigger('room:startMatch');
+    console.error = () => {};
+    try {
+      internal.recoverRoom(room, new Error('tick'));
+    } finally {
+      console.error = original;
+    }
+    assert.equal(room.phase, 'lobby');
+    assert.ok(room.players.size > 0);
+    assert.ok(io.broadcasts.some((b) => b.room === code && b.event === 'room:error'));
+  } finally {
+    rm.dispose();
+  }
+});
+
+test('after a server restart, coming back to a vanished room recreates it with the same code and settings', () => {
+  const { rm, connect } = createHarness();
+  try {
+    const sock = connect('s1');
+    let res: { ok: boolean; room?: RoomState; restored?: boolean; error?: string } = { ok: false };
+    const cosmetics = { planeId: 'plastic_jet', paintId: 'red', stickerId: 'star' };
+    // Without « restore », an unknown code is an error as before
+    sock.trigger('room:join', { mode: 'join', roomCode: 'ZZQQX', nickname: 'Ami', cosmetics, sessionToken: 't1' }, (r: typeof res) => (res = r));
+    assert.equal(res.ok, false);
+    sock.trigger(
+      'room:join',
+      {
+        mode: 'join',
+        roomCode: 'ZZQQX',
+        nickname: 'Ami',
+        cosmetics,
+        sessionToken: 't1',
+        restore: { mapId: 'garage', mode: 'king_of_sky', isPrivate: true, lives: 5 },
+      },
+      (r: typeof res) => (res = r)
+    );
+    assert.ok(res.ok && res.restored);
+    assert.equal(res.room!.code, 'ZZQQX');
+    assert.equal(res.room!.settings.mapId, 'garage');
+    assert.equal(res.room!.settings.mode, 'king_of_sky');
+    assert.equal(res.room!.players.find((p) => !p.isBot)?.isHost, true, 'the first one back hosts it');
+    // A friend coming back joins the same room (no second copy)
+    const friend = connect('s2');
+    let res2: typeof res = { ok: false };
+    friend.trigger(
+      'room:join',
+      { mode: 'join', roomCode: 'ZZQQX', nickname: 'Pote', cosmetics, sessionToken: 't2', restore: { mapId: 'desk', isPrivate: true } },
+      (r: typeof res) => (res2 = r)
+    );
+    assert.ok(res2.ok && !res2.restored);
+    assert.equal(res2.room!.settings.mapId, 'garage', 'the room as it was recreated');
+  } finally {
+    rm.dispose();
+  }
+});

@@ -78,9 +78,31 @@ async function bootstrap() {
       return callback('Origine non autorisée', false);
     },
     transports: ['websocket', 'polling'],
+    // A dead connection is noticed in ~15 s instead of ~45 s (Wi-Fi drop, closed laptop)
+    pingInterval: 8000,
+    pingTimeout: 7000,
   });
 
   const roomManager = new RoomManager(io);
+
+  // An unexpected error is logged, the other rooms keep playing (each room is also isolated)
+  process.on('uncaughtException', (err) => roomManager.reportError('exception', err));
+  process.on('unhandledRejection', (err) => roomManager.reportError('promesse', err));
+  // New version being deployed (Render sends SIGTERM): warn the players, who reconnect to the new
+  // server by themselves and get their room back (same code and settings)
+  let stopping = false;
+  const stop = () => {
+    if (stopping) return;
+    stopping = true;
+    roomManager.announceRestart();
+    setTimeout(() => {
+      roomManager.dispose();
+      void io.close();
+      process.exit(0);
+    }, 1200);
+  };
+  process.on('SIGTERM', stop);
+  process.on('SIGINT', stop);
   io.on('connection', (socket) => {
     roomManager.handleConnection(socket);
   });

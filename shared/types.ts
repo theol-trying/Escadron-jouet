@@ -328,12 +328,17 @@ export interface JoinRoomPayload {
   nickname: string;
   cosmetics: PlayerCosmetics;
   sessionToken: string;
+  /**
+   * Rejoining after the server restarted (a new version was deployed): if the room no longer
+   * exists, recreate it with this code and these settings so the group finds itself again.
+   */
+  restore?: Partial<RoomSettings>;
 }
 
 export interface ClientToServerEvents {
   'room:join': (
     payload: JoinRoomPayload,
-    ack: (res: { ok: boolean; room?: RoomState; playerId?: string; error?: string }) => void
+    ack: (res: { ok: boolean; room?: RoomState; playerId?: string; error?: string; restored?: boolean }) => void
   ) => void;
   'room:leave': () => void;
   'room:updateSettings': (settings: Partial<RoomSettings>) => void;
@@ -358,6 +363,8 @@ export interface ServerToClientEvents {
   'room:error': (message: string) => void;
   'net:probe': (ack: () => void) => void;
   'server:hello': (info: { protocol: number }) => void;
+  /** The server is about to restart (new version deployed): players reconnect by themselves */
+  'server:restarting': () => void;
   'chat:quick': (msg: QuickMessage) => void;
 }
 

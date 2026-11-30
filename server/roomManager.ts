@@ -87,60 +87,107 @@ export class RoomManager {
       const shouldSendSnapshot = this.snapshotCounter % 3 !== 0; // ~20 Hz (2 of every 3 30Hz ticks)
 
       for (const room of this.rooms.values()) {
-        // Clean up disconnected humans after 30s grace window
-        for (const player of Array.from(room.players.values())) {
-          if (
-            !player.isBot &&
-            !player.connected &&
-            player.disconnectedAt &&
-            now - player.disconnectedAt > 30000
-          ) {
-            this.removePlayerFromRoom(room, player.id);
-          }
-        }
-
-        if (room.players.size === 0 || !Array.from(room.players.values()).some((p) => !p.isBot && p.connected)) {
-          // If no connected humans remain for 30s, prune room
-          const anyRecentHuman = Array.from(room.players.values()).some(
-            (p) => !p.isBot && (p.connected || (p.disconnectedAt && now - p.disconnectedAt < 30000))
-          );
-          if (!anyRecentHuman) {
-            this.deleteRoom(room.code);
-            continue;
-          }
-        }
-
-        if (room.phase === 'countdown' || room.phase === 'playing' || room.phase === 'round_end') {
-          stepRoomTick(room, dt, {
-            emitRoomState: (r) => this.broadcastRoomState(r),
-            emitSnapshot: (r, snap) => this.io.to(r.code).emit('game:snapshot', encodeSnapshot(snap)),
-            emitHit: (r, ev) => this.io.to(r.code).emit('game:hit', ev),
-            emitKillFeed: (r, kf) => this.io.to(r.code).emit('game:killfeed', kf),
-          });
-
-          if (shouldSendSnapshot && (room.phase === 'playing' || room.phase === 'countdown')) {
-            const snap = buildCompactSnapshot(room);
-            this.io.to(room.code).emit('game:snapshot', encodeSnapshot(snap));
-          }
+        try {
+          this.tickRoom(room, now, dt, shouldSendSnapshot);
+        } catch (err) {
+          this.recoverRoom(room, err);
         }
       }
       // Periodic server-initiated RTT measurement (~every 2s) for lag compensation
-      if (this.snapshotCounter % 60 === 0) {
-        for (const room of this.rooms.values()) {
-          for (const player of room.players.values()) {
-            if (player.isBot || !player.connected || !player.socketId) continue;
-            const sock = this.io.sockets?.sockets?.get(player.socketId);
-            if (!sock) continue;
-            const sentAt = Date.now();
-            sock.timeout(2000).emit('net:probe', (err: unknown) => {
-              if (err) return;
-              const rtt = Math.max(1, Math.min(400, Date.now() - sentAt));
-              player.ping = Math.round(player.ping * 0.4 + rtt * 0.6);
-            });
-          }
-        }
-      }
+      if (this.snapshotCounter % 60 === 0) this.probePings();
     }, TICK_MS);
+  }
+
+  /** One tick of one room (an error here only affects this room, see recoverRoom). */
+  private tickRoom(room: ServerRoom, now: number, dt: number, shouldSendSnapshot: boolean): void {
+    // Clean up disconnected humans after 30s grace window
+    for (const player of Array.from(room.players.values())) {
+      if (
+        !player.isBot &&
+        !player.connected &&
+        player.disconnectedAt &&
+        now - player.disconnectedAt > 30000
+      ) {
+        this.removePlayerFromRoom(room, player.id);
+      }
+    }
+
+    if (room.players.size === 0 || !Array.from(room.players.values()).some((p) => !p.isBot && p.connected)) {
+      // If no connected humans remain for 30s, prune room
+      const anyRecentHuman = Array.from(room.players.values()).some(
+        (p) => !p.isBot && (p.connected || (p.disconnectedAt && now - p.disconnectedAt < 30000))
+      );
+      if (!anyRecentHuman) {
+        this.deleteRoom(room.code);
+        return;
+      }
+    }
+
+    if (room.phase === 'countdown' || room.phase === 'playing' || room.phase === 'round_end') {
+      stepRoomTick(room, dt, {
+        emitRoomState: (r) => this.broadcastRoomState(r),
+        emitSnapshot: (r, snap) => this.io.to(r.code).emit('game:snapshot', encodeSnapshot(snap)),
+        emitHit: (r, ev) => this.io.to(r.code).emit('game:hit', ev),
+        emitKillFeed: (r, kf) => this.io.to(r.code).emit('game:killfeed', kf),
+      });
+
+      if (shouldSendSnapshot && (room.phase === 'playing' || room.phase === 'countdown')) {
+        const snap = buildCompactSnapshot(room);
+        this.io.to(room.code).emit('game:snapshot', encodeSnapshot(snap));
+      }
+    }
+  }
+
+  /** Errors met by a room in a row recently (a room that keeps failing is closed). */
+  private roomErrors = new Map<string, { count: number; since: number }>();
+
+  /** Logs an error without stopping the server. */
+  public reportError(where: string, err: unknown): void {
+    const detail = err instanceof Error ? err.stack || err.message : String(err);
+    console.error(`[serveur] erreur (${where}) : ${detail}`);
+  }
+
+  /**
+   * A room's tick failed: the other rooms keep playing. This one goes back to its lobby (everyone
+   * stays in it) with a message; if it keeps failing, it is closed.
+   */
+  private recoverRoom(room: ServerRoom, err: unknown): void {
+    this.reportError(`salon ${room.code}`, err);
+    const now = Date.now();
+    const prev = this.roomErrors.get(room.code);
+    const record = prev && now - prev.since < 60000 ? { count: prev.count + 1, since: prev.since } : { count: 1, since: now };
+    this.roomErrors.set(room.code, record);
+    try {
+      if (record.count > 3) throw new Error('trop d’erreurs');
+      this.returnToLobby(room);
+      this.io.to(room.code).emit('room:error', 'Un incident a interrompu la partie : retour au salon, vous pouvez relancer.');
+    } catch (again) {
+      this.reportError(`fermeture du salon ${room.code}`, again);
+      this.io.to(room.code).emit('room:error', 'Un incident a fermé ce salon. Désolé ! Recréez-en un depuis le menu.');
+      this.deleteRoom(room.code);
+    }
+  }
+
+  /** Measures each pilot's round trip (~every 2 s) for the lag compensation. */
+  private probePings(): void {
+    for (const room of this.rooms.values()) {
+      for (const player of room.players.values()) {
+        if (player.isBot || !player.connected || !player.socketId) continue;
+        const sock = this.io.sockets?.sockets?.get(player.socketId);
+        if (!sock) continue;
+        const sentAt = Date.now();
+        sock.timeout(2000).emit('net:probe', (err: unknown) => {
+          if (err) return;
+          const rtt = Math.max(1, Math.min(400, Date.now() - sentAt));
+          player.ping = Math.round(player.ping * 0.4 + rtt * 0.6);
+        });
+      }
+    }
+  }
+
+  /** A new version is being deployed: tell everyone (they reconnect and find their room again). */
+  public announceRestart(): void {
+    this.io.emit('server:restarting');
   }
 
   public dispose(): void {
@@ -163,6 +210,17 @@ export class RoomManager {
   }
 
   public handleConnection(socket: TypedSocket): void {
+    // A bug in one message handler must not bring the whole server (every room) down
+    const rawOn = socket.on.bind(socket) as (event: string, handler: (...args: unknown[]) => unknown) => unknown;
+    (socket as unknown as { on: typeof rawOn }).on = (event, handler) =>
+      rawOn(event, (...args: unknown[]) => {
+        try {
+          return handler(...args);
+        } catch (err) {
+          this.reportError(`message ${event}`, err);
+          return undefined;
+        }
+      });
     socket.emit('server:hello', { protocol: PROTOCOL_VERSION });
     socket.on('net:ping', (clientSentAt, ack) => {
       if (!this.checkRateLimit(socket.id, 'control')) return;
@@ -347,7 +405,7 @@ export class RoomManager {
     payload: unknown,
     ack?: unknown
   ): void {
-    const respond = (res: { ok: boolean; room?: RoomState; playerId?: string; error?: string }) => {
+    const respond = (res: { ok: boolean; room?: RoomState; playerId?: string; error?: string; restored?: boolean }) => {
       if (typeof ack === 'function') {
         ack(res);
       }
@@ -373,6 +431,7 @@ export class RoomManager {
         : socket.id;
 
     let room: ServerRoom | undefined;
+    let restored = false;
 
     if (mode === 'join') {
       const code = rawRoomCode.trim().toUpperCase();
@@ -381,6 +440,16 @@ export class RoomManager {
         return;
       }
       room = this.rooms.get(code);
+      if (!room && isPlainObject(payload.restore)) {
+        // The server restarted (new version): the room comes back with the same code and settings
+        const restore = payload.restore as Partial<RoomSettings>;
+        room = this.createRoom(restore.isPrivate !== false, code);
+        this.applySettings(room, restore);
+        if (!room.settings.isPrivate && !(this.mainRoomCode && this.rooms.has(this.mainRoomCode))) {
+          this.mainRoomCode = room.code;
+        }
+        restored = true;
+      }
       if (!room) {
         respond({ ok: false, error: 'Salon introuvable. Vérifie le code à 5 lettres.' });
         return;
@@ -426,7 +495,7 @@ export class RoomManager {
         this.socketToRoom.set(socket.id, { roomCode: room.code, playerId: existing.id });
         socket.join(room.code);
         this.broadcastRoomState(room);
-        respond({ ok: true, room: this.serializeRoomState(room), playerId: existing.id });
+        respond({ ok: true, room: this.serializeRoomState(room), playerId: existing.id, restored });
         if (room.phase === 'playing' || room.phase === 'countdown') {
           socket.emit('game:snapshot', encodeSnapshot(buildCompactSnapshot(room)));
         }
@@ -535,7 +604,7 @@ export class RoomManager {
     this.socketToRoom.set(socket.id, { roomCode: room.code, playerId });
     socket.join(room.code);
     this.broadcastRoomState(room);
-    respond({ ok: true, room: this.serializeRoomState(room), playerId });
+    respond({ ok: true, room: this.serializeRoomState(room), playerId, restored });
     if (room.phase === 'playing' || room.phase === 'countdown') {
       socket.emit('game:snapshot', encodeSnapshot(buildCompactSnapshot(room)));
     }
@@ -582,8 +651,8 @@ export class RoomManager {
     if (nextHost) nextHost.isHost = true;
   }
 
-  private createRoom(isPrivate: boolean): ServerRoom {
-    let code = generateRoomCode();
+  private createRoom(isPrivate: boolean, wantedCode?: string): ServerRoom {
+    let code = wantedCode && !this.rooms.has(wantedCode) ? wantedCode : generateRoomCode();
     while (this.rooms.has(code)) {
       code = generateRoomCode();
     }

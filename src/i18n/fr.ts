@@ -213,6 +213,11 @@ export const FR = {
 
   leaveGuard: 'Quitter la partie en cours ?',
 
+  restarting: {
+    title: 'Mise à jour du jeu…',
+    detail: 'Une nouvelle version arrive : reconnexion automatique dans quelques secondes, votre salon sera recréé.',
+  },
+
   wake: {
     title: 'Le serveur se réveille…',
     detail:
@@ -413,6 +418,7 @@ export const FR = {
     roomFull: 'Ce salon est complet.',
     invalidCode: 'Entre un code valide à 5 lettres.',
     disconnected: 'Connexion perdue avec le serveur.',
+    roomRestored: 'Le jeu vient d’être mis à jour : votre salon a été recréé, vous pouvez relancer la partie.',
     teamsNeedTwoPlayers: 'Il faut au moins deux pilotes (un dans chaque équipe) pour lancer en mode Équipes.',
   },
 } as const;

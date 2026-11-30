@@ -31,6 +31,37 @@ export interface GameSocketDeps {
   setQuickChat: Dispatch<SetStateAction<QuickChatLine[]>>;
   setPaused: Dispatch<SetStateAction<boolean>>;
   setShowHangar: Dispatch<SetStateAction<boolean>>;
+  /** The server announced a restart (new version deployed) */
+  setServerRestarting: Dispatch<SetStateAction<boolean>>;
+}
+
+/** The room we are in, kept for this tab: after a reload (new version, F5) we go straight back to it. */
+const LAST_ROOM_KEY = 'ej_last_room';
+const LAST_ROOM_MAX_AGE_MS = 3 * 60 * 1000;
+
+function rememberRoom(room: RoomState | null): void {
+  try {
+    if (room) sessionStorage.setItem(LAST_ROOM_KEY, JSON.stringify({ code: room.code, settings: room.settings, at: Date.now() }));
+    else sessionStorage.removeItem(LAST_ROOM_KEY);
+  } catch {
+    // storage unavailable: no automatic return after a reload
+  }
+}
+
+function lastRoom(): { code: string; settings: RoomSettings } | null {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(LAST_ROOM_KEY) || 'null') as { code?: unknown; settings?: unknown; at?: unknown } | null;
+    if (!raw || typeof raw.code !== 'string' || !/^[A-Z]{5}$/.test(raw.code) || typeof raw.at !== 'number') return null;
+    if (Date.now() - raw.at > LAST_ROOM_MAX_AGE_MS || !raw.settings || typeof raw.settings !== 'object') return null;
+    return { code: raw.code, settings: raw.settings as RoomSettings };
+  } catch {
+    return null;
+  }
+}
+
+/** Forget the room (the player left it on purpose). */
+export function forgetLastRoom(): void {
+  rememberRoom(null);
 }
 
 /**
@@ -54,6 +85,7 @@ export function useGameSocket(deps: GameSocketDeps) {
     setQuickChat,
     setPaused,
     setShowHangar,
+    setServerRestarting,
   } = deps;
   const autostartDoneRef = useRef(false);
   const inviteDoneRef = useRef(false);
@@ -66,7 +98,9 @@ export function useGameSocket(deps: GameSocketDeps) {
       autoStartIfHost = false,
       preferredMap?: MapId,
       /** Room settings applied before the automatic start (e.g. the « Premier vol » mode) */
-      extraSettings?: Partial<RoomSettings>
+      extraSettings?: Partial<RoomSettings>,
+      /** Coming back after a reload: recreate the room if the server no longer has it */
+      restore?: Partial<RoomSettings>
     ) => {
       soundEngine.playUiClick();
       setErrorMessage(null);
@@ -75,16 +109,19 @@ export function useGameSocket(deps: GameSocketDeps) {
         'room:join',
         {
           mode,
-          roomCode,
+          roomCode: roomCode ?? undefined,
           nickname: nicknameRef.current,
           cosmetics: cosmeticsRef.current,
           sessionToken: getSessionToken(),
+          restore,
         },
         (res) => {
           if (!res.ok || !res.room || !res.playerId) {
-            setErrorMessage(res.error || FR.errors.roomNotFound);
+            if (restore) forgetLastRoom();
+            setErrorMessage(restore ? null : res.error || FR.errors.roomNotFound);
             return;
           }
+          if (res.restored) setErrorMessage(FR.errors.roomRestored);
           setLocalPlayerId(res.playerId);
           setRoom(res.room);
           setKillFeed([]);
@@ -131,9 +168,17 @@ export function useGameSocket(deps: GameSocketDeps) {
             nickname: nicknameRef.current,
             cosmetics: cosmeticsRef.current,
             sessionToken: getSessionToken(),
+            // If the server restarted (new version), it recreates the room with the same code
+            restore: roomRef.current.settings,
           },
           (res) => {
+            setServerRestarting(false);
             if (res.ok && res.room && res.playerId) {
+              if (res.restored) {
+                setErrorMessage(FR.errors.roomRestored);
+                setPaused(false);
+                engineRef.current?.resetMatchVisuals();
+              }
               setLocalPlayerId(res.playerId);
               setRoom(res.room);
               engineRef.current?.syncRoomPlayers(res.room.players);
@@ -170,6 +215,13 @@ export function useGameSocket(deps: GameSocketDeps) {
         joinRoom('join', invitedCode);
         return;
       }
+      // Reloaded (new version, F5) while in a room: straight back into it
+      const previous = lastRoom();
+      if (previous && !roomRef.current && !autostartDoneRef.current && params.get('autostart') !== '1') {
+        autostartDoneRef.current = true;
+        joinRoom('join', previous.code, false, undefined, undefined, previous.settings);
+        return;
+      }
       if (params.get('autostart') === '1' && !autostartDoneRef.current && !roomRef.current) {
         autostartDoneRef.current = true;
         const rawMap = params.get('map');
@@ -184,6 +236,8 @@ export function useGameSocket(deps: GameSocketDeps) {
     };
 
     const onRoomState = (nextRoom: RoomState) => {
+      rememberRoom(nextRoom);
+      lastSnapshotAt = performance.now();
       setRoom(nextRoom);
       engineRef.current?.syncRoomPlayers(nextRoom.players);
       if (nextRoom.phase === 'countdown') {
@@ -195,6 +249,7 @@ export function useGameSocket(deps: GameSocketDeps) {
     };
 
     const onSnapshot = (wire: WireSnapshot) => {
+      lastSnapshotAt = performance.now();
       // Compact binary updates (shared/snapshotCodec.ts) back to the full snapshot
       engineRef.current?.ingestSnapshot(decodeSnapshot(wire));
     };
@@ -230,6 +285,8 @@ export function useGameSocket(deps: GameSocketDeps) {
       window.location.reload();
     };
 
+    const onServerRestarting = () => setServerRestarting(true);
+
     const onNetProbe = (ack: () => void) => {
       if (typeof ack === 'function') ack();
     };
@@ -244,6 +301,23 @@ export function useGameSocket(deps: GameSocketDeps) {
     socket.on('chat:quick', onQuickMessage);
     socket.on('net:probe', onNetProbe);
     socket.on('server:hello', onServerHello);
+    socket.on('server:restarting', onServerRestarting);
+
+    // A connection that froze without closing (no update for 4 s in a match): reconnect at once
+    // instead of waiting for the network timeout; the room is rejoined by onConnect
+    let lastSnapshotAt = performance.now();
+    const stallTimer = window.setInterval(() => {
+      const phase = roomRef.current?.phase;
+      if (!socket.connected || (phase !== 'playing' && phase !== 'countdown')) {
+        lastSnapshotAt = performance.now();
+        return;
+      }
+      if (performance.now() - lastSnapshotAt > 4000) {
+        lastSnapshotAt = performance.now();
+        socket.disconnect();
+        socket.connect();
+      }
+    }, 1000);
 
     if (socket.connected) {
       onConnect();
@@ -259,6 +333,8 @@ export function useGameSocket(deps: GameSocketDeps) {
 
     return () => {
       clearInterval(pingInterval);
+      clearInterval(stallTimer);
+      socket.off('server:restarting', onServerRestarting);
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('room:state', onRoomState);

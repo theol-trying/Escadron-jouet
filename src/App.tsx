@@ -13,7 +13,7 @@ import type { TouchInputState } from './components/TouchControls';
 import type { ThreeGameEngine } from './engine/ThreeGameEngine';
 import { useFlightInput } from './hooks/useFlightInput';
 import { useGameEngine } from './hooks/useGameEngine';
-import { useGameSocket, type QuickChatLine } from './hooks/useGameSocket';
+import { forgetLastRoom, useGameSocket, type QuickChatLine } from './hooks/useGameSocket';
 import { useMatchPhase } from './hooks/useMatchPhase';
 import { useTutorial } from './hooks/useTutorial';
 import { keysLabel } from './input/keyLabels';
@@ -72,6 +72,7 @@ export default function App() {
   const localPlayerIdRef = useRef('');
   localPlayerIdRef.current = localPlayerId;
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [serverRestarting, setServerRestarting] = useState(false);
   const [killFeed, setKillFeed] = useState<KillFeedEntry[]>([]);
   const [quickChat, setQuickChat] = useState<QuickChatLine[]>([]);
 
@@ -194,6 +195,7 @@ export default function App() {
     setQuickChat,
     setPaused,
     setShowHangar,
+    setServerRestarting,
   });
 
   // Keyboard, mouse, gamepad and touch flight controls + 30 Hz send loop
@@ -223,6 +225,7 @@ export default function App() {
   const handleLeaveRoom = () => {
     soundEngine.playUiClick();
     getSocket().emit('room:leave');
+    forgetLastRoom();
     setRoom(null);
     setLocalPlayerId('');
     setPaused(false);
@@ -416,7 +419,7 @@ export default function App() {
         />
       )}
 
-      <ServerWakeBanner connected={connected} />
+      <ServerWakeBanner connected={connected} restarting={serverRestarting} />
 
       {showControls && (
         <ControlsModal
