@@ -88,7 +88,12 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
         mobile, chat (ronron, miaou au coup de patte) ; effets : étincelles, confettis, pièce cassée, feu,
         éclaboussures. Niveaux mesurés dans le navigateur (ambiance ≈ 12 dB sous les effets, pas de saturation).
 
-➜ REPRENDRE ICI (30/11) : rien en cours. 7 pièces, 6 avions, 5 modes + Premier vol ; 128 tests.
+18. [x] Qualité Auto qui s'ajuste en jouant (30/11, src/settings/autoQuality.ts, testé) : temps GPU par image
+        (EXT_disjoint_timer_query_webgl2, dispo sur ce PC) sinon images/s ; descend si trop lourd 2 fenêtres de 3 s,
+        essaie le niveau au-dessus s'il y a de la marge (gardé s'il tient, sinon interdit pour cette carte) ;
+        mémoire ej_auto_quality ; herbe/rayons reconstruits au prochain moment calme (setMode).
+
+➜ REPRENDRE ICI (30/11) : rien en cours. 7 pièces, 6 avions, 5 modes + Premier vol ; 133 tests.
   Pistes si l’utilisateur en redemande : essais à plusieurs sur le site, réglages (niveaux des bots, Survie).
 
 ### Chantier précédent (terminé) : correctifs d'audit + arènes ×1,4 / avions ×0,85

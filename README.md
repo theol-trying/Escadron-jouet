@@ -165,8 +165,13 @@ se règle avec le volume *Ambiance de la pièce* (les effets avec *Effets sonore
 | **Moyenne** | puces intégrées (Intel, AMD) — choisie automatiquement sur ce genre de PC | ombres nettes peu coûteuses, 5 000 brins d’herbe, miroir en petite résolution |
 | **Haute** | cartes graphiques dédiées, puces Apple | ombres douces et larges, image plus fine, relief du bois et du carrelage, 14 000 brins d’herbe |
 
-*Auto* refait le choix à chaque ouverture ; un niveau choisi à la main est gardé. Le lissage des bords se décide au
-lancement : il change au prochain chargement de la page.
+*Auto* part du niveau suggéré par la carte graphique, puis **s’ajuste en jouant** : toutes les 3 secondes, il regarde
+le temps que met la carte graphique à dessiner chaque image (Chrome, Edge) ou, à défaut, le nombre d’images par seconde.
+Si le jeu est trop lourd quelques secondes, il descend d’un niveau ; s’il y a nettement de la marge, il essaie le niveau
+au-dessus et le garde seulement s’il tient. Il retient le niveau trouvé pour cette carte graphique : la partie suivante
+repart de là. Pendant un combat, seuls les réglages qui ne figent pas l’image changent tout de suite (ombres, finesse,
+contours) ; l’herbe et les rayons de soleil suivent à la fin du match. Un niveau choisi à la main ne bouge jamais.
+Le lissage des bords se décide au lancement : il change au prochain chargement de la page.
 
 ---
 
@@ -219,6 +224,7 @@ Les principaux réglages sont regroupés pour être modifiés sans chercher :
 | Événements de pièce (fréquence, durées, coups de patte du chat) | [`shared/roomEvents.ts`](shared/roomEvents.ts) | un événement toutes les ~70 s, un coup de patte toutes les 1,6 s |
 | Sons de chaque pièce (fond, détails, sources placées) | [`src/audio/roomSounds.ts`](src/audio/roomSounds.ts) | un fond et des détails par pièce, une source par meuble bruyant |
 | Niveaux de qualité graphique (ombres, herbe, poussière, effets…) | [`src/settings/graphicsQuality.ts`](src/settings/graphicsQuality.ts) | Basse / Moyenne / Haute, détection de la carte graphique |
+| Qualité Auto en jeu (seuils, durées d’essai) | [`src/settings/autoQuality.ts`](src/settings/autoQuality.ts) | trop lourd au-delà de 13 ms par image, marge en dessous de 6,5 ms, fenêtres de 3 s |
 | Meubles qui bougent (mobile, petit train) | [`shared/maps/movers.ts`](shared/maps/movers.ts) + la pièce | vitesse, rayon, nombre de wagons, dégâts au choc |
 | Pièces (obstacles, apparitions, bonus) | [`shared/maps/`](shared/maps) | un fichier par pièce, en « unités de conception » |
 
