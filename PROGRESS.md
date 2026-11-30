@@ -82,7 +82,13 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
               PROTOCOL_VERSION 8
         - [x] README (section Graphismes), vérifié en ligne
 
-➜ REPRENDRE ICI (27/11) : rien en cours. 7 pièces, 6 avions, 5 modes + Premier vol ; 125 tests.
+17. [x] Sons (30/11) : ambiance propre à chaque pièce et sources placées en 3D (src/audio/roomSounds.ts, testé ;
+        lecture : src/audio/roomSoundscape.ts, bus « ambiance ») — frigo, ventilateur, plaques, mixeur, vapeur,
+        toilettes, machine à laver, arroseur, néons, rafales, petit train (rythme selon sa vitesse + sifflet),
+        mobile, chat (ronron, miaou au coup de patte) ; effets : étincelles, confettis, pièce cassée, feu,
+        éclaboussures. Niveaux mesurés dans le navigateur (ambiance ≈ 12 dB sous les effets, pas de saturation).
+
+➜ REPRENDRE ICI (30/11) : rien en cours. 7 pièces, 6 avions, 5 modes + Premier vol ; 128 tests.
   Pistes si l’utilisateur en redemande : essais à plusieurs sur le site, réglages (niveaux des bots, Survie).
 
 ### Chantier précédent (terminé) : correctifs d'audit + arènes ×1,4 / avions ×0,85

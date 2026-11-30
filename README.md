@@ -152,6 +152,13 @@ l’herbe qui ondule au vent et l’arroseur qui projette de vraies gouttes. Les
 perdent des morceaux et prennent feu ; leurs gouvernes bougent quand ils manœuvrent. Les explosions finissent en
 confettis de plastique, et un avion qui frôle un mur fait des étincelles.
 
+**Sons** : chaque pièce a son ambiance (calme du bureau avec son tic-tac, brise et oiseaux au jardin, vent qui siffle
+sous le toit du grenier, gouttes de la salle de bain, rue derrière la porte du garage) et ses bruits placés en 3D, là
+où ils sont : frigo, ventilateur, plaques, mixeur, vapeur du bain, toilettes, machine à laver, arroseur, néons, rafales,
+petit train qui fait tchou-tchou et siffle, carillon du mobile, chat qui ronronne et miaule en donnant ses coups de
+patte. Les nouveaux effets ont leur son (étincelles, confettis, pièce qui casse, moteur en feu, éclaboussures). Tout cela
+se règle avec le volume *Ambiance de la pièce* (les effets avec *Effets sonores*).
+
 | Qualité | Pour qui | Ce qui change |
 |---|---|---|
 | **Basse** | rendu logiciel, très petites machines | pas d’ombres ni de contours sur les meubles, pas de rayons de soleil ni d’herbe, moins d’effets |
@@ -210,6 +217,7 @@ Les principaux réglages sont regroupés pour être modifiés sans chercher :
 | Course et roi du ciel (`RACE_LAPS`, `KING_TARGET`, `KING_ZONE_PERIOD`…) | [`shared/objectives.ts`](shared/objectives.ts) | 2 tours, 30 s, zone qui bouge toutes les 30 s |
 | Survie (`SURVIVAL_WAVES`, `MAX_ENEMIES`, `STING_DAMAGE`, `WAVE_TIME_LIMIT`…) | [`server/survival.ts`](server/survival.ts) | 8 vagues, 14 ennemis au plus, piqûre 9 PV, vague arrêtée après 75 s |
 | Événements de pièce (fréquence, durées, coups de patte du chat) | [`shared/roomEvents.ts`](shared/roomEvents.ts) | un événement toutes les ~70 s, un coup de patte toutes les 1,6 s |
+| Sons de chaque pièce (fond, détails, sources placées) | [`src/audio/roomSounds.ts`](src/audio/roomSounds.ts) | un fond et des détails par pièce, une source par meuble bruyant |
 | Niveaux de qualité graphique (ombres, herbe, poussière, effets…) | [`src/settings/graphicsQuality.ts`](src/settings/graphicsQuality.ts) | Basse / Moyenne / Haute, détection de la carte graphique |
 | Meubles qui bougent (mobile, petit train) | [`shared/maps/movers.ts`](shared/maps/movers.ts) + la pièce | vitesse, rayon, nombre de wagons, dégâts au choc |
 | Pièces (obstacles, apparitions, bonus) | [`shared/maps/`](shared/maps) | un fichier par pièce, en « unités de conception » |
