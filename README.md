@@ -66,6 +66,12 @@ et qui **donne des coups de patte** à ceux qui passent devant lui), ou le coura
 
 ### Pendant la partie
 
+- **Viseur** : la croix suit le nez de l’avion (là où partent vraiment les balles) ; une **marque en X** s’allume à
+  chaque touche (rouge et plus grande quand le coup abat l’adversaire).
+- **Quand on est touché** : une **flèche rouge** au bord du viseur indique d’où vient le tir, l’écran rougit un
+  instant, puis bat comme un cœur quand la coque passe sous 35 %.
+- **Ombre sous chaque avion** : une tache sombre sur le meuble ou le sol juste en dessous, qui grossit et pâlit
+  avec l’altitude, pour juger la hauteur et la distance d’un adversaire.
 - **Messages rapides** (touches **1** à **4**) : « Bien joué ! », « Oups ! », « À l’aide ! », « On y va ! », affichés
   quelques secondes pour toute la salle, au nom et à la couleur du pilote.
 - **Revoir l’action** (touche **R** une fois abattu) : rediffusion des 5 secondes avant la chute, caméra derrière celui
@@ -153,7 +159,8 @@ avec de la poussière qui flotte dedans, des coins plus sombres, du bois veiné,
 l’herbe qui ondule au vent et l’arroseur qui projette de vraies gouttes. Chaque pièce a sa propre lumière du jour
 (soleil qui entre par sa fenêtre, ombres dans le même sens que les rayons) et ses lampes s’éteignent pendant la panne. Les avions abîmés fument de plus en plus,
 perdent des morceaux et prennent feu ; leurs gouvernes bougent quand ils manœuvrent. Les explosions finissent en
-confettis de plastique, et un avion qui frôle un mur fait des étincelles.
+confettis de plastique, et un avion qui frôle un mur fait des étincelles. Chaque avion projette une ombre douce sur ce
+qu’il survole (même en qualité Basse). La fumée s’efface quand elle passe tout près de la caméra.
 
 **Sons** : chaque pièce a son ambiance (calme du bureau avec son tic-tac, brise et oiseaux au jardin, vent qui siffle
 sous le toit du grenier, gouttes de la salle de bain, rue derrière la porte du garage) et ses bruits placés en 3D, là
@@ -218,9 +225,10 @@ Les principaux réglages sont regroupés pour être modifiés sans chercher :
 
 | Réglage | Fichier | Valeur actuelle |
 |---|---|---|
-| Taille des pièces (`ARENA_SCALE`) | [`shared/constants.ts`](shared/constants.ts) | 1,4 (pièces 40 % plus grandes) |
-| Vitesse des avions (`PLANE_SPEED_SCALE`) | [`shared/constants.ts`](shared/constants.ts) | 0,85 (15 % plus lents) |
+| Taille des pièces (`ARENA_SCALE`) | [`shared/constants.ts`](shared/constants.ts) | 1,65 (pièces 65 % plus grandes) |
+| Vitesse des avions (`PLANE_SPEED_SCALE`) | [`shared/constants.ts`](shared/constants.ts) | 0,72 (28 % plus lents) |
 | Caractéristiques des 6 avions (et des mouches / drones de la Survie) | [`shared/planes.ts`](shared/planes.ts) | vitesse, virage, points de vie, cadence, dégâts… |
+| Visée (courbe de la souris, aide à la visée, tolérance des balles) | [`src/input/flightControls.ts`](src/input/flightControls.ts), [`src/engine/aimAssist.ts`](src/engine/aimAssist.ts), [`server/loop/projectiles.ts`](server/loop/projectiles.ts) | courbe 1,45, aide 0,55 (souris) / 0,65 (clavier) dans un cône de 0,26 rad, balle qui touche à 2,2 unités du fuselage |
 | Niveaux des bots (`BOT_SKILL`) | [`server/bots.ts`](server/bots.ts) | Facile / Normal / Expert |
 | Course et roi du ciel (`RACE_LAPS`, `KING_TARGET`, `KING_ZONE_PERIOD`…) | [`shared/objectives.ts`](shared/objectives.ts) | 2 tours, 30 s, zone qui bouge toutes les 30 s |
 | Survie (`SURVIVAL_WAVES`, `MAX_ENEMIES`, `STING_DAMAGE`, `WAVE_TIME_LIMIT`…) | [`server/survival.ts`](server/survival.ts) | 8 vagues, 14 ennemis au plus, piqûre 9 PV, vague arrêtée après 75 s |

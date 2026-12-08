@@ -109,12 +109,29 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
         room:join avec « restore » recrée le salon (même code, réglages) ; dernier salon gardé en sessionStorage
         (retour après rechargement, 3 min) ; ping 8 s/7 s, reconnexion si 4 s sans mise à jour en match.
         Essai local : serveur redémarré en pleine partie → retour dans le même salon.
+21. [x] Retours de joueurs + début de « Ressenti en combat » (8/12), un commit poussé chacun :
+        - [x] avion qui volait et tirait en diagonale : la prédiction ne corrigeait que la position (et seulement
+              au-delà de 16 cm), jamais le cap ni la vitesse → reconcileLocalSim reprend tout l'état serveur
+              (position, orientation, vitesse, tonneau) et rejoue les commandes à leur heure ; l'écart est
+              absorbé à l'image (corrPos/corrQuat, fondu exp(-9·dt)) ; avion local interpolé entre deux pas de
+              30 Hz (fluide sur écran 144 Hz) ; horloge de pièce lissée (heure serveur + âge + ping/2)
+        - [x] jeu plus accessible : ARENA_SCALE 1,4 → 1,65, PLANE_SPEED_SCALE 0,85 → 0,72, souris plus douce
+              (courbe 1,45, demi-tour complet 0,4), aide à la visée 0,55 souris / 0,65 clavier dans un cône
+              de 0,26 rad, balles plus tolérantes (+2,2 / +2,8 lourdes) ; PROTOCOL_VERSION 9
+        - [x] retour de touche (HudOverlay) : viseur au nez projeté à 140 u, X de touche (rouge si fatal),
+              4 flèches de dégâts façon radar (0,9 s), vignette rouge + battement sous 35 % de coque
+        - [x] ombre sous chaque avion (src/engine/planeShadows.ts, testé) : surface la plus haute sous l'avion
+              (boîtes, sphères, capsules), tache instanciée qui grossit et pâlit avec la hauteur
+        Arrêt demandé après les ombres. Reste de « Ressenti en combat » : caméra qui penche + secousse à
+        l'abattage, armes spéciales visibles sous l'aile + bonus lisibles, feux de navigation.
 
-➜ REPRENDRE ICI (30/11) : rien en cours. 7 pièces, 6 avions, 5 modes + Premier vol ; 144 tests.
-  Suite proposée : décor de Noël (1/12 → 6/1), puis les « Règles du jour » (mutateurs).
+➜ REPRENDRE ICI (8/12) : rien en cours. 7 pièces, 6 avions, 5 modes + Premier vol ; 145 tests ; PROTOCOL 9.
+  Pas encore essayé à plusieurs sur le site : vérifier le vol (plus de diagonale) et la nouvelle difficulté.
+  Suite proposée : fin de « Ressenti en combat » (caméra qui penche, armes visibles, feux de nav), décor de Noël.
 
 Pistes (30/11, revue par 5 agents : jeu, graphismes, multijoueur, technique, contenu) — rien n'est lancé :
   Défauts réels vérifiés :
+  [tous corrigés, étapes 19-20]
   - retard de ~200 ms des commandes après chaque compte à rebours (file d'entrées serveur coupée à 6 sans être
     vidée, server/loop/flight.ts ~101 ; entrées acceptées en countdown, roomManager.ts ~293) ;
   - billes qui traversent poutres, fil d'ampoule, chat, train, mobile (test du point d'arrivée seulement) ;
@@ -122,8 +139,8 @@ Pistes (30/11, revue par 5 agents : jeu, graphismes, multijoueur, technique, con
     lampes des pièces qui ignorent la panne ;
   - bots qui ignorent l'aspirateur et le chat ; pas de « Retour au salon » après un match (texte FR inutilisé) ;
   - une exception dans un salon fait tomber tout le serveur ; un déploiement disperse les joueurs.
-  Ressenti : retour de touche (viseur, flèche de dégâts, vignette), ombre-repère sous les avions, caméra qui
-    penche, avion local fluide sur écran rapide, horloge de pièce lissée, armes spéciales visibles, feux de nav.
+  Ressenti : [fait le 8/12 : retour de touche, ombres, avion local fluide, horloge lissée] reste caméra qui
+    penche, armes spéciales visibles, feux de nav.
   Jeu : mutateurs « Règles du jour », événements propres à chaque pièce (chasse d'eau, averse…), coup de grâce
     rejoué en fin de manche, Survie (cartes d'amélioration, boss), pouvoir par avion, modes Contagion /
     Vole la chaussette, nouveaux objets, séries et assistances.
