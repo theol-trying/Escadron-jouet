@@ -3,7 +3,7 @@ import type { PlaneArchetype } from '../../shared/planes';
 import type { PlaneSimState, TeamId } from '../../shared/types';
 
 // Aim assist only engages for targets this close to the nose (radians) and within this range
-export const AIM_ASSIST_CONE = 0.2;
+export const AIM_ASSIST_CONE = 0.26;
 export const AIM_ASSIST_RANGE = 320;
 
 /** What the assist needs to know about an opponent (a snapshot plane fits). */

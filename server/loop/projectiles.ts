@@ -138,7 +138,8 @@ export function stepProjectiles(
       const ty = rewoundPos && rewoundPos.alive ? rewoundPos.y : target.sim.y;
       const tz = rewoundPos && rewoundPos.alive ? rewoundPos.z : target.sim.z;
       const radius =
-        PLANE_ARCHETYPES[target.cosmetics.planeId].hitboxRadius + (proj.heavy ? 2.1 : 1.5);
+        // A little forgiving: pellets that graze the plane count
+        PLANE_ARCHETYPES[target.cosmetics.planeId].hitboxRadius + (proj.heavy ? 2.8 : 2.2);
 
       if (segmentIntersectsSphere(prevX, prevY, prevZ, proj.x, proj.y, proj.z, tx, ty, tz, radius)) {
         hitPlayer = target;

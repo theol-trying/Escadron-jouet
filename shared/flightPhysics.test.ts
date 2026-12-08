@@ -15,7 +15,7 @@ function makeSim(overrides: Partial<PlaneSimState> = {}): PlaneSimState {
   const [qx, qy, qz, qw] = quatFromYaw(0);
   return {
     x: 0,
-    y: 120,
+    y: 200,
     z: 60,
     qx,
     qy,

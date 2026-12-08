@@ -88,6 +88,10 @@ export function flightKeyAction(
 }
 
 export const MOUSE_DEADZONE = 0.04;
+/** Share of the screen (from the centre) where the mouse gives a full turn */
+export const MOUSE_FULL_TURN = 0.4;
+/** Response curve: 1 = straight, > 1 = gentle near the centre */
+export const MOUSE_CURVE = 1.45;
 
 /**
  * Mouse aim: the plane steers toward the cursor. Offset from the centre of the 3D view, 32 % of
@@ -102,10 +106,13 @@ export function mouseAim(
 ): { aimX: number; aimY: number } {
   const cx = rect.left + rect.width * 0.5;
   const cy = rect.top + rect.height * 0.5;
-  const rawX = ((clientX - cx) / (rect.width * 0.32)) * sensitivity;
-  const rawY = -((clientY - cy) / (rect.height * 0.32)) * sensitivity;
-  const aimX = Math.abs(rawX) < MOUSE_DEADZONE ? 0 : Math.max(-1, Math.min(1, rawX));
-  const pitch = Math.abs(rawY) < MOUSE_DEADZONE ? 0 : Math.max(-1, Math.min(1, rawY));
+  // Full turn needs the cursor farther out, and small moves turn gently (a soft curve): easier to
+  // line up a shot without overshooting
+  const rawX = ((clientX - cx) / (rect.width * MOUSE_FULL_TURN)) * sensitivity;
+  const rawY = -((clientY - cy) / (rect.height * MOUSE_FULL_TURN)) * sensitivity;
+  const shape = (v: number) => (Math.abs(v) < MOUSE_DEADZONE ? 0 : Math.sign(v) * Math.min(1, Math.abs(v)) ** MOUSE_CURVE);
+  const aimX = shape(rawX);
+  const pitch = shape(rawY);
   return { aimX, aimY: invertY ? -pitch : pitch };
 }
 
@@ -161,5 +168,5 @@ export function gamepadStep(
 
 /** Aim assist share: stronger for keyboard-only steering, which is less precise than a mouse. */
 export function aimAssistStrength(enabled: boolean, scheme: ControlScheme): number {
-  return enabled ? (scheme === 'keyboard' ? 0.6 : 0.4) : 0;
+  return enabled ? (scheme === 'keyboard' ? 0.65 : 0.55) : 0;
 }

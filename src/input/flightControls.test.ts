@@ -93,10 +93,12 @@ test('mouse: steer toward the cursor with a small dead zone, clamped, Y inverted
   const rect = { left: 0, top: 0, width: 1000, height: 600 };
   assert.deepEqual(mouseAim(500, 300, rect, 1, false), { aimX: 0, aimY: 0 }, 'centre');
   assert.deepEqual(mouseAim(505, 297, rect, 1, false), { aimX: 0, aimY: 0 }, 'inside the dead zone');
-  const right = mouseAim(500 + 160, 300, rect, 1, false);
-  assert.ok(Math.abs(right.aimX - 0.5) < 1e-9, 'half way to full input');
+  // Half way to a full turn gives a gentle input (soft curve), easier to aim finely
+  const right = mouseAim(500 + 200, 300, rect, 1, false);
+  assert.ok(Math.abs(right.aimX - 0.5 ** 1.45) < 1e-9, `gentle half-way input (${right.aimX})`);
+  assert.ok(right.aimX < 0.4);
   assert.deepEqual(mouseAim(1000, 0, rect, 1, false), { aimX: 1, aimY: 1 }, 'top right corner = full right and up');
-  assert.ok(Math.abs(mouseAim(500 + 160, 300, rect, 2, false).aimX - 1) < 1e-9, 'sensitivity scales');
+  assert.ok(Math.abs(mouseAim(500 + 200, 300, rect, 2, false).aimX - 1) < 1e-9, 'sensitivity scales');
   assert.deepEqual(mouseAim(500, 0, rect, 1, true), { aimX: 0, aimY: -1 }, 'inverted Y');
 });
 
@@ -132,6 +134,6 @@ test('gamepad: stick with dead zone, A boost, right trigger fire, B / LB / RB ac
 
 test('aim assist share: off, mouse 0.4, keyboard-only 0.6', () => {
   assert.equal(aimAssistStrength(false, 'keyboard'), 0);
-  assert.equal(aimAssistStrength(true, 'mouse'), 0.4);
-  assert.equal(aimAssistStrength(true, 'keyboard'), 0.6);
+  assert.equal(aimAssistStrength(true, 'mouse'), 0.55);
+  assert.equal(aimAssistStrength(true, 'keyboard'), 0.65);
 });

@@ -3,11 +3,11 @@
 // factor for gameplay (server + client prediction); the 3D scenes are built in design units inside
 // a group scaled by the same factor. Planes, bullets and power-ups keep their size, so the rooms
 // feel bigger around them.
-export const ARENA_SCALE = 1.4;
+export const ARENA_SCALE = 1.65;
 // PLANE_SPEED_SCALE slows every plane (min/cruise/max/boost speeds). Turn rates are unchanged, so
 // turning circles tighten relative to the room. Environmental pushes (fan, updraft, vacuum pull)
 // are scaled by the same factor to keep their effect relative to the planes' speed.
-export const PLANE_SPEED_SCALE = 0.85;
+export const PLANE_SPEED_SCALE = 0.72;
 
 /**
  * Network protocol version: bump it whenever the messages change shape. The server announces it on
@@ -20,8 +20,9 @@ export const PLANE_SPEED_SCALE = 0.85;
  * 6 = « Survie » mode (room state: survival, isEnemy; fly and drone planes).
  * 7 = new rooms (bedroom, bathroom, garage) with moving pieces.
  * 8 = the event cat swats with its paw (a moving obstacle in the shared physics).
+ * 9 = bigger rooms and slower planes (ARENA_SCALE 1.65, PLANE_SPEED_SCALE 0.72: shared physics).
  */
-export const PROTOCOL_VERSION = 8;
+export const PROTOCOL_VERSION = 9;
 
 export const REMOTE_INTERP_DELAY_MS = 95;
 export const MAX_LAG_COMPENSATION_MS = 250;

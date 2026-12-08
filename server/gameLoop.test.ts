@@ -28,7 +28,7 @@ function makePlayer(id: string, overrides: Partial<ServerPlayer> = {}): ServerPl
     ping: 24,
     sim: {
       x: 0,
-      y: 120,
+      y: 200,
       z: 60,
       qx,
       qy,
@@ -339,9 +339,9 @@ test('2 humans in red with bots off in teams mode do not end round immediately i
 test('lag compensation rewinds by ping/2 + REMOTE_INTERP_DELAY_MS (95ms)', () => {
   const shooter = makePlayer('shooter', { ping: 80, team: 'none' });
   const target = makePlayer('target', { team: 'none' });
-  // Target has moved far right now, but 135ms ago (80/2 + 95) was at (0, 120, 0)
+  // Target has moved far right now, but 135ms ago (80/2 + 95) was at (0, 200, 0)
   target.sim.x = 120;
-  target.sim.y = 120;
+  target.sim.y = 200;
   target.sim.z = 0;
 
   const room = makeRoom([shooter, target]);
@@ -350,26 +350,26 @@ test('lag compensation rewinds by ping/2 + REMOTE_INTERP_DELAY_MS (95ms)', () =>
     {
       time: now - 135,
       planes: new Map([
-        ['shooter', { x: 0, y: 120, z: 60, radius: 5, alive: true }],
-        ['target', { x: 0, y: 120, z: 0, radius: 5, alive: true }],
+        ['shooter', { x: 0, y: 200, z: 60, radius: 5, alive: true }],
+        ['target', { x: 0, y: 200, z: 0, radius: 5, alive: true }],
       ]),
     },
     {
       time: now,
       planes: new Map([
-        ['shooter', { x: 0, y: 120, z: 60, radius: 5, alive: true }],
-        ['target', { x: 120, y: 120, z: 0, radius: 5, alive: true }],
+        ['shooter', { x: 0, y: 200, z: 60, radius: 5, alive: true }],
+        ['target', { x: 120, y: 200, z: 0, radius: 5, alive: true }],
       ]),
     }
   );
 
-  // Fire projectile passing straight through (0, 120, 0)
+  // Fire projectile passing straight through (0, 200, 0)
   room.projectiles.push({
     id: 99,
     ownerId: shooter.id,
     team: 'none',
     x: 0,
-    y: 120,
+    y: 200,
     z: 5,
     vx: 0,
     vy: 0,
