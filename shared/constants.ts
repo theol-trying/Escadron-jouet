@@ -24,8 +24,9 @@ export const PLANE_SPEED_SCALE = 0.72;
  * 10 = room events of their own (flush, rain, bats, car: shared physics).
  * 11 = swing seats, popping toasts, garage door that drives the gusts (shared physics).
  * 12 = « Bille d'Or » paint (new paint id).
+ * 13 = night variant of the rooms (settings.timeOfDay, RoomState.night).
  */
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 
 export const REMOTE_INTERP_DELAY_MS = 95;
 export const MAX_LAG_COMPENSATION_MS = 250;

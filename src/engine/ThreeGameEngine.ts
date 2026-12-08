@@ -26,6 +26,7 @@ import { computeAimAssist } from './aimAssist';
 import { CameraRig } from './cameraRig';
 import { CatVisual } from './catModel';
 import { RoomEventVisuals } from './roomEventVisuals';
+import { NightLook } from './nightLook';
 import { GoldenMarbleVisuals } from './goldenMarbleVisuals';
 import { MARBLE_TOTAL, touchedMarbles } from '../goldenMarbles';
 import { DebrisField } from './debris';
@@ -70,7 +71,7 @@ import {
 } from '../settings/graphicsQuality';
 import { AutoQualityController, autoStartLevel, loadAutoMemory, saveAutoMemory } from '../settings/autoQuality';
 import { setOutlinePixelScale, setRoomOutlinesVisible } from './toonMaterials';
-import { roomLighting } from './maps/roomLighting';
+import { NIGHT_SKY_COLOR, blendLighting, mixHex, nightLighting, roomLighting, type RoomLighting } from './maps/roomLighting';
 import { TitleTour } from './titleTour';
 import { RaceGhostRunner } from './raceGhost';
 import { REPLAY_AFTER_MS, REPLAY_BEFORE_MS, ReplayBuffer } from './replayBuffer';
@@ -161,6 +162,15 @@ export class ThreeGameEngine {
   private marbles: GoldenMarbleVisuals;
   private marblesFound = new Set<string>();
   private onMarbleFound: ((id: string) => void) | null = null;
+  /** Night variant of the room (0 = day … 1 = night), eased toward the room's setting */
+  private nightLook: NightLook;
+  private nightTarget = 0;
+  private nightK = 0;
+  private dayLight: RoomLighting = roomLighting('desk');
+  private nightLight: RoomLighting = nightLighting('desk');
+  private skyHex = 0xffffff;
+  private fogHex = 0xffffff;
+  private readonly _rimBase = new Map<THREE.Light, number>();
   private gameMode: GameModeId = 'last_plane_ffa';
   private readonly podiumAnchor = new THREE.Vector3();
   private confettiTimer = 0;
@@ -354,6 +364,9 @@ export class ThreeGameEngine {
     // Build initial 3D world
     this.maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     this.mapHandles = this.buildMapScene(this.currentMapId);
+    this.nightLook = new NightLook(this.scene);
+    this.nightLook.attach(this.currentMapId);
+    this.rememberRoomColors();
     this.pool = new ParticleAndProjectilePool(this.scene);
     this.glow = new GlowFx(this.scene);
     this.pool.setGlow(this.glow);
@@ -511,26 +524,54 @@ export class ThreeGameEngine {
     }
   }
 
-  /** Each room's daylight: sun direction (shadows agree with the light shafts), colours, strength. */
+  /** Each room's daylight (sun direction so shadows agree with the light shafts) and its night variant. */
   private applyRoomLighting(mapId: MapId): void {
-    const L = roomLighting(mapId);
+    this.dayLight = roomLighting(mapId);
+    this.nightLight = nightLighting(mapId);
+    const L = this.dayLight;
     const d = this._v1.set(L.sunDir[0], L.sunDir[1], L.sunDir[2]).normalize();
     this.sun.position.copy(d).multiplyScalar(-340 * ARENA_SCALE);
     this.sun.target.position.set(0, 0, 0);
+    this.applyLightingBlend();
+  }
+
+  /** Sun / moon and sky fill colours and strengths for the current day ↔ night amount. */
+  private applyLightingBlend(): void {
+    const L = blendLighting(this.dayLight, this.nightLight, this.nightK);
     this.sun.color.setHex(L.sunColor);
     this.hemi.color.setHex(L.skyColor);
     this.hemi.groundColor.setHex(L.groundColor);
     for (const l of this.lights) {
       if (l.light === this.sun) l.base = L.sunIntensity;
       else if (l.light === this.hemi) l.base = L.hemiIntensity;
+      else {
+        // Rim light: a touch stronger and bluer at night (keeps the planes' outlines readable)
+        if (!this._rimBase.has(l.light)) this._rimBase.set(l.light, l.base);
+        l.base = (this._rimBase.get(l.light) ?? l.base) * (1 + 0.35 * this.nightK);
+      }
       l.light.intensity = l.base * this.lightLevel;
     }
+    // The studio reflections of the shiny toys dim with the room, and the whole picture a little
+    this.scene.environmentIntensity = 1 - 0.6 * this.nightK;
+    this.renderer.toneMappingExposure = 1.08 * (1 - 0.14 * this.nightK);
+  }
+
+  private rememberRoomColors(): void {
+    this.skyHex = new THREE.Color(this.currentMap.skyColor).getHex();
+    this.fogHex = new THREE.Color(this.currentMap.fogColor).getHex();
+  }
+
+  /** Night variant of the room (host setting « Jour / Nuit / Au hasard »); eased over a second. */
+  public setNight(night: boolean): void {
+    this.nightTarget = night ? 1 : 0;
   }
 
   private applyMapScene(mapId: MapId): void {
     this.roomQualityStale = false;
     this.mapHandles.dispose();
     this.mapHandles = this.buildMapScene(mapId);
+    this.nightLook.attach(mapId);
+    this.rememberRoomColors();
     this.applyRoomLighting(mapId);
     this.scene.background = new THREE.Color(this.currentMap.skyColor);
     this.scene.fog = roomFog(mapId, this.currentMap.fogColor);
@@ -558,12 +599,20 @@ export class ThreeGameEngine {
     // The room's own event (flush, rain, bats, car; the garage door follows the room clock by itself)
     this.roomEventFx.setVisible(true);
     const own = this.roomEventFx.update(this.currentMap, t, dt, playing, this.glow, this.lightLevel);
+    // Night: the sky, the fog and the lights ease toward the moonlit look
+    if (this.nightK !== this.nightTarget) {
+      const step = dt * 0.9;
+      this.nightK = this.nightTarget > this.nightK ? Math.min(this.nightTarget, this.nightK + step) : Math.max(this.nightTarget, this.nightK - step);
+      this.applyLightingBlend();
+    }
+    const k = this.nightK;
     // Overcast sky during the shower
     if (this.scene.background instanceof THREE.Color) {
       const overcast = Math.min(1, (1 - own.light) / 0.4);
-      this.scene.background.set(this.currentMap.skyColor);
-      if (overcast > 0) this.scene.background.lerp(this._rainSky, 0.6 * overcast);
+      this.scene.background.setHex(mixHex(this.skyHex, NIGHT_SKY_COLOR, k));
+      if (overcast > 0) this.scene.background.lerp(this._rainSky, 0.6 * overcast * (1 - 0.8 * k));
     }
+    if (this.scene.fog instanceof THREE.Fog) this.scene.fog.color.setHex(mixHex(this.fogHex, 0x141b36, 0.82 * k));
 
     // Blackout: lights fade down to a dim glow, then come back (the rain darkens the garden a little)
     const target = (ev?.kind === 'blackout' ? 0.16 : 1) * own.light;
@@ -572,6 +621,7 @@ export class ThreeGameEngine {
     // The room's own lamps go out too (bedside lamp, bulb, neon tubes)
     for (const l of this.mapHandles.roomLights ?? []) l.light.intensity = l.base * this.lightLevel;
     this.mapHandles.setPower?.(this.lightLevel);
+    this.nightLook.update(k, this.elapsedTime, this.lightLevel, this.glow);
 
     let fridgeOpening = false;
     if (this.currentMapId === 'kitchen' && this.mode === 'playing') {
@@ -973,7 +1023,8 @@ export class ThreeGameEngine {
 
   /** Navigation lights of one plane: soft by day, bright when the lights are out. */
   private addNavLights(pv: ActivePlaneVisual, planeId: PlaneId): void {
-    const darkness = Math.max(0, Math.min(1, (1 - this.lightLevel) / 0.84));
+    // Bright when the lights are out, and at night
+    const darkness = Math.max(0, Math.min(1, Math.max((1 - this.lightLevel) / 0.84, 0.75 * this.nightK)));
     let phase = this.navPhase.get(pv.id);
     if (phase === undefined) {
       phase = strobePhase(pv.id);
@@ -1717,6 +1768,7 @@ export class ThreeGameEngine {
     this.raceGhost.dispose();
     this.cat.dispose();
     this.roomEventFx.dispose();
+    this.nightLook.dispose();
     this.marbles.dispose();
     this.extrasRenderer.dispose();
     this.renderer.dispose();

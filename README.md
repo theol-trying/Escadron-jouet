@@ -74,6 +74,17 @@ pièces ont en plus **leur propre événement** :
 milieu du mobile…). Il suffit de passer dedans pour la ramasser ; trouver les 21 débloque la peinture **Bille d’Or**.
 Le compte est dans le hangar.
 
+**De jour ou de nuit** : dans le salon, l’hôte choisit le **moment** (Jour, Nuit ou Au hasard, tiré à chaque match ;
+le salon public est « Au hasard »). La nuit, la lune éclaire par la même fenêtre que le soleil, le ciel des fenêtres
+est étoilé, les lampes de la pièce s’allument (plafonnier, lampe de chevet, néons…) et les feux des avions brillent
+davantage ; au jardin, la lune, les étoiles, des lucioles et une guirlande le long de la palissade. Seul le décor
+change, pas les règles.
+
+**Musique et jingles** : chaque pièce a son air en vol (« Marche des jouets » au bureau, « Polka des casseroles » à la
+cuisine, « Brise du jardin », « Mystère au grenier », « Le petit train » dans la chambre, « Bulles et canards » à la
+salle de bain, « Rock du garage »), un peu plus lent et feutré la nuit. De courts jingles marquent le compte à rebours,
+le départ, une manche gagnée ou perdue, la fin du match, les vagues de la Survie et les objets débloqués.
+
 ### Pendant la partie
 
 - **Viseur** : la croix suit le nez de l’avion (là où partent vraiment les balles) ; une **marque en X** s’allume à
@@ -208,8 +219,8 @@ Le lissage des bords se décide au lancement : il change au prochain chargement 
 
 ## Ajouter tes propres musiques
 
-Le jeu joue des musiques synthétisées (« Boîte à musique » au menu, « Marche des jouets » en vol). Pour ajouter les
-tiennes :
+Le jeu joue des musiques synthétisées (« Boîte à musique » au menu, un air par pièce en vol, écrits dans
+[`src/audio/musicPieces.ts`](src/audio/musicPieces.ts)). Pour ajouter les tiennes :
 
 1. **Crée le dossier `public/music/`** et mets-y le fichier.
    Formats lus par les navigateurs : `.ogg`, `.mp3`, `.m4a`/`.aac`, `.wav`, `.flac`, `.opus`.
@@ -233,9 +244,11 @@ tiennes :
    { id: 'mon-titre', title: 'Mon titre', moment: 'match', sources: ['/music/mon-titre.ogg', '/music/mon-titre.mp3'] },
    ```
 
-   `moment` vaut `'menu'` (écran titre, salon) ou `'match'` (en vol). Quand plusieurs morceaux existent pour un moment,
-   ils s’enchaînent ; un seul morceau tourne en boucle. Si un fichier ne se lit pas, le jeu revient tout seul à la
-   musique synthétisée.
+   `moment` vaut `'menu'` (écran titre, salon) ou `'match'` (en vol). Ajoute `mapId: 'garden'` (ou `'desk'`,
+   `'kitchen'`, `'attic'`, `'bedroom'`, `'bathroom'`, `'garage'`) pour réserver un morceau à une pièce ; sans `mapId`,
+   il joue dans toutes les pièces qui n’ont pas le leur. Quand plusieurs morceaux existent pour un moment, ils
+   s’enchaînent ; un seul morceau tourne en boucle. Si un fichier ne se lit pas, le jeu revient tout seul à la
+   musique synthétisée de la pièce.
 4. Le volume se règle dans *Paramètres → Musique*.
 
 ---

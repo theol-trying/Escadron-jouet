@@ -147,7 +147,13 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
               ramassées en passant dedans (côté client, progression locale « marbles »), or poli qui scintille,
               carillon + confettis + bandeau « Bille dorée trouvée ! n / 21 » ; les 21 → peinture « Bille d'Or »
               (nouvelle PaintId marble) ; compte affiché dans le hangar ; PROTOCOL 12
-        - [ ] variante de nuit des pièces, une musique par pièce, jingles
+        - [x] variante de nuit (réglage hôte Jour / Nuit / Au hasard, salon public au hasard ; RoomState.night ;
+              src/engine/nightLook.ts + maps/nightTags.ts : ciel étoilé aux fenêtres, rayons de lune, lampes allumées,
+              lune / étoiles / lucioles / guirlande au jardin ; nightLighting dans roomLighting.ts, testé), un air par
+              pièce (src/audio/musicPieces.ts, testé : notes dans la tonalité ; harmonie au 2e passage ; plus lent et
+              feutré la nuit ; fichiers par pièce avec mapId), jingles (src/audio/jingleScores.ts : compte à rebours,
+              départ, manche gagnée/perdue, fin de match, vagues de Survie, déblocage ; la musique baisse dessous) ;
+              PROTOCOL 13
         - [ ] coup de grâce rejoué au ralenti pour tout le monde en fin de manche
         - [ ] Survie : cartes d'amélioration entre les vagues, boss final
         - [ ] messages rapides partout (salon, podium), messages d'équipe, touche « signaler un ennemi »
@@ -156,10 +162,10 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
         - [ ] spectateur réalisateur, carnet de vol + défis du jour, photo / clip à télécharger
         - [ ] outils de l'hôte (passer la main, retirer) + « Maître du jeu » (jeton Render MAITRE_DU_JEU_TOKEN)
 
-➜ REPRENDRE ICI (8/12) : chantier 23 en pause à la demande de l'utilisateur après le point 3 (billes dorées).
-  Reprendre au point 4 (nuit, musique par pièce, jingles), puis la suite de la liste ; le point « Maître du jeu »
-  doit finir par l'explication de la manip Render (variable MAITRE_DU_JEU_TOKEN).
-  7 pièces, 6 avions, 5 modes + Premier vol ; 172 tests ; PROTOCOL 12.
+➜ REPRENDRE ICI (8/12) : chantier 23 repris, point 4 (nuit, musiques, jingles) fait. Suite : coup de grâce au
+  ralenti, puis la suite de la liste ; le point « Maître du jeu » doit finir par l'explication de la manip Render
+  (variable MAITRE_DU_JEU_TOKEN).
+  7 pièces, 6 avions, 5 modes + Premier vol ; 181 tests ; PROTOCOL 13.
   Pas encore essayé à plusieurs sur le site : vérifier le vol (plus de diagonale), la difficulté, la caméra
   qui penche. Hors chantier : décor de Noël (1/12 → 6/1), « Règles du jour » (mutateurs).
 

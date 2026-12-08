@@ -6,6 +6,7 @@ import type { SceneBuildOptions } from '../sceneSetup';
 import { createRoomKit } from './sceneKit';
 import { addCornerShading, addSunShafts } from './sunShafts';
 import type { MapSceneHandles } from './types';
+import { markNight } from './nightTags';
 
 /**
  * « La chambre d'enfant »: bed and wardrobe at the back, toy chest and teddy bear, a toy train
@@ -92,7 +93,7 @@ export function buildBedroomScene(scene: THREE.Scene, maxAniso: number, opts: Sc
   addSphere(194, 61, 100, 2.2, darkMat, rootGroup, false);
 
   // Window in the front wall (the breeze comes in there), with curtains
-  const sky = own(new THREE.MeshBasicMaterial({ color: 0xbae6fd }));
+  const sky = own(markNight(new THREE.MeshBasicMaterial({ color: 0xbae6fd }), { kind: 'sky' }));
   const win = addMesh(new THREE.PlaneGeometry(110, 80), sky, rootGroup, false, false);
   win.position.set(0, 130, 186.4);
   win.rotation.y = Math.PI;

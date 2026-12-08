@@ -65,6 +65,8 @@ export const FR = {
     inviteShareTitle: 'Escadrille Jouet',
     inviteShareText: 'Viens jouer avec moi à Escadrille Jouet !',
     botDifficulty: { easy: 'Facile', normal: 'Normal', expert: 'Expert' },
+    timeOfDayLabel: 'Moment',
+    timeOfDay: { day: 'Jour', night: 'Nuit', random: 'Au hasard' },
     botsOn: 'Activés',
     botsOff: 'Désactivés',
     maxPlayersLabel: 'Joueurs maximum',

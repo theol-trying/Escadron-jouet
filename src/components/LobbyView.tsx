@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy, LogOut, Plane, Play, Share2, Shield, Users } from 'lucide-react';
+import { Check, Copy, Dices, LogOut, Moon, Plane, Play, Share2, Shield, Sun, Users } from 'lucide-react';
 import { MAP_ORDER, MAPS } from '../../shared/maps/index';
 import { PAINT_PALETTES, PLANE_ARCHETYPES } from '../../shared/planes';
 import type { RoomSettings, RoomState, TeamId } from '../../shared/types';
@@ -360,6 +360,41 @@ export function LobbyView({
                   </select>
                 </div>
               </div>
+
+              {/* Day / night variant of the room (look and music only) */}
+              {room.settings.mode !== 'tutorial' && (
+                <div className="rounded-xl border-2 border-slate-900 bg-white px-3.5 py-2.5">
+                  <div className="mb-1.5 text-xs font-bold uppercase text-slate-600">{FR.lobby.timeOfDayLabel}</div>
+                  <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label={FR.lobby.timeOfDayLabel}>
+                    {(['day', 'night', 'random'] as const).map((t) => {
+                      const Icon = t === 'day' ? Sun : t === 'night' ? Moon : Dices;
+                      const on = room.settings.timeOfDay === t;
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          role="radio"
+                          disabled={!isHost}
+                          aria-checked={on}
+                          onClick={() => onUpdateSettings({ timeOfDay: t })}
+                          className={`toy-btn flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold disabled:opacity-65 ${
+                            on
+                              ? t === 'day'
+                                ? 'bg-amber-200 text-slate-950'
+                                : t === 'night'
+                                  ? 'bg-indigo-900 text-indigo-50'
+                                  : 'bg-violet-300 text-slate-950'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                          {FR.lobby.timeOfDay[t]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Bots toggle & Friendly fire */}
               <div className="space-y-2">

@@ -662,6 +662,8 @@ export class RoomManager {
       settings: {
         ...DEFAULT_ROOM_SETTINGS,
         isPrivate,
+        // The public room shows the rooms by day or at night, drawn at each match
+        timeOfDay: isPrivate ? 'day' : 'random',
       },
       players: new Map(),
       projectiles: [],
@@ -687,6 +689,7 @@ export class RoomManager {
       lastRoundWinner: null,
       rewindHistory: [],
       createdAt: Date.now(),
+      night: false,
     };
     this.rooms.set(code, room);
     return room;
@@ -730,6 +733,11 @@ export class RoomManager {
     }
     if (typeof partial.friendlyFire === 'boolean') {
       room.settings.friendlyFire = partial.friendlyFire;
+    }
+    if (partial.timeOfDay === 'day' || partial.timeOfDay === 'night' || partial.timeOfDay === 'random') {
+      room.settings.timeOfDay = partial.timeOfDay;
+      // Shown right away in the lobby (« random » keeps the current look until the match draws it)
+      if (partial.timeOfDay !== 'random') room.night = partial.timeOfDay === 'night';
     }
 
     if (prevMode !== room.settings.mode) {
@@ -941,6 +949,7 @@ export class RoomManager {
     }
 
     resetSurvival(room);
+    room.night = resolveNight(room.settings);
     room.phase = 'countdown';
     room.countdownTimer = 2.2;
     this.broadcastRoomState(room);
@@ -1020,10 +1029,18 @@ export class RoomManager {
       lastRoundWinner: room.lastRoundWinner,
       scoreboard,
       survival: survivalState(room),
+      night: room.night,
     };
   }
 
   private broadcastRoomState(room: ServerRoom): void {
     this.io.to(room.code).emit('room:state', this.serializeRoomState(room));
   }
+}
+
+/** Night or day for a new match: the guided first flight is always by day, « random » is drawn. */
+export function resolveNight(settings: RoomSettings, draw: () => number = Math.random): boolean {
+  if (settings.mode === 'tutorial') return false;
+  if (settings.timeOfDay === 'random') return draw() < 0.5;
+  return settings.timeOfDay === 'night';
 }

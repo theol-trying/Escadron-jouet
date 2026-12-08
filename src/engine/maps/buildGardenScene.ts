@@ -14,6 +14,7 @@ import {
   createSandTexture,
   createWoodGrainTexture,
 } from '../toonMaterials';
+import { markNight } from './nightTags';
 
 export function buildGardenScene(scene: THREE.Scene, maxAniso: number, opts: SceneBuildOptions = {}): MapSceneHandles {
   const disposables: Array<{ dispose: () => void }> = [];
@@ -162,7 +163,7 @@ export function buildGardenScene(scene: THREE.Scene, maxAniso: number, opts: Sce
 
   // Fluffy cartoon clouds in the sunny sky
   const cloudGeo = new THREE.SphereGeometry(18, 10, 8);
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const cloudMat = markNight(new THREE.MeshBasicMaterial({ color: 0xffffff }), { kind: 'tint', color: 0x3a4468 });
   disposables.push(cloudGeo, cloudMat);
   for (const [cx, cy, cz] of [
     [-160, 232, -130],

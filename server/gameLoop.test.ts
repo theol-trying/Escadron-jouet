@@ -111,6 +111,7 @@ function makeRoom(players: ServerPlayer[]): ServerRoom {
     lastRoundWinner: null,
     rewindHistory: [],
     createdAt: Date.now(),
+    night: false,
   };
   initRoundEntities(room);
   return room;

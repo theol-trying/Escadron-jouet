@@ -64,6 +64,9 @@ export type RoomPhase =
 
 export type BotDifficulty = 'easy' | 'normal' | 'expert';
 
+/** When the match is played: by day, at night (moonlight, lamps on), or drawn at each match */
+export type TimeOfDay = 'day' | 'night' | 'random';
+
 export interface RoomSettings {
   mode: GameModeId;
   mapId: MapId;
@@ -73,6 +76,8 @@ export interface RoomSettings {
   maxPlayers: number;
   friendlyFire: boolean;
   isPrivate: boolean;
+  /** Day / night variant of the room (only the look and the music, not the rules) */
+  timeOfDay: TimeOfDay;
 }
 
 export interface PlayerCosmetics {
@@ -135,6 +140,8 @@ export interface RoomState {
   scoreboard: MatchScoreEntry[];
   /** « Survie »: current wave (null in the other modes) */
   survival?: SurvivalState | null;
+  /** The room is shown at night (timeOfDay « night », or « random » drawn at the match start) */
+  night: boolean;
 }
 
 export interface SurvivalState {

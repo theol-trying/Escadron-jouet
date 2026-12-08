@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GraphicsProfile } from '../../settings/graphicsQuality';
+import { markNight } from './nightTags';
 
 /** A window the sun shines through, in the room's design units. */
 export interface SunWindow {
@@ -159,6 +160,7 @@ export function addSunShafts(parent: THREE.Object3D, windows: SunWindow[], profi
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
     });
+    markNight(shaftMat, { kind: 'shaft' });
     disposables.push(shaftMat);
     const poolMat = new THREE.MeshBasicMaterial({
       color,
@@ -171,6 +173,7 @@ export function addSunShafts(parent: THREE.Object3D, windows: SunWindow[], profi
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     });
+    markNight(poolMat, { kind: 'tint', color: 0x8fa6ff, opacity: 0.45 });
     disposables.push(poolMat);
 
     for (let c = 0; c < cols; c++) {
@@ -263,6 +266,7 @@ export function addSunShafts(parent: THREE.Object3D, windows: SunWindow[], profi
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       });
+      markNight(dustMat, { kind: 'dust' });
       disposables.push(geo, dustMat);
       const dust = new THREE.Points(geo, dustMat);
       dust.frustumCulled = false;

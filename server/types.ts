@@ -163,6 +163,8 @@ export interface ServerRoom {
   } | null;
   rewindHistory: RewindFrame[];
   createdAt: number;
+  /** Night variant shown (resolved from settings.timeOfDay; « random » is drawn at each match start) */
+  night: boolean;
   /** « Survie »: wave in progress (0 before the first) and when the next one comes (room clock), if waiting */
   survival?: { wave: number; nextWaveAt: number | null; waveStartedAt: number } | null;
 }
@@ -176,4 +178,5 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
   maxPlayers: 12,
   friendlyFire: false,
   isPrivate: false,
+  timeOfDay: 'day',
 };

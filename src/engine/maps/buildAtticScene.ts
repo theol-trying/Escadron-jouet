@@ -10,6 +10,7 @@ import type { MapSceneHandles } from './types';
 import type { SceneBuildOptions } from '../sceneSetup';
 import { addCornerShading, addSunShafts } from './sunShafts';
 import { addCartoonOutline, createCelMaterial, createWoodGrainTexture } from '../toonMaterials';
+import { markNight } from './nightTags';
 
 /**
  * « Le grenier »: pitched roof on rafters, plank floor, furniture along the walls. Every solid
@@ -233,7 +234,7 @@ export function buildAtticScene(scene: THREE.Scene, maxAniso: number, opts: Scen
 
   // Dormer window glow on the right gable (the light shafts are added below)
   const wz = ATTIC_MAP_DESIGN.windZones[0];
-  const windowMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+  const windowMat = markNight(new THREE.MeshBasicMaterial({ color: 0xe0f2fe }), { kind: 'sky' });
   disposables.push(windowMat);
   const win = addMesh(new THREE.PlaneGeometry(70, 52), windowMat, rootGroup, false, false);
   win.position.set(249.5, wz.originY, wz.originZ);

@@ -13,6 +13,7 @@ import {
   createMonitorScreenTexture,
   createWallpaperTexture,
 } from '../toonMaterials';
+import { markNight } from './nightTags';
 
 export function buildDeskScene(scene: THREE.Scene, maxAniso: number, opts: SceneBuildOptions = {}): MapSceneHandles {
   const disposables: Array<{ dispose: () => void }> = [];
@@ -168,7 +169,7 @@ export function buildDeskScene(scene: THREE.Scene, maxAniso: number, opts: Scene
   // Sunny window backdrop & sill
   const skyPaneGeo = new THREE.PlaneGeometry(216, 120);
   skyPaneGeo.rotateY(Math.PI / 2);
-  const skyPaneMat = new THREE.MeshBasicMaterial({ color: 0xbfe9ff });
+  const skyPaneMat = markNight(new THREE.MeshBasicMaterial({ color: 0xbfe9ff }), { kind: 'sky' });
   disposables.push(skyPaneGeo, skyPaneMat);
   const skyPane = new THREE.Mesh(skyPaneGeo, skyPaneMat);
   skyPane.position.set(-258, 126, 0);

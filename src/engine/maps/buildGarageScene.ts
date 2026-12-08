@@ -6,6 +6,7 @@ import type { SceneBuildOptions } from '../sceneSetup';
 import { createRoomKit } from './sceneKit';
 import { addCornerShading, addSunShafts } from './sunShafts';
 import type { MapSceneHandles } from './types';
+import { markNight } from './nightTags';
 
 /** Canvas texture helper (drawn once, repeated). */
 function canvasTexture(
@@ -260,12 +261,12 @@ export function buildGarageScene(scene: THREE.Scene, maxAniso: number, opts: Sce
   }
 
   // Overhead door: street through the opening, the panel lowered half way, rails under the ceiling
-  const streetMat = own(new THREE.MeshBasicMaterial({ map: street }));
+  const streetMat = own(markNight(new THREE.MeshBasicMaterial({ map: street }), { kind: 'tint', color: 0x404a78 }));
   const opening = addMesh(new THREE.PlaneGeometry(300, 110), streetMat, rootGroup, false, false);
   opening.position.set(0, 55, 186.3);
   opening.rotation.y = Math.PI;
   // Sky above the street, seen when the door rolls all the way up (for the car, room event)
-  const skyAbove = addMesh(new THREE.PlaneGeometry(300, 112), own(new THREE.MeshBasicMaterial({ color: 0xbae6fd })), rootGroup, false, false);
+  const skyAbove = addMesh(new THREE.PlaneGeometry(300, 112), own(markNight(new THREE.MeshBasicMaterial({ color: 0xbae6fd }), { kind: 'sky' })), rootGroup, false, false);
   skyAbove.position.set(0, 166, 186.4);
   skyAbove.rotation.y = Math.PI;
   // The door panel moves as one piece (its bottom edge at 110 = half open); it rolls up into the ceiling

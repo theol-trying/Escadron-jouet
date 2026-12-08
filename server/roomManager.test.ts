@@ -8,7 +8,7 @@ import type {
   RoomState,
   ServerToClientEvents,
 } from '../shared/types';
-import { RoomManager } from './roomManager';
+import { RoomManager, resolveNight } from './roomManager';
 
 class FakeSocket extends EventEmitter {
   public id: string;
@@ -535,4 +535,59 @@ test('after a server restart, coming back to a vanished room recreates it with t
   } finally {
     rm.dispose();
   }
+});
+
+test('night variant: the host picks day / night / random, the public room draws it, the first flight stays by day', () => {
+  const { rm, connect } = createHarness();
+  try {
+    const host = connect('n1');
+    let joined: { ok: boolean; room?: RoomState } = { ok: false };
+    host.trigger(
+      'room:join',
+      { mode: 'create', nickname: 'Hote', cosmetics: { planeId: 'plastic_jet', paintId: 'red', stickerId: 'star' }, sessionToken: 'tok_n' },
+      (res: typeof joined) => (joined = res)
+    );
+    assert.equal(joined.room!.settings.timeOfDay, 'day', 'private rooms start by day');
+    assert.equal(joined.room!.night, false);
+    const room = (rm as unknown as { rooms: Map<string, { night: boolean; settings: { timeOfDay: string } }> }).rooms.get(
+      joined.room!.code
+    )!;
+    host.trigger('room:updateSettings', { timeOfDay: 'night' });
+    assert.equal(room.settings.timeOfDay, 'night');
+    assert.equal(room.night, true, 'shown at night right away in the lobby');
+    host.trigger('room:updateSettings', { timeOfDay: 'dusk' });
+    host.trigger('room:updateSettings', { timeOfDay: { toString: () => 'day' } });
+    assert.equal(room.settings.timeOfDay, 'night', 'unknown values are ignored');
+    host.trigger('room:startMatch');
+    assert.equal(room.night, true);
+
+    const quick = connect('n2');
+    let q: { ok: boolean; room?: RoomState } = { ok: false };
+    quick.trigger(
+      'room:join',
+      { mode: 'quick', nickname: 'Passant', cosmetics: { planeId: 'plastic_jet', paintId: 'blue', stickerId: 'star' }, sessionToken: 'tok_q' },
+      (res: typeof q) => (q = res)
+    );
+    assert.equal(q.room!.settings.timeOfDay, 'random', 'the public room draws day or night at each match');
+  } finally {
+    rm.dispose();
+  }
+});
+
+test('night variant: day, night, a draw for « random », always day for the first flight', () => {
+  const base = {
+    mode: 'last_plane_ffa',
+    mapId: 'desk',
+    livesPerRound: 3,
+    botsEnabled: true,
+    botDifficulty: 'normal',
+    maxPlayers: 12,
+    friendlyFire: false,
+    isPrivate: true,
+  } as const;
+  assert.equal(resolveNight({ ...base, timeOfDay: 'day' }), false);
+  assert.equal(resolveNight({ ...base, timeOfDay: 'night' }), true);
+  assert.equal(resolveNight({ ...base, timeOfDay: 'random' }, () => 0.2), true);
+  assert.equal(resolveNight({ ...base, timeOfDay: 'random' }, () => 0.8), false);
+  assert.equal(resolveNight({ ...base, mode: 'tutorial', timeOfDay: 'night' }), false);
 });

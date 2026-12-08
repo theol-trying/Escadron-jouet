@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { MapCollider } from '../../../shared/maps/types';
 import { getToonGradientMap } from '../toonMaterials';
 import type { RoomFx } from './sunShafts';
+import { markNight } from './nightTags';
 
 export type GrassAvoid = { x: number; z: number; r: number } | { minX: number; maxX: number; minZ: number; maxZ: number };
 
@@ -74,6 +75,8 @@ export function addGrassField(parent: THREE.Object3D, opts: GrassOptions): RoomF
     gradientMap: getToonGradientMap(),
     side: THREE.DoubleSide,
   });
+  // Bluish, dimmer blades under the moon
+  markNight(mat, { kind: 'tint', color: 0x7f93b8 });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = time;
     shader.vertexShader = shader.vertexShader

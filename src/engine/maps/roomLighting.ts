@@ -41,3 +41,47 @@ export const ROOM_LIGHTING: Record<MapId, RoomLighting> = {
 export function roomLighting(mapId: MapId): RoomLighting {
   return ROOM_LIGHTING[mapId] ?? WINDOW_LEFT;
 }
+
+/**
+ * Night variant of a room: moonlight through the same window (blue, much weaker), a dark blue sky
+ * fill, the room's own lamps doing the rest. The garage gets the orange glow of the street lamp
+ * under its door instead of the moon. Kept bright enough to read the planes and the obstacles.
+ */
+export function nightLighting(mapId: MapId): RoomLighting {
+  const day = roomLighting(mapId);
+  return {
+    sunDir: day.sunDir,
+    sunColor: mapId === 'garage' ? 0xffb56b : 0xa9bcff,
+    sunIntensity: day.sunIntensity * (mapId === 'garden' ? 0.42 : 0.3),
+    skyColor: 0x42559c,
+    groundColor: 0x221d3c,
+    hemiIntensity: day.hemiIntensity * 0.46,
+  };
+}
+
+/** Night sky behind the windows (and above the garden). */
+export const NIGHT_SKY_COLOR = 0x0c1532;
+
+/** Channel by channel blend of two 0xRRGGBB colours (t = 0 → a, 1 → b). */
+export function mixHex(a: number, b: number, t: number): number {
+  const k = Math.max(0, Math.min(1, t));
+  const ch = (shift: number) => {
+    const x = (a >> shift) & 0xff;
+    const y = (b >> shift) & 0xff;
+    return Math.round(x + (y - x) * k) << shift;
+  };
+  return ch(16) | ch(8) | ch(0);
+}
+
+/** Daylight blended toward the night (k = 0 day, 1 night), for the dusk transition in the lobby. */
+export function blendLighting(day: RoomLighting, night: RoomLighting, k: number): RoomLighting {
+  const t = Math.max(0, Math.min(1, k));
+  return {
+    sunDir: day.sunDir,
+    sunColor: mixHex(day.sunColor, night.sunColor, t),
+    sunIntensity: day.sunIntensity + (night.sunIntensity - day.sunIntensity) * t,
+    skyColor: mixHex(day.skyColor, night.skyColor, t),
+    groundColor: mixHex(day.groundColor, night.groundColor, t),
+    hemiIntensity: day.hemiIntensity + (night.hemiIntensity - day.hemiIntensity) * t,
+  };
+}

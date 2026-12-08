@@ -1,6 +1,7 @@
 import { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { PlayerCosmetics, RoomState } from '../../shared/types';
 import { music } from '../audio/music';
+import { matchJingle, roundJingle, survivalJingle } from '../audio/jingleScores';
 import { soundEngine } from '../audio/soundEngine';
 import type { ThreeGameEngine } from '../engine/ThreeGameEngine';
 import { recordMatch, saveProgress, type PlayerProgress, type UnlockedItem } from '../progression';
@@ -37,20 +38,44 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
     setNewUnlocks,
   } = deps;
   const lastPhaseRef = useRef<string>('title');
+  /** « Survie »: last wave seen (to play the wave / wave beaten jingles once) */
+  const lastWaveRef = useRef<{ wave: number; waiting: boolean } | null>(null);
 
   useEffect(() => {
     const engine = engineRef.current;
     // Music: menus vs flight; the victory fanfare plays once when the match ends
     const phase = room?.phase ?? 'title';
     const inFlight = phase === 'countdown' || phase === 'playing' || phase === 'round_end';
+    // Each room has its own theme in flight, softer at night
+    music.setRoom(room?.settings.mapId ?? 'desk');
+    music.setNight(room?.night === true);
     music.setMoment(inFlight ? 'match' : 'menu');
-    const phaseChanged = lastPhaseRef.current !== phase;
+    const prevPhase = lastPhaseRef.current;
+    const phaseChanged = prevPhase !== phase;
     lastPhaseRef.current = phase;
     if (phaseChanged && phase !== 'match_end') setNewUnlocks([]);
+
+    // Jingles of the match moments
+    if (room && phaseChanged && !paused) {
+      if (phase === 'countdown') music.playJingle('countdown');
+      else if (phase === 'playing' && prevPhase === 'countdown') music.playJingle('go');
+      else if (phase === 'round_end') {
+        const j = roundJingle(room, localPlayerIdRef.current);
+        if (j) music.playJingle(j);
+      }
+    }
+    const sv = room?.survival;
+    const wave = sv ? { wave: sv.wave, waiting: sv.nextWaveAtTimer !== null } : null;
+    if (room && phase === 'playing') {
+      const j = survivalJingle(lastWaveRef.current, wave);
+      if (j) music.playJingle(j);
+    }
+    lastWaveRef.current = wave;
 
     if (!room) {
       document.body.dataset.state = 'title';
       engine?.setMap('desk');
+      engine?.setNight(false);
       engine?.setMode(showHangar ? 'hangar_preview' : 'title_tour', cosmeticsRef.current);
       soundEngine.stopFlightAudio();
       return;
@@ -58,6 +83,7 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
 
     engine?.setMap(room.settings.mapId);
     engine?.setGameMode(room.settings.mode);
+    engine?.setNight(room.night === true);
 
     if (room.phase === 'lobby') {
       document.body.dataset.state = 'lobby';
@@ -67,9 +93,9 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
       document.body.dataset.state = 'gameover';
       soundEngine.stopFlightAudio();
       if (phaseChanged) {
-        soundEngine.playVictoryFanfare();
         // Count the match for unlocks: kills, and a win when first (FFA) or on the winning team
         const me = room.scoreboard.find((e) => e.playerId === localPlayerIdRef.current);
+        let wonMatch: boolean | null = null;
         if (me) {
           const wins = room.teamRoundWins;
           const won =
@@ -78,11 +104,17 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
               : room.settings.mode === 'last_plane_teams'
               ? (me.team === 'red' && wins.red > wins.blue) || (me.team === 'blue' && wins.blue > wins.red)
               : room.scoreboard[0]?.playerId === me.playerId;
+          wonMatch = won;
           const result = recordMatch(progressRef.current, { kills: me.kills, won });
           saveProgress(result.progress);
           setProgress(result.progress);
           setNewUnlocks(result.unlocked);
+          if (result.unlocked.length > 0) window.setTimeout(() => music.playJingle('unlock'), 2600);
         }
+        // Fanfare for the winners (and the spectators), « Pas mal ! » for the others
+        const j = matchJingle(room, wonMatch);
+        if (j) music.playJingle(j);
+        else soundEngine.playVictoryFanfare();
         // 3D podium with the top-3 planes in their own colours
         const teams = room.settings.mode === 'last_plane_teams';
         engine?.showPodium(

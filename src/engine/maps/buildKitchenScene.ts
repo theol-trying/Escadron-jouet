@@ -13,6 +13,7 @@ import {
   createGraniteTexture,
   createWoodGrainTexture,
 } from '../toonMaterials';
+import { markNight } from './nightTags';
 
 export function buildKitchenScene(scene: THREE.Scene, maxAniso: number, opts: SceneBuildOptions = {}): MapSceneHandles {
   const disposables: Array<{ dispose: () => void }> = [];
@@ -135,6 +136,15 @@ export function buildKitchenScene(scene: THREE.Scene, maxAniso: number, opts: Sc
   ceiling.position.set(0, 236, 0);
   rootGroup.add(ceiling);
 
+  // Frosted ceiling light (switched on at night, see nightLook.ts)
+  const ceilingLampGeo = new THREE.SphereGeometry(16, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  const ceilingLampMat = createCelMaterial(0xfffbeb, { emissive: 0xfff3d6, emissiveIntensity: 0.55 });
+  disposables.push(ceilingLampGeo, ceilingLampMat);
+  const ceilingLamp = new THREE.Mesh(ceilingLampGeo, ceilingLampMat);
+  ceilingLamp.rotation.x = Math.PI;
+  ceilingLamp.position.set(20, 236, 0);
+  rootGroup.add(ceilingLamp);
+
   // Decorative sky-blue wainscoting & upper cabinets on walls
   addStaticBox(249, 0, -184, 252, 86, 184, cabinetCreamMat, false, false);
   addStaticBox(248.5, 86, -184, 252, 91, 184, woodMat, false, false);
@@ -160,7 +170,7 @@ export function buildKitchenScene(scene: THREE.Scene, maxAniso: number, opts: Sc
 
   const skyGeo = new THREE.PlaneGeometry(165, 104);
   skyGeo.rotateY(Math.PI / 2);
-  const skyMat = new THREE.MeshBasicMaterial({ color: 0xbfe9ff });
+  const skyMat = markNight(new THREE.MeshBasicMaterial({ color: 0xbfe9ff }), { kind: 'sky' });
   disposables.push(skyGeo, skyMat);
   const skyPane = new THREE.Mesh(skyGeo, skyMat);
   skyPane.position.set(-257, 136, 12.5);
