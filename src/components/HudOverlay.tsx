@@ -111,6 +111,8 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
   const replayBannerRef = useRef<HTMLDivElement>(null);
   const replayBarRef = useRef<HTMLDivElement>(null);
   const replayKillerRef = useRef<HTMLSpanElement>(null);
+  const replayTitleRef = useRef<HTMLSpanElement>(null);
+  const replayHintRef = useRef<HTMLSpanElement>(null);
   // Plane whose instrument panel is shown (null = chase view); changes rarely, so React state is fine
   const [cockpitPlane, setCockpitPlane] = useState<PlaneId | null>(null);
   const cockpitPlaneRef = useRef<PlaneId | null>(null);
@@ -130,8 +132,23 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
       if (replayBannerRef.current) replayBannerRef.current.style.display = data.replay.active ? 'flex' : 'none';
       if (data.replay.active) {
         if (replayBarRef.current) replayBarRef.current.style.width = `${Math.min(100, data.replay.progress * 100)}%`;
+        const fb = data.replay.finalBlow;
+        if (replayTitleRef.current) {
+          const title = fb ? FR.hud.finalBlowTitle : FR.hud.replayTitle;
+          if (replayTitleRef.current.textContent !== title) replayTitleRef.current.textContent = title;
+        }
+        if (replayHintRef.current) {
+          const hint = fb ? FR.hud.finalBlowSkip : FR.hud.replayLive;
+          if (replayHintRef.current.textContent !== hint) replayHintRef.current.textContent = hint;
+        }
         if (replayKillerRef.current) {
-          const who = data.replay.killerName ? `${FR.hud.replayBy} ${data.replay.killerName}` : '';
+          const who = fb
+            ? data.replay.killerName
+              ? FR.hud.finalBlowBy(data.replay.killerName, fb.victimName)
+              : FR.hud.finalBlowCrash(fb.victimName)
+            : data.replay.killerName
+              ? `${FR.hud.replayBy} ${data.replay.killerName}`
+              : '';
           if (replayKillerRef.current.textContent !== who) replayKillerRef.current.textContent = who;
         }
       }
@@ -672,14 +689,16 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
         className="pointer-events-none fixed inset-x-0 top-0 hidden h-full flex-col items-center justify-between border-[6px] border-amber-300/70 py-3"
       >
         <div className="toy-panel-dark mt-14 flex flex-col items-center rounded-2xl px-4 py-2 text-white">
-          <div className="text-sm font-extrabold uppercase tracking-wider text-amber-300">⏪ {FR.hud.replayTitle}</div>
+          <div className="text-sm font-extrabold uppercase tracking-wider text-amber-300">
+            ⏪ <span ref={replayTitleRef}>{FR.hud.replayTitle}</span>
+          </div>
           <span ref={replayKillerRef} className="text-xs font-bold" />
           <div className="mt-1 h-1.5 w-40 overflow-hidden rounded bg-slate-700">
             <div ref={replayBarRef} className="h-full w-0 rounded bg-amber-300" />
           </div>
         </div>
         <div className="rounded-lg bg-slate-900/80 px-3 py-1 text-xs font-bold text-white">
-          {replayKeyLabel} {FR.hud.replayLive}
+          {replayKeyLabel} <span ref={replayHintRef}>{FR.hud.replayLive}</span>
         </div>
       </div>
 
@@ -818,7 +837,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
 
       {/* Round End Banner */}
       {room.phase === 'round_end' && room.lastRoundWinner && (
-        <RoundEndBanner winnerName={room.lastRoundWinner.winnerName} />
+        <RoundEndBanner winnerName={room.lastRoundWinner.winnerName} compact={!!room.finalBlow} />
       )}
 
       {/* Tab Scoreboard */}

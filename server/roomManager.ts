@@ -124,6 +124,7 @@ export class RoomManager {
     }
 
     if (room.phase === 'countdown' || room.phase === 'playing' || room.phase === 'round_end') {
+      const wasPlaying = room.phase === 'playing';
       stepRoomTick(room, dt, {
         emitRoomState: (r) => this.broadcastRoomState(r),
         emitSnapshot: (r, snap) => this.io.to(r.code).emit('game:snapshot', encodeSnapshot(snap)),
@@ -131,7 +132,9 @@ export class RoomManager {
         emitKillFeed: (r, kf) => this.io.to(r.code).emit('game:killfeed', kf),
       });
 
-      if (shouldSendSnapshot && (room.phase === 'playing' || room.phase === 'countdown')) {
+      // The tick that ends a round still sends its update (the last plane shot down is shown down)
+      const roundJustEnded = wasPlaying && room.phase === 'round_end';
+      if ((shouldSendSnapshot || roundJustEnded) && (room.phase === 'playing' || room.phase === 'countdown' || roundJustEnded)) {
         const snap = buildCompactSnapshot(room);
         this.io.to(room.code).emit('game:snapshot', encodeSnapshot(snap));
       }
@@ -930,6 +933,8 @@ export class RoomManager {
     room.raceFirstFinishAt = null;
     room.teamRoundWins = { red: 0, blue: 0 };
     room.lastRoundWinner = null;
+    room.finalBlow = null;
+    room.lastElimination = null;
     room.rewindHistory.length = 0;
     initRoundEntities(room);
 
@@ -1030,6 +1035,7 @@ export class RoomManager {
       scoreboard,
       survival: survivalState(room),
       night: room.night,
+      finalBlow: room.phase === 'round_end' ? (room.finalBlow ?? null) : null,
     };
   }
 

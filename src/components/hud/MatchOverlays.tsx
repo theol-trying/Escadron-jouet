@@ -17,7 +17,20 @@ export function CountdownOverlay({ roundNumber }: { roundNumber: number }) {
   );
 }
 
-export function RoundEndBanner({ winnerName }: { winnerName: string }) {
+export function RoundEndBanner({ winnerName, compact = false }: { winnerName: string; compact?: boolean }) {
+  // While the « coup de grâce » plays, the winner is shown low on the screen, out of the way
+  if (compact) {
+    return (
+      <div className="pointer-events-none fixed inset-x-0 bottom-24 flex justify-center">
+        <div className="toy-panel rounded-2xl px-5 py-2 text-center text-slate-900">
+          <span className="text-xs font-bold uppercase text-slate-500">{FR.hud.roundEndTitle}</span>
+          <span className="font-display ml-2 text-lg font-extrabold text-amber-600">
+            {FR.hud.roundWinnerPrefix} {winnerName}
+          </span>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="fixed inset-0 flex items-center justify-center bg-slate-950/45">
       <div className="toy-panel rounded-3xl px-8 py-6 text-center text-slate-900">

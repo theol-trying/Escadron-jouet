@@ -142,6 +142,14 @@ export interface RoomState {
   survival?: SurvivalState | null;
   /** The room is shown at night (timeOfDay « night », or « random » drawn at the match start) */
   night: boolean;
+  /** « Coup de grâce »: the elimination that ended the round, replayed in slow motion by every client */
+  finalBlow?: FinalBlow | null;
+}
+
+export interface FinalBlow {
+  victimId: string;
+  /** null when the pilot crashed by itself */
+  killerId: string | null;
 }
 
 export interface SurvivalState {

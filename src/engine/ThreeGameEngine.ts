@@ -74,7 +74,14 @@ import { setOutlinePixelScale, setRoomOutlinesVisible } from './toonMaterials';
 import { NIGHT_SKY_COLOR, blendLighting, mixHex, nightLighting, roomLighting, type RoomLighting } from './maps/roomLighting';
 import { TitleTour } from './titleTour';
 import { RaceGhostRunner } from './raceGhost';
-import { REPLAY_AFTER_MS, REPLAY_BEFORE_MS, ReplayBuffer } from './replayBuffer';
+import {
+  FINAL_BLOW_AFTER_MS,
+  FINAL_BLOW_BEFORE_MS,
+  REPLAY_AFTER_MS,
+  REPLAY_BEFORE_MS,
+  ReplayBuffer,
+  finalBlowClipTime,
+} from './replayBuffer';
 import type { TutorialProbe } from '../tutorial/tutorial';
 import { WingTrails, type TrailInput } from './wingTrails';
 import { GlowFx } from './glowFx';
@@ -241,7 +248,11 @@ export class ThreeGameEngine {
     clockStart: number;
     focusId: string | null;
     frameIndex: number;
+    /** « Coup de grâce »: slow motion around this hit (clip time), whose explosion is replayed */
+    finalBlow?: { at: number; victimId: string; killerId: string | null; boom: boolean };
   } | null = null;
+  /** When each plane was last seen going down (performance.now), to find the round's last hit in the clip */
+  private readonly deathAt = new Map<string, number>();
   private spectatorIndex = 0;
   private currentSpectatingName = '';
   private destroyedColliderIds = new Set<string>();
@@ -797,7 +808,42 @@ export class ThreeGameEngine {
     this.replayBuffer.clear();
     this.crash = null;
     this.replay = null;
+    this.deathAt.clear();
     this.lastAttacker = null;
+  }
+
+  /**
+   * « Coup de grâce »: the hit that ended the round, replayed in slow motion (every client from its
+   * own record of the last seconds), following the shooter — or the pilot who crashed.
+   */
+  public playFinalBlow(victimId: string, killerId: string | null): void {
+    if (this.mode !== 'playing' || this.replay?.finalBlow) return;
+    // The fatal hit arrives just before the end of the round (no update follows it)
+    const at = this.deathAt.get(victimId);
+    if (at === undefined || performance.now() - at > 4000) return;
+    const start = at - FINAL_BLOW_BEFORE_MS;
+    if (!this.replayBuffer.spans(start, at - 250)) return;
+    if (this.replay) this.stopReplay();
+    this.replay = {
+      clip: this.replayBuffer.copyWindow(start, at + FINAL_BLOW_AFTER_MS),
+      start,
+      end: at + FINAL_BLOW_AFTER_MS,
+      clockStart: performance.now(),
+      focusId: killerId && this.planeVisuals.has(killerId) ? killerId : victimId,
+      frameIndex: -1,
+      finalBlow: { at, victimId, killerId, boom: false },
+    };
+    // The live burst gives way to the replayed one
+    this.confetti.clear();
+    this.glow.clear();
+    this.fallingParts.clear();
+    this.debris.clear();
+    this.cameraRig.snapNextFrame();
+  }
+
+  /** The next round starts: the slow motion (if still on) gives way to the live match. */
+  public endFinalBlow(): void {
+    if (this.replay?.finalBlow) this.stopReplay();
   }
 
   /** « Revoir l'action »: starts (or stops) the replay of the seconds before our last crash. */
@@ -845,6 +891,7 @@ export class ThreeGameEngine {
     this.latestSnapshotAt = performance.now();
     const now = performance.now();
     this.replayBuffer.push(now, snapshot);
+
     // Our crash is complete once a little of what followed has arrived: keep that clip
     if (this.crash && !this.crash.clip && now >= this.crash.at + REPLAY_AFTER_MS) {
       this.crash.clip = this.replayBuffer.copyWindow(this.crash.at - REPLAY_BEFORE_MS, this.crash.at + REPLAY_AFTER_MS);
@@ -876,6 +923,9 @@ export class ThreeGameEngine {
 
       // Detect elimination transition for cartoon POP burst
       if (pv.wasAlive && !pData.alive) {
+        // (the fatal hit, received just before, already gave the exact moment)
+        const hitAt = this.deathAt.get(pData.id);
+        if (hitAt === undefined || now - hitAt > 1000) this.deathAt.set(pData.id, now);
         this.pool.spawnBurst(pData.x, pData.y, pData.z, 24, [0xef4444, 0xfacc15, 0x38bdf8, 0xffffff], 72, 2.0, 45, 0.75);
         this.glow.flash(pData.x, pData.y, pData.z, 22, 0xffd27a, 0.45, 0.8);
         this.glow.flash(pData.x, pData.y, pData.z, 10, 0xffffff, 0.18, 1.5);
@@ -978,6 +1028,8 @@ export class ThreeGameEngine {
       return;
     }
     const involvesMe = ev.targetId === this.localPlayerId || ev.attackerId === this.localPlayerId;
+    // When a plane goes down (for the « coup de grâce » of the round)
+    if (ev.fatal && this.planeVisuals.has(ev.targetId)) this.deathAt.set(ev.targetId, performance.now());
     // Hit feedback for the HUD: our hits (marker on the crosshair), hits on us (from which side)
     if (ev.damage > 0 || ev.fatal) {
       if (ev.attackerId === this.localPlayerId && ev.targetId !== this.localPlayerId) {
@@ -1462,10 +1514,25 @@ export class ThreeGameEngine {
     let replayT: number | null = null;
     // (if our plane comes back meanwhile, it waits under its spawn protection: see isReplaying)
     if (this.replay) {
-      replayT = this.replay.start + (now - this.replay.clockStart);
-      if (replayT > this.replay.end) {
+      const elapsed = now - this.replay.clockStart;
+      replayT = this.replay.finalBlow ? finalBlowClipTime(this.replay.finalBlow.at, elapsed) : this.replay.start + elapsed;
+      if (replayT === null || replayT > this.replay.end) {
         this.stopReplay();
         replayT = null;
+      }
+    }
+    // « Coup de grâce »: the plane bursts again, in slow motion, when the replay reaches the hit
+    const fbr = this.replay?.finalBlow;
+    if (fbr && !fbr.boom && replayT !== null && replayT >= fbr.at - 20) {
+      fbr.boom = true;
+      const pose = this.replay!.clip.planePose(fbr.victimId, fbr.at - 40, 700);
+      if (pose) {
+        this.pool.spawnBurst(pose.x, pose.y, pose.z, 30, [0xef4444, 0xfacc15, 0x38bdf8, 0xffffff], 40, 2.6, 25, 1.1);
+        this.glow.flash(pose.x, pose.y, pose.z, 30, 0xffd27a, 1.1, 0.9);
+        this.glow.shockwave(pose.x, pose.y, pose.z, 22, 0xfde68a, 1.2);
+        this.confetti.burst(pose.x, pose.y, pose.z, Math.round(70 * this.profile.effects), [0xfacc15, 0x38bdf8, 0xf472b6, 0x22c55e, 0xffffff], 35);
+        soundEngine.playPopExplosion({ x: pose.x, y: pose.y, z: pose.z });
+        this.cameraRig.shake(0.5);
       }
     }
     const replay = replayT !== null ? this.replay : null;
@@ -1485,7 +1552,7 @@ export class ThreeGameEngine {
       const latest = pv.buffer[pv.buffer.length - 1]?.data;
       if (!latest) continue;
 
-      const rp = replay && replayT !== null ? replay.clip.planePose(pv.id, replayT) : null;
+      const rp = replay && replayT !== null ? replay.clip.planePose(pv.id, replayT, replay.finalBlow ? 700 : 0) : null;
       const shown = rp?.data ?? latest;
       if (replay) {
         // Replay: every plane where it was at that moment
@@ -1493,7 +1560,9 @@ export class ThreeGameEngine {
           pv.interpPos.set(rp.x, rp.y, rp.z);
           pv.interpQuat.set(rp.qx, rp.qy, rp.qz, rp.qw);
         }
-        pv.rig.root.visible = !!rp && rp.alive;
+        // (the shot-down plane of the « coup de grâce » vanishes in its burst)
+        const gone = replay.finalBlow && pv.id === replay.finalBlow.victimId && replay.finalBlow.boom;
+        pv.rig.root.visible = !!rp && rp.alive && !gone;
       } else if (pv.id === this.localPlayerId && this.localSim) {
         // Our own plane: the prediction, drawn between its 30 Hz steps, plus the fading correction
         const alpha = Math.min(1, Math.max(0, (now - this.predStepAt) / this.predStepMs));
@@ -1729,7 +1798,12 @@ export class ThreeGameEngine {
         available: !this.replay && !!this.crash?.clip && !this.localSim?.alive,
         active: !!replay,
         progress: replay && replayT !== null ? (replayT - replay.start) / (replay.end - replay.start) : 0,
-        killerName: this.crash?.killerId ? (this.roomPlayersMeta.get(this.crash.killerId)?.nickname ?? '') : '',
+        killerName: replay?.finalBlow
+          ? (replay.finalBlow.killerId ? (this.roomPlayersMeta.get(replay.finalBlow.killerId)?.nickname ?? '') : '')
+          : this.crash?.killerId
+            ? (this.roomPlayersMeta.get(this.crash.killerId)?.nickname ?? '')
+            : '',
+        finalBlow: replay?.finalBlow ? { victimName: this.roomPlayersMeta.get(replay.finalBlow.victimId)?.nickname ?? '' } : null,
       },
       aimPoint: this.projectAimPoint(localVisual, width, height),
       hitMarker: { age: (now - this.hitMarkAt) / 1000, fatal: this.hitMarkFatal },

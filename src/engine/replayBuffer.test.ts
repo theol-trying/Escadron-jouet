@@ -2,7 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { quatFromYaw } from '../../shared/flightPhysics';
 import type { SnapshotPayload, SnapshotPlane } from '../../shared/types';
-import { REPLAY_BEFORE_MS, ReplayBuffer } from './replayBuffer';
+import {
+  FINAL_BLOW_AFTER_MS,
+  FINAL_BLOW_BEFORE_MS,
+  REPLAY_BEFORE_MS,
+  ReplayBuffer,
+  finalBlowClipTime,
+  finalBlowDuration,
+} from './replayBuffer';
 
 function plane(id: string, x: number, alive = true, yaw = 0): SnapshotPlane {
   const [qx, qy, qz, qw] = quatFromYaw(yaw);
@@ -52,4 +59,36 @@ test('replay: a plane that left keeps its last pose, a turning plane turns the s
   assert.ok(Math.abs(Math.abs(heading) - Math.PI) < 0.05, `stays facing back (${heading})`);
   b.push(200, snap([]));
   assert.ok(b.planePose('a', 150), 'pose from the previous update when missing from the next');
+});
+
+test('final blow: slow motion around the hit, over in a few seconds', () => {
+  const at = 10000;
+  const total = finalBlowDuration();
+  assert.ok(total > 3500 && total < 5200, 'lasts ' + total + ' ms (the round end waits for it)');
+  assert.equal(finalBlowClipTime(at, 0), at - FINAL_BLOW_BEFORE_MS);
+  assert.equal(finalBlowClipTime(at, total + 1), null);
+  assert.ok(Math.abs((finalBlowClipTime(at, total - 0.001) ?? 0) - (at + FINAL_BLOW_AFTER_MS)) < 0.01);
+  // Always moving forward, slowest right at the hit
+  let prev = -Infinity;
+  for (let e = 0; e <= total; e += 50) {
+    const t = finalBlowClipTime(at, e)!;
+    assert.ok(t >= prev);
+    prev = t;
+  }
+  const speedNear = (finalBlowClipTime(at, 2000 + 100)! - finalBlowClipTime(at, 2000)!) / 100;
+  const speedStart = (finalBlowClipTime(at, 100)! - finalBlowClipTime(at, 0)!) / 100;
+  assert.ok(speedNear < speedStart, 'slower around the hit');
+});
+
+test('final blow: past the last update, a plane carries on along its course (up to a limit)', () => {
+  const buf = new ReplayBuffer();
+  buf.push(1000, snap([plane('p', 0)]));
+  buf.push(1033, snap([plane('p', 10)]));
+  assert.equal(buf.planePose('p', 1100)!.x, 10, 'held without extrapolation');
+  const ahead = buf.planePose('p', 1066, 700)!;
+  assert.ok(Math.abs(ahead.x - 20) < 0.01);
+  const far = buf.planePose('p', 5000, 700)!;
+  assert.ok(far.x < 10 + 10 * (700 / 33) + 0.01, 'capped');
+  assert.ok(buf.spans(1000, 1030));
+  assert.ok(!buf.spans(1000, 1200));
 });

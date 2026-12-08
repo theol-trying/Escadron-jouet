@@ -62,7 +62,10 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
       else if (phase === 'round_end') {
         const j = roundJingle(room, localPlayerIdRef.current);
         if (j) music.playJingle(j);
+        // « Coup de grâce »: the hit that ended the round, in slow motion for everyone
+        if (room.finalBlow) engine?.playFinalBlow(room.finalBlow.victimId, room.finalBlow.killerId);
       }
+      if (prevPhase === 'round_end') engine?.endFinalBlow();
     }
     const sv = room?.survival;
     const wave = sv ? { wave: sv.wave, waiting: sv.nextWaveAtTimer !== null } : null;

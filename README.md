@@ -106,6 +106,9 @@ le départ, une manche gagnée ou perdue, la fin du match, les vagues de la Surv
   quelques secondes pour toute la salle, au nom et à la couleur du pilote.
 - **Revoir l’action** (touche **R** une fois abattu) : rediffusion des 5 secondes avant la chute, caméra derrière celui
   qui t’a abattu ; **R** pour revenir au direct.
+- **Coup de grâce** : quand une manche se gagne en abattant le dernier adversaire, tout le monde revoit ce dernier
+  tir au ralenti (de plus en plus lent autour de l’impact), caméra derrière le tireur, avant la manche suivante ;
+  **R** pour passer.
 
 ### Salon, invitations
 

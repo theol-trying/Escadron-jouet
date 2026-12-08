@@ -78,7 +78,14 @@ export interface HudFrameData {
   /** Screen marker toward the next ring / the zone (null when none) */
   objectiveMarker: ScreenMarker | null;
   /** « Revoir l'action »: replay of the seconds before our last crash */
-  replay: { available: boolean; active: boolean; progress: number; killerName: string };
+  replay: {
+    available: boolean;
+    active: boolean;
+    progress: number;
+    killerName: string;
+    /** « Coup de grâce »: the round's last hit in slow motion (null for our own « revoir l'action ») */
+    finalBlow: { victimName: string } | null;
+  };
   /** Where our pellets go: a point well ahead of the nose, on screen (px), null when not flying */
   aimPoint: { x: number; y: number } | null;
   /** Our last confirmed hit (seconds ago) and whether it finished the plane off */

@@ -154,7 +154,11 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
               feutré la nuit ; fichiers par pièce avec mapId), jingles (src/audio/jingleScores.ts : compte à rebours,
               départ, manche gagnée/perdue, fin de match, vagues de Survie, déblocage ; la musique baisse dessous) ;
               PROTOCOL 13
-        - [ ] coup de grâce rejoué au ralenti pour tout le monde en fin de manche
+        - [x] coup de grâce au ralenti (RoomState.finalBlow, posé par round.ts si la manche se finit par une
+              élimination ; pause de fin de manche portée à 6,4 s ; chaque client le rejoue depuis son propre
+              enregistrement : finalBlowClipTime dans replayBuffer.ts, testé, 0,6× puis 0,28× autour du tir, avion
+              prolongé sur sa trajectoire après la dernière mise à jour, explosion rejouée ; R pour passer) ;
+              PROTOCOL 14
         - [ ] Survie : cartes d'amélioration entre les vagues, boss final
         - [ ] messages rapides partout (salon, podium), messages d'équipe, touche « signaler un ennemi »
         - [ ] reprise après F5 en pleine partie + tableau des victoires de la soirée dans le salon
@@ -162,10 +166,10 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
         - [ ] spectateur réalisateur, carnet de vol + défis du jour, photo / clip à télécharger
         - [ ] outils de l'hôte (passer la main, retirer) + « Maître du jeu » (jeton Render MAITRE_DU_JEU_TOKEN)
 
-➜ REPRENDRE ICI (8/12) : chantier 23 repris, point 4 (nuit, musiques, jingles) fait. Suite : coup de grâce au
-  ralenti, puis la suite de la liste ; le point « Maître du jeu » doit finir par l'explication de la manip Render
+➜ REPRENDRE ICI (8/12) : chantier 23 repris, points 4 (nuit, musiques, jingles) et 5 (coup de grâce) faits.
+  Suite : Survie (cartes d'amélioration, boss), puis la suite de la liste ; le point « Maître du jeu » doit finir par l'explication de la manip Render
   (variable MAITRE_DU_JEU_TOKEN).
-  7 pièces, 6 avions, 5 modes + Premier vol ; 181 tests ; PROTOCOL 13.
+  7 pièces, 6 avions, 5 modes + Premier vol ; 184 tests ; PROTOCOL 14.
   Pas encore essayé à plusieurs sur le site : vérifier le vol (plus de diagonale), la difficulté, la caméra
   qui penche. Hors chantier : décor de Noël (1/12 → 6/1), « Règles du jour » (mutateurs).
 

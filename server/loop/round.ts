@@ -18,6 +18,11 @@ import type { PlaneSimState } from '../../shared/types';
 import type { ServerPlayer, ServerRoom } from '../types';
 import type { LoopCallbacks } from './callbacks';
 
+/** An elimination at most this long (s) before the round ends is the one replayed */
+export const FINAL_BLOW_WINDOW = 1.5;
+/** Break after a round won by an elimination: the slow-motion replay (~4.8 s) plus the winner banner */
+export const ROUND_END_WITH_REPLAY = 6.4;
+
 /* Rounds: setup, (re)spawns, end of round and of match. */
 
 /** Lives at round start: objective modes respawn without limit. */
@@ -135,6 +140,8 @@ export function stepRoundEnd(room: ServerRoom, dt: number, callbacks: LoopCallba
       room.roundNumber++;
       room.roundTimer = roundDuration(room.settings.mode);
       room.lastRoundWinner = null;
+      room.finalBlow = null;
+      room.lastElimination = null;
       room.roundHadBothTeams = isTeams;
       room.raceFirstFinishAt = null;
       initRoundEntities(room);
@@ -241,7 +248,15 @@ export function settleRound(
 
   if (outcome.finished) {
     room.phase = 'round_end';
-    room.roundEndTimer = 3.6;
+    // « Coup de grâce »: a round won by shooting the last opponent down is replayed in slow motion,
+    // the break before the next round waits for it
+    const last = room.lastElimination;
+    const elimination = room.settings.mode === 'last_plane_ffa' || room.settings.mode === 'last_plane_teams';
+    room.finalBlow =
+      elimination && last && room.elapsedTime - last.at < FINAL_BLOW_WINDOW
+        ? { victimId: last.victimId, killerId: last.killerId }
+        : null;
+    room.roundEndTimer = room.finalBlow ? ROUND_END_WITH_REPLAY : 3.6;
     room.lastRoundWinner = {
       winnerId: outcome.winnerId,
       winnerTeam: outcome.winnerTeam,

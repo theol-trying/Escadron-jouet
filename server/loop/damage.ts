@@ -83,6 +83,11 @@ export function applyCombatDamage(
 
   if (res.eliminated) {
     target.deaths++;
+    room.lastElimination = {
+      victimId: target.id,
+      killerId: attacker && attacker.id !== target.id ? attacker.id : null,
+      at: room.elapsedTime,
+    };
     if (attacker && attacker.id !== target.id) {
       attacker.kills++;
       attacker.score += 100;
@@ -122,6 +127,11 @@ export function handlePlaneCrashDamage(
       recentAttacker.kills++;
       recentAttacker.score += 100;
     }
+    room.lastElimination = {
+      victimId: player.id,
+      killerId: recentAttacker && recentAttacker.id !== player.id ? recentAttacker.id : null,
+      at: room.elapsedTime,
+    };
     callbacks.emitHit(room, {
       targetId: player.id,
       attackerId: recentAttacker?.id ?? player.id,

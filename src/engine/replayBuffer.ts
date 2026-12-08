@@ -76,10 +76,42 @@ export class ReplayBuffer {
     return this.frames[index];
   }
 
-  /** Pose of a plane at time t, between the two updates around it (null if it is not in them). */
-  public planePose(id: string, t: number): ReplayPose | null {
+  /** True when the clip starts before `from` (a little slack) and reaches `lastAtLeast`. */
+  public spans(from: number, lastAtLeast: number): boolean {
+    const f = this.frames;
+    return f.length >= 2 && f[0].t <= from + 400 && f[f.length - 1].t >= lastAtLeast;
+  }
+
+  /**
+   * Pose of a plane at time t, between the two updates around it (null if it is not in them).
+   * Past the last update, `extrapolateMs` lets it carry on along its last course (the updates stop
+   * when a round ends, the « coup de grâce » still shows the half second after the hit).
+   */
+  public planePose(id: string, t: number, extrapolateMs = 0): ReplayPose | null {
     const i = this.indexAt(t);
     if (i < 0) return null;
+    const last = this.frames.length - 1;
+    if (extrapolateMs > 0 && i === last && last > 0 && t > this.frames[last].t) {
+      const a = this.frames[last - 1];
+      const b = this.frames[last];
+      const pa = a.snapshot.planes.find((p) => p.id === id);
+      const pb = b.snapshot.planes.find((p) => p.id === id);
+      if (!pb) return null;
+      const span = b.t - a.t;
+      const ahead = Math.min(t - b.t, extrapolateMs);
+      const k = pa && pa.alive && pb.alive && span > 0 ? ahead / span : 0;
+      return {
+        x: pb.x + (pb.x - (pa?.x ?? pb.x)) * k,
+        y: pb.y + (pb.y - (pa?.y ?? pb.y)) * k,
+        z: pb.z + (pb.z - (pa?.z ?? pb.z)) * k,
+        qx: pb.qx,
+        qy: pb.qy,
+        qz: pb.qz,
+        qw: pb.qw,
+        alive: pb.alive,
+        data: pb,
+      };
+    }
     const a = this.frames[i];
     const b = this.frames[Math.min(i + 1, this.frames.length - 1)];
     const pa = a.snapshot.planes.find((p) => p.id === id);
@@ -107,4 +139,33 @@ export class ReplayBuffer {
       data: k < 0.5 ? pa : pb,
     };
   }
+}
+
+/**
+ * « Coup de grâce »: the last elimination of a round replayed in slow motion for everyone. The clip
+ * runs from 1.5 s before the hit to 0.5 s after, slower and slower around the hit itself.
+ * Times are relative to the hit (ms), speeds are fractions of real time.
+ */
+export const FINAL_BLOW_SEGMENTS: ReadonlyArray<{ from: number; to: number; speed: number }> = [
+  { from: -1500, to: -500, speed: 0.6 },
+  { from: -500, to: 250, speed: 0.28 },
+  { from: 250, to: 500, speed: 0.6 },
+];
+export const FINAL_BLOW_BEFORE_MS = -FINAL_BLOW_SEGMENTS[0].from;
+export const FINAL_BLOW_AFTER_MS = FINAL_BLOW_SEGMENTS[FINAL_BLOW_SEGMENTS.length - 1].to;
+
+/** How long the slow-motion replay lasts on screen (ms). */
+export function finalBlowDuration(): number {
+  return FINAL_BLOW_SEGMENTS.reduce((sum, s) => sum + (s.to - s.from) / s.speed, 0);
+}
+
+/** Clip time shown after `elapsed` real ms of slow-motion replay of a hit at `at` (null once it is over). */
+export function finalBlowClipTime(at: number, elapsed: number): number | null {
+  let left = Math.max(0, elapsed);
+  for (const s of FINAL_BLOW_SEGMENTS) {
+    const real = (s.to - s.from) / s.speed;
+    if (left <= real) return at + s.from + left * s.speed;
+    left -= real;
+  }
+  return null;
 }

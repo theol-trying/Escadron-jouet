@@ -165,6 +165,10 @@ export interface ServerRoom {
   createdAt: number;
   /** Night variant shown (resolved from settings.timeOfDay; « random » is drawn at each match start) */
   night: boolean;
+  /** Latest plane eliminated in the round (room clock), for the « coup de grâce » replay */
+  lastElimination?: { victimId: string; killerId: string | null; at: number } | null;
+  /** The elimination that ended the round (replayed in slow motion), null otherwise */
+  finalBlow?: { victimId: string; killerId: string | null } | null;
   /** « Survie »: wave in progress (0 before the first) and when the next one comes (room clock), if waiting */
   survival?: { wave: number; nextWaveAt: number | null; waveStartedAt: number } | null;
 }

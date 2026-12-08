@@ -7,6 +7,8 @@ import { MAPS } from '../shared/maps/index';
 import { KING_CONTESTED_RATE, getKingZone, getRaceCourse } from '../shared/objectives';
 import { initRoundEntities, stepRoomTick, type LoopCallbacks } from './gameLoop';
 import { segmentHitsCollider } from './loop/geometry';
+import { applyCombatDamage } from './loop/damage';
+import { ROUND_END_WITH_REPLAY } from './loop/round';
 import { getMoverColliders } from '../shared/maps/movers';
 import { DEFAULT_ROOM_SETTINGS, type ServerPlayer, type ServerRoom } from './types';
 
@@ -463,4 +465,40 @@ test('segment hit test: boxes, spheres and capsules along the whole way', () => 
   assert.ok(segmentHitsCollider(-5, 0, 0.3, 5, 0, 0.3, rod));
   assert.ok(!segmentHitsCollider(-5, 0, 1, 5, 0, 1, rod));
   assert.ok(!segmentHitsCollider(-5, 8, 0, 5, 8, 0, rod), 'beyond its end');
+});
+
+test('coup de grâce: the hit that ends a round is replayed, the break waits for it; not in a race', () => {
+  const victim = makePlayer('victim');
+  const shooter = makePlayer('shooter');
+  victim.sim.lives = 1;
+  victim.sim.invulnTimer = 0;
+  shooter.sim.lives = 1;
+  const room = makeRoom([victim, shooter]);
+  const cb = makeCallbacks();
+  applyCombatDamage(room, victim, shooter, 999, victim.sim.x, victim.sim.y, victim.sim.z, 'gun', undefined, cb);
+  assert.deepEqual(room.lastElimination?.victimId, 'victim');
+  stepRoomTick(room, 1 / 30, cb);
+  assert.equal(room.phase, 'round_end');
+  assert.deepEqual(room.finalBlow, { victimId: 'victim', killerId: 'shooter' });
+  assert.equal(room.roundEndTimer, ROUND_END_WITH_REPLAY);
+
+  // The next round starts without it
+  room.roundEndTimer = 0.01;
+  stepRoomTick(room, 1 / 30, cb);
+  assert.equal(room.phase, 'countdown');
+  assert.equal(room.finalBlow, null);
+
+  // A round won on the clock (old elimination): no replay, the usual short break
+  const a = makePlayer('a');
+  const b = makePlayer('b');
+  const r2 = makeRoom([a, b]);
+  r2.lastElimination = { victimId: 'a', killerId: null, at: r2.elapsedTime - 20 };
+  b.sim.lives = 1;
+  b.sim.invulnTimer = 0;
+  applyCombatDamage(r2, b, undefined, 999, 0, 0, 0, 'gun', undefined, cb);
+  r2.lastElimination = { victimId: 'b', killerId: null, at: r2.elapsedTime - 20 };
+  stepRoomTick(r2, 1 / 30, cb);
+  assert.equal(r2.phase, 'round_end');
+  assert.equal(r2.finalBlow, null);
+  assert.ok(r2.roundEndTimer < ROUND_END_WITH_REPLAY);
 });
