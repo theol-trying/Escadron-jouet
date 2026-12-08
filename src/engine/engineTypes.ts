@@ -77,6 +77,12 @@ export interface HudFrameData {
   objectiveMarker: ScreenMarker | null;
   /** « Revoir l'action »: replay of the seconds before our last crash */
   replay: { available: boolean; active: boolean; progress: number; killerName: string };
+  /** Where our pellets go: a point well ahead of the nose, on screen (px), null when not flying */
+  aimPoint: { x: number; y: number } | null;
+  /** Our last confirmed hit (seconds ago) and whether it finished the plane off */
+  hitMarker: { age: number; fatal: boolean };
+  /** Recent hits we took: where the shooter is, seen from above (radians: 0 ahead, π behind) and age (s) */
+  damageArrows: Array<{ angle: number; age: number }>;
 }
 
 export interface ScreenMarker {

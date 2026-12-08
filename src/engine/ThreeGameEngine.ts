@@ -190,6 +190,10 @@ export class ThreeGameEngine {
   private readonly _q1 = new THREE.Quaternion();
   private readonly _q2 = new THREE.Quaternion();
   private readonly _p1 = new THREE.Vector3();
+  /** Hit feedback: our last confirmed hit, and where the recent shots at us came from */
+  private hitMarkAt = -1e9;
+  private hitMarkFatal = false;
+  private damageFrom: Array<{ x: number; y: number; z: number; at: number }> = [];
   private inputSeq = 0;
   private localFireVisualCooldown = 0;
 
@@ -854,6 +858,19 @@ export class ThreeGameEngine {
 
   public ingestHitEvent(ev: HitFeedbackEvent): void {
     const involvesMe = ev.targetId === this.localPlayerId || ev.attackerId === this.localPlayerId;
+    // Hit feedback for the HUD: our hits (marker on the crosshair), hits on us (from which side)
+    if (ev.damage > 0 || ev.fatal) {
+      if (ev.attackerId === this.localPlayerId && ev.targetId !== this.localPlayerId) {
+        this.hitMarkAt = performance.now();
+        this.hitMarkFatal = ev.fatal;
+      } else if (ev.targetId === this.localPlayerId && ev.attackerId !== this.localPlayerId) {
+        const from = this.planeVisuals.get(ev.attackerId)?.interpPos;
+        if (from) {
+          this.damageFrom.push({ x: from.x, y: from.y, z: from.z, at: performance.now() });
+          if (this.damageFrom.length > 4) this.damageFrom.shift();
+        }
+      }
+    }
     const where = involvesMe ? undefined : { x: ev.x, y: ev.y, z: ev.z };
     if (ev.targetId === this.localPlayerId && ev.attackerId !== ev.targetId) {
       this.lastAttacker = { id: ev.attackerId, at: performance.now() };
@@ -949,6 +966,25 @@ export class ThreeGameEngine {
     }
     if (heard.shieldPopped) soundEngine.playShieldPop();
     if (heard.pickedUp) soundEngine.playPickup();
+  }
+
+  /** Where our pellets will be a little later (140 cm ahead of the nose), on screen: the real crosshair. */
+  private projectAimPoint(pv: ActivePlaneVisual | undefined, width: number, height: number): HudFrameData['aimPoint'] {
+    if (!pv || !this.localSim?.alive || this.replay) return null;
+    const v = this._v1.set(0, 0, -1).applyQuaternion(pv.interpQuat).multiplyScalar(140).add(pv.interpPos);
+    v.project(this.camera);
+    if (v.z > 1 || v.z < -1) return null;
+    return { x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height };
+  }
+
+  /** Direction of the planes that hit us in the last second (top = ahead, bottom = behind). */
+  private projectDamageArrows(now: number): HudFrameData['damageArrows'] {
+    this.damageFrom = this.damageFrom.filter((d) => now - d.at < 900);
+    return this.damageFrom.map((d) => {
+      const v = this._v1.set(d.x, d.y, d.z).applyMatrix4(this.camera.matrixWorldInverse);
+      // Like a radar seen from above: ahead = top of the screen, behind = bottom, left = left
+      return { angle: Math.atan2(v.x, -v.z), age: (now - d.at) / 1000 };
+    });
   }
 
   /** Round trip to the server (ms), measured by the page: times the prediction and the room clock. */
@@ -1520,6 +1556,9 @@ export class ThreeGameEngine {
         progress: replay && replayT !== null ? (replayT - replay.start) / (replay.end - replay.start) : 0,
         killerName: this.crash?.killerId ? (this.roomPlayersMeta.get(this.crash.killerId)?.nickname ?? '') : '',
       },
+      aimPoint: this.projectAimPoint(localVisual, width, height),
+      hitMarker: { age: (now - this.hitMarkAt) / 1000, fatal: this.hitMarkFatal },
+      damageArrows: this.projectDamageArrows(now),
       labels: projectPlaneLabels(livingPlanes, this.localPlayerId, focusPos, this.camera, width, height, (id) =>
         this.roomPlayersMeta.get(id)
       ),

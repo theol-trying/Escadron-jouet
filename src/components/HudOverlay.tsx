@@ -71,6 +71,11 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
   const timerRef = useRef<HTMLSpanElement>(null);
   const livesWrapRef = useRef<HTMLDivElement>(null);
   const reticleRef = useRef<HTMLDivElement>(null);
+  /** The real crosshair (where pellets go), its hit marker, damage arrows, low-hull vignette */
+  const crosshairRef = useRef<HTMLDivElement>(null);
+  const hitMarkRef = useRef<SVGSVGElement>(null);
+  const damageArrowRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const vignetteRef = useRef<HTMLDivElement>(null);
   const speedLinesRef = useRef<SVGSVGElement>(null);
   const oobBannerRef = useRef<HTMLDivElement>(null);
   const oobCountdownRef = useRef<HTMLSpanElement>(null);
@@ -208,6 +213,42 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
         }
       }
 
+      // Crosshair where the pellets actually go (the nose is below the screen centre in chase view)
+      if (crosshairRef.current) {
+        const p = data.aimPoint;
+        crosshairRef.current.style.left = p ? `${p.x}px` : '50%';
+        crosshairRef.current.style.top = p ? `${p.y}px` : '50%';
+      }
+      // Hit marker: our pellet hit someone (bigger and red when it brought the plane down)
+      if (hitMarkRef.current) {
+        const hm = data.hitMarker;
+        const life = hm.fatal ? 0.35 : 0.16;
+        const k = hm.age < life ? 1 - hm.age / life : 0;
+        hitMarkRef.current.style.opacity = String(k);
+        hitMarkRef.current.style.transform = `translate(-50%, -50%) scale(${(hm.fatal ? 1.5 : 1) * (1 + (1 - k) * 0.3)})`;
+        hitMarkRef.current.style.color = hm.fatal ? '#EF4444' : '#FFFFFF';
+        hitMarkRef.current.style.left = data.aimPoint ? `${data.aimPoint.x}px` : '50%';
+        hitMarkRef.current.style.top = data.aimPoint ? `${data.aimPoint.y}px` : '50%';
+      }
+      // Arrows toward whoever just hit us
+      damageArrowRefs.current.forEach((el, i) => {
+        if (!el) return;
+        const d = data.damageArrows[i];
+        if (!d || !data.alive) {
+          el.style.opacity = '0';
+          return;
+        }
+        el.style.opacity = String(Math.max(0, 1 - d.age / 0.9));
+        el.style.transform = `translate(-50%, -50%) rotate(${d.angle}rad) translateY(-150px)`;
+      });
+      // Low hull: a red vignette beating like a heart (and a flash when hit)
+      if (vignetteRef.current) {
+        const low = data.alive && data.maxHp > 0 && data.hp / data.maxHp < 0.35;
+        const flash = data.damageArrows.length > 0 && data.alive ? Math.max(0, 1 - data.damageArrows[data.damageArrows.length - 1].age / 0.25) * 0.35 : 0;
+        const beat = low ? 0.32 + 0.18 * Math.max(0, Math.sin(performance.now() / 1000 * 6.5)) ** 3 : 0;
+        vignetteRef.current.style.opacity = String(Math.min(0.75, beat + flash));
+      }
+
       if (reticleRef.current) {
         const rx = aimX * 160;
         const ry = -aimY * 110;
@@ -324,8 +365,56 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
       {/* Enemy floating labels & off-screen arrows */}
       <div ref={labelsContainerRef} className="pointer-events-none fixed inset-0" />
 
-      {/* Center Plane Nose Crosshair */}
+      {/* Low hull vignette */}
       <div
+        ref={vignetteRef}
+        className="pointer-events-none fixed inset-0"
+        style={{ opacity: 0, background: 'radial-gradient(ellipse at center, transparent 55%, rgba(220, 38, 38, 0.85) 100%)' }}
+        aria-hidden="true"
+      />
+
+      {/* Arrows toward whoever just hit us */}
+      {[0, 1, 2, 3].map((i) => (
+        <div
+          key={i}
+          ref={(el) => {
+            damageArrowRefs.current[i] = el;
+          }}
+          className="pointer-events-none fixed left-1/2 top-1/2"
+          style={{ opacity: 0 }}
+          aria-hidden="true"
+        >
+          <svg width="44" height="26" viewBox="0 0 44 26">
+            <path d="M4 22 L22 4 L40 22" fill="none" stroke="#18181B" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M4 22 L22 4 L40 22" fill="none" stroke="#EF4444" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+      ))}
+
+      {/* Crosshair: where the pellets go (follows the nose), with the hit marker */}
+      <svg
+        ref={hitMarkRef}
+        className="pointer-events-none fixed"
+        style={{ opacity: 0, left: '50%', top: '50%' }}
+        width="44"
+        height="44"
+        viewBox="0 0 44 44"
+        aria-hidden="true"
+      >
+        {[
+          [8, 8, 16, 16],
+          [36, 8, 28, 16],
+          [8, 36, 16, 28],
+          [36, 36, 28, 28],
+        ].map(([x1, y1, x2, y2], i) => (
+          <g key={i}>
+            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#18181B" strokeWidth="6" strokeLinecap="round" />
+            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+          </g>
+        ))}
+      </svg>
+      <div
+        ref={crosshairRef}
         className="pointer-events-none fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
         aria-hidden="true"
       >
