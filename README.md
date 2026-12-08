@@ -72,6 +72,15 @@ et qui **donne des coups de patte** à ceux qui passent devant lui), ou le coura
   instant, puis bat comme un cœur quand la coque passe sous 35 %.
 - **Ombre sous chaque avion** : une tache sombre sur le meuble ou le sol juste en dessous, qui grossit et pâlit
   avec l’altitude, pour juger la hauteur et la distance d’un adversaire.
+- **Caméra vivante** : en vue poursuite, l’image penche un peu avec l’avion et regarde dans le virage ; elle zoome
+  d’un coup quand on abat quelqu’un et s’élargit au déclenchement du turbo (inclinaison à couper dans *Paramètres*).
+- **Objets visibles** : chaque avion porte l’objet ramassé — missiles, pétards ou colle sous les ailes (un par usage
+  restant), bombe à eau, pile, bulle, scotch ou aimant sous le ventre. Les objets lancés laissent leur trace (fumée du
+  missile, mèche du pétard, gouttes) et leur fin se voit (pop, explosion et confettis, flaque de colle).
+- **Bonus lisibles** : chaque bonus flottant montre son pictogramme (le même que dans la case objet du HUD), fait un
+  « pop » coloré quand quelqu’un le prend et brille pendant la panne.
+- **Feux de navigation** : rouge au bout de l’aile gauche, vert à droite, flash blanc à la queue — on voit de loin
+  dans quel sens vole un avion ; ils s’allument fort quand le courant saute.
 - **Messages rapides** (touches **1** à **4**) : « Bien joué ! », « Oups ! », « À l’aide ! », « On y va ! », affichés
   quelques secondes pour toute la salle, au nom et à la couleur du pilote.
 - **Revoir l’action** (touche **R** une fois abattu) : rediffusion des 5 secondes avant la chute, caméra derrière celui
@@ -146,7 +155,8 @@ Dans **Paramètres** (enregistrés dans le navigateur) :
 - volumes : général, effets, ambiance de la pièce, **musique** ;
 - **mode de contrôle** (clavier + souris / clavier seul), sensibilité souris ou clavier, axe vertical inversé ;
 - **aide à la visée légère** (corrige un peu la trajectoire quand un adversaire est presque dans le viseur) ;
-- **vue de la caméra** : poursuite ou **cockpit** (tableau de bord propre à chaque avion, avec horizon artificiel) ;
+- **vue de la caméra** : poursuite ou **cockpit** (tableau de bord propre à chaque avion, avec horizon artificiel),
+  et **caméra qui penche dans les virages** (activée par défaut, à couper si ça donne mal au cœur) ;
 - **qualité graphique** : *Auto* (choisie d’après la carte graphique), *Basse*, *Moyenne* ou *Haute* (voir ci-dessous).
 
 ---
@@ -229,6 +239,7 @@ Les principaux réglages sont regroupés pour être modifiés sans chercher :
 | Vitesse des avions (`PLANE_SPEED_SCALE`) | [`shared/constants.ts`](shared/constants.ts) | 0,72 (28 % plus lents) |
 | Caractéristiques des 6 avions (et des mouches / drones de la Survie) | [`shared/planes.ts`](shared/planes.ts) | vitesse, virage, points de vie, cadence, dégâts… |
 | Visée (courbe de la souris, aide à la visée, tolérance des balles) | [`src/input/flightControls.ts`](src/input/flightControls.ts), [`src/engine/aimAssist.ts`](src/engine/aimAssist.ts), [`server/loop/projectiles.ts`](server/loop/projectiles.ts) | courbe 1,45, aide 0,55 (souris) / 0,65 (clavier) dans un cône de 0,26 rad, balle qui touche à 2,2 unités du fuselage |
+| Caméra poursuite (inclinaison, regard dans le virage, coups de zoom) | [`src/engine/cameraMotion.ts`](src/engine/cameraMotion.ts) | 30 % de l’inclinaison (25° au plus), 4° de zoom à l’abattage, 6° au turbo |
 | Niveaux des bots (`BOT_SKILL`) | [`server/bots.ts`](server/bots.ts) | Facile / Normal / Expert |
 | Course et roi du ciel (`RACE_LAPS`, `KING_TARGET`, `KING_ZONE_PERIOD`…) | [`shared/objectives.ts`](shared/objectives.ts) | 2 tours, 30 s, zone qui bouge toutes les 30 s |
 | Survie (`SURVIVAL_WAVES`, `MAX_ENEMIES`, `STING_DAMAGE`, `WAVE_TIME_LIMIT`…) | [`server/survival.ts`](server/survival.ts) | 8 vagues, 14 ennemis au plus, piqûre 9 PV, vague arrêtée après 75 s |

@@ -122,12 +122,22 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
               4 flèches de dégâts façon radar (0,9 s), vignette rouge + battement sous 35 % de coque
         - [x] ombre sous chaque avion (src/engine/planeShadows.ts, testé) : surface la plus haute sous l'avion
               (boîtes, sphères, capsules), tache instanciée qui grossit et pâlit avec la hauteur
-        Arrêt demandé après les ombres. Reste de « Ressenti en combat » : caméra qui penche + secousse à
-        l'abattage, armes spéciales visibles sous l'aile + bonus lisibles, feux de navigation.
+        Arrêt demandé après les ombres (repris à l'étape 22).
+22. [x] Fin de « Ressenti en combat » (8/12), un commit poussé chacun :
+        - [x] caméra (src/engine/cameraMotion.ts, testé) : roulis partiel 30 % / 25° max (lu à plat sur le dos),
+              regard décalé dans le virage, zoom de 4° à l'abattage, +6° au turbo ; réglage « Caméra qui penche »
+              (gameplay.cameraTilt) ; bombe à eau : l'éclaboussure a sa propre cible SPLASH_TARGET (plus de fausse
+              marque d'abattage)
+        - [x] objets portés sous les ailes / le ventre (heldItems.ts, d'après secondaryPowerUp du snapshot) ;
+              objets en vol : traînées + fin visible repérée par ItemTracker (sans protocole) ; missile remis nez
+              devant ; bonus = pastille pictogramme (powerUpIcons.ts, aussi dans le HUD) + anneau + pop
+        - [x] feux de navigation (navLights.ts, testé) : rouge gauche, vert droite, strobe blanc décalé par pilote,
+              forts pendant la panne
 
-➜ REPRENDRE ICI (8/12) : rien en cours. 7 pièces, 6 avions, 5 modes + Premier vol ; 145 tests ; PROTOCOL 9.
-  Pas encore essayé à plusieurs sur le site : vérifier le vol (plus de diagonale) et la nouvelle difficulté.
-  Suite proposée : fin de « Ressenti en combat » (caméra qui penche, armes visibles, feux de nav), décor de Noël.
+➜ REPRENDRE ICI (8/12) : rien en cours. 7 pièces, 6 avions, 5 modes + Premier vol ; 162 tests ; PROTOCOL 9.
+  « Ressenti en combat » terminé. Pas encore essayé à plusieurs sur le site : vérifier le vol (plus de
+  diagonale), la nouvelle difficulté et le confort de la caméra qui penche.
+  Suite proposée : décor de Noël (1/12 → 6/1), puis les « Règles du jour » (mutateurs).
 
 Pistes (30/11, revue par 5 agents : jeu, graphismes, multijoueur, technique, contenu) — rien n'est lancé :
   Défauts réels vérifiés :
@@ -139,8 +149,7 @@ Pistes (30/11, revue par 5 agents : jeu, graphismes, multijoueur, technique, con
     lampes des pièces qui ignorent la panne ;
   - bots qui ignorent l'aspirateur et le chat ; pas de « Retour au salon » après un match (texte FR inutilisé) ;
   - une exception dans un salon fait tomber tout le serveur ; un déploiement disperse les joueurs.
-  Ressenti : [fait le 8/12 : retour de touche, ombres, avion local fluide, horloge lissée] reste caméra qui
-    penche, armes spéciales visibles, feux de nav.
+  Ressenti : [tout fait le 8/12, étapes 21-22]
   Jeu : mutateurs « Règles du jour », événements propres à chaque pièce (chasse d'eau, averse…), coup de grâce
     rejoué en fin de manche, Survie (cartes d'amélioration, boss), pouvoir par avion, modes Contagion /
     Vole la chaussette, nouveaux objets, séries et assistances.
