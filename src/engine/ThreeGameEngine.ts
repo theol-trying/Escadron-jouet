@@ -10,6 +10,7 @@ import type {
   GameModeId,
   HitFeedbackEvent,
   MapId,
+  PlaneId,
   PlaneSimState,
   PlayerCosmetics,
   PlayerInputState,
@@ -18,6 +19,7 @@ import type {
   SnapshotPlane,
 } from '../../shared/types';
 import { SPLASH_TARGET } from '../../shared/types';
+import { navLightGlows, strobePhase } from './navLights';
 import { music } from '../audio/music';
 import { soundEngine } from '../audio/soundEngine';
 import { computeAimAssist } from './aimAssist';
@@ -139,6 +141,8 @@ export class ThreeGameEngine {
   private sun: THREE.DirectionalLight;
   private hemi: THREE.HemisphereLight;
   private lightLevel = 1;
+  /** Tail strobe phase of each pilot (so they do not all flash together) */
+  private readonly navPhase = new Map<string, number>();
   /** « Qualité graphique »: what the 3D view draws and how finely */
   private profile: GraphicsProfile;
   /** « Auto »: adapts the level to how heavy the game is for this computer (null = level chosen by hand) */
@@ -921,6 +925,20 @@ export class ThreeGameEngine {
     }
   }
 
+  /** Navigation lights of one plane: soft by day, bright when the lights are out. */
+  private addNavLights(pv: ActivePlaneVisual, planeId: PlaneId): void {
+    const darkness = Math.max(0, Math.min(1, (1 - this.lightLevel) / 0.84));
+    let phase = this.navPhase.get(pv.id);
+    if (phase === undefined) {
+      phase = strobePhase(pv.id);
+      this.navPhase.set(pv.id, phase);
+    }
+    for (const g of navLightGlows(planeId, this.elapsedTime, phase, darkness)) {
+      this._v1.set(g.x, g.y, g.z).applyQuaternion(pv.interpQuat).add(pv.interpPos);
+      this.glow.add(this._v1.x, this._v1.y, this._v1.z, g.size, g.hex, g.intensity);
+    }
+  }
+
   /** A water bomb bursting: blue drops, a ring of water and a splash. */
   private waterSplash(x: number, y: number, z: number): void {
     this.pool.spawnBurst(x, y, z, Math.round(10 + 22 * this.profile.effects), [0x38bdf8, 0x7dd3fc, 0xe0f2fe, 0xffffff], 62, 1.5, 80, 0.7);
@@ -1418,6 +1436,11 @@ export class ThreeGameEngine {
       // What it carries, under its wings or belly (our own plane: as soon as we fire)
       const held = pv.id === this.localPlayerId && this.localSim && !replay ? this.localSim : shown;
       pv.items.update(held.secondaryPowerUp, held.secondaryUses, this.elapsedTime);
+      // Red / green wingtip lights and a white tail strobe (bright in a blackout)
+      if (pv.rig.root.visible) {
+        const meta = this.roomPlayersMeta.get(pv.id);
+        this.addNavLights(pv, meta?.planeId ?? (pv.id === this.localPlayerId ? this.localCosmetics.planeId : 'plastic_jet'));
+      }
 
       if (pv.rig.root.visible) {
         livingPlanes.push(pv);
