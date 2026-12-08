@@ -5,7 +5,7 @@ import { MAPS } from '../../shared/maps/index';
 import type { MapDefinition } from '../../shared/maps/types';
 import { isObjectiveMode, roundDuration } from '../../shared/objectives';
 import { PLANE_ARCHETYPES } from '../../shared/planes';
-import { getCatPaw, getCatPose, getRoomEvent } from '../../shared/roomEvents';
+import { getCatPaw, getCatPose, getGarageDoorOpening, getRoomEvent } from '../../shared/roomEvents';
 import type {
   GameModeId,
   HitFeedbackEvent,
@@ -25,6 +25,7 @@ import { soundEngine } from '../audio/soundEngine';
 import { computeAimAssist } from './aimAssist';
 import { CameraRig } from './cameraRig';
 import { CatVisual } from './catModel';
+import { RoomEventVisuals } from './roomEventVisuals';
 import { DebrisField } from './debris';
 import type {
   ActivePlaneVisual,
@@ -152,6 +153,8 @@ export class ThreeGameEngine {
   /** The room was built for another quality level: rebuilt at the next calm moment (not mid-fight) */
   private roomQualityStale = false;
   private cat: CatVisual;
+  /** The rooms' own events: flush, rain, bats, car (roomEventVisuals.ts) */
+  private roomEventFx: RoomEventVisuals;
   private gameMode: GameModeId = 'last_plane_ffa';
   private readonly podiumAnchor = new THREE.Vector3();
   private confettiTimer = 0;
@@ -338,6 +341,7 @@ export class ThreeGameEngine {
     this.hemi = roomLights.hemi;
     this.applyRoomLighting('desk');
     this.cat = new CatVisual(this.scene);
+    this.roomEventFx = new RoomEventVisuals(this.scene);
 
     // Build initial 3D world
     this.maxAniso = this.renderer.capabilities.getMaxAnisotropy();
@@ -529,6 +533,8 @@ export class ThreeGameEngine {
     this.renderer.render(this.scene, this.camera);
   }
 
+  private readonly _rainSky = new THREE.Color(0x8b9bb0);
+
   private updateRoomEvents(dt: number, planes: ActivePlaneVisual[] = []): HudFrameData['roomEvent'] {
     const t = this.roomTime();
     const playing = this.mode === 'playing';
@@ -541,8 +547,19 @@ export class ThreeGameEngine {
       planes.map((p) => p.interpPos)
     );
 
-    // Blackout: lights fade down to a dim glow, then come back
-    const target = ev?.kind === 'blackout' ? 0.16 : 1;
+    // The room's own event (flush, rain, bats, car) and the garage door rolling up for the car
+    this.roomEventFx.setVisible(true);
+    const own = this.roomEventFx.update(this.currentMap, t, dt, playing, this.glow, this.lightLevel);
+    if (this.currentMapId === 'garage') this.mapHandles.setDoorOpening?.(playing ? getGarageDoorOpening(this.currentMap, t) : 0.5);
+    // Overcast sky during the shower
+    if (this.scene.background instanceof THREE.Color) {
+      const overcast = Math.min(1, (1 - own.light) / 0.4);
+      this.scene.background.set(this.currentMap.skyColor);
+      if (overcast > 0) this.scene.background.lerp(this._rainSky, 0.6 * overcast);
+    }
+
+    // Blackout: lights fade down to a dim glow, then come back (the rain darkens the garden a little)
+    const target = (ev?.kind === 'blackout' ? 0.16 : 1) * own.light;
     this.lightLevel += (target - this.lightLevel) * Math.min(1, dt * 4);
     for (const l of this.lights) l.light.intensity = l.base * this.lightLevel;
     // The room's own lamps go out too (bedside lamp, bulb, neon tubes)
@@ -589,6 +606,7 @@ export class ThreeGameEngine {
     }
 
     this.titleTour.setVisible(mode === 'title_tour');
+    this.roomEventFx.setVisible(mode === 'playing' || mode === 'podium');
     if (mode !== 'playing') this.planeShadows.clear();
 
     // Show/hide hangar plane
@@ -1666,6 +1684,7 @@ export class ThreeGameEngine {
     this.objectives3d.dispose();
     this.raceGhost.dispose();
     this.cat.dispose();
+    this.roomEventFx.dispose();
     this.extrasRenderer.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode) {

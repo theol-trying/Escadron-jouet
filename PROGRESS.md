@@ -134,10 +134,26 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
         - [x] feux de navigation (navLights.ts, testé) : rouge gauche, vert droite, strobe blanc décalé par pilote,
               forts pendant la panne
 
-➜ REPRENDRE ICI (8/12) : rien en cours. 7 pièces, 6 avions, 5 modes + Premier vol ; 162 tests ; PROTOCOL 9.
-  « Ressenti en combat » terminé. Pas encore essayé à plusieurs sur le site : vérifier le vol (plus de
-  diagonale), la nouvelle difficulté et le confort de la caméra qui penche.
-  Suite proposée : décor de Noël (1/12 → 6/1), puis les « Règles du jour » (mutateurs).
+23. [ ] Grand chantier « jeu, contenu, entre amis, Maître du jeu » (8/12), un commit poussé par point :
+        - [x] événements propres à chaque pièce (shared/roomEvents.ts, testé ; roomEventVisuals.ts ; sons) :
+              chasse d'eau qui aspire vers la cuvette (salle de bain), averse qui plaque les avions vers le sol
+              et assombrit le ciel (jardin), chauves-souris sorties de la lucarne = obstacles (grenier), voiture
+              qui rentre au garage porte relevée puis ressort (garage) ; les bots fuient la cuvette ; PROTOCOL 10
+        - [ ] meubles mobiles : balançoire (jardin), grille-pain qui éjecte ses toasts (cuisine), porte du garage
+        - [ ] billes dorées cachées dans chaque pièce → peinture dorée
+        - [ ] variante de nuit des pièces, une musique par pièce, jingles
+        - [ ] coup de grâce rejoué au ralenti pour tout le monde en fin de manche
+        - [ ] Survie : cartes d'amélioration entre les vagues, boss final
+        - [ ] messages rapides partout (salon, podium), messages d'équipe, touche « signaler un ennemi »
+        - [ ] reprise après F5 en pleine partie + tableau des victoires de la soirée dans le salon
+        - [ ] salon public autonome (lancement tout seul, vote de la pièce suivante)
+        - [ ] spectateur réalisateur, carnet de vol + défis du jour, photo / clip à télécharger
+        - [ ] outils de l'hôte (passer la main, retirer) + « Maître du jeu » (jeton Render MAITRE_DU_JEU_TOKEN)
+
+➜ REPRENDRE ICI (8/12) : chantier 23 en cours, point 1 fait (événements de pièce). Reprendre au point 2
+  (meubles mobiles). 7 pièces, 6 avions, 5 modes + Premier vol ; 167 tests ; PROTOCOL 10.
+  Pas encore essayé à plusieurs sur le site : vérifier le vol (plus de diagonale), la difficulté, la caméra
+  qui penche. Hors chantier : décor de Noël (1/12 → 6/1), « Règles du jour » (mutateurs).
 
 Pistes (30/11, revue par 5 agents : jeu, graphismes, multijoueur, technique, contenu) — rien n'est lancé :
   Défauts réels vérifiés :

@@ -1,7 +1,7 @@
 import { getFanYawAtTime } from '../../shared/flightPhysics';
 import { moverPieces } from '../../shared/maps/movers';
 import type { MapCollider, MapDefinition } from '../../shared/maps/types';
-import { getCatPaw, getCatPose } from '../../shared/roomEvents';
+import { FLUSH_CENTER, eventEnvelope, getBats, getCarPose, getCatPaw, getCatPose, getRoomEvent } from '../../shared/roomEvents';
 import type { MapId } from '../../shared/types';
 
 /**
@@ -52,7 +52,11 @@ export type EmitterKind =
   | 'neon'
   | 'gust'
   | 'train'
-  | 'purr';
+  | 'purr'
+  | 'flush'
+  | 'rain'
+  | 'bats'
+  | 'car';
 
 /** A sound source in the room at this moment (gameplay units). */
 export interface RoomEmitter {
@@ -118,6 +122,28 @@ export function roomEmitters(map: MapDefinition, time: number): RoomEmitter[] {
     const s = map.arenaScale ?? 1;
     // Chugs per second follow the train's speed (two puffs per car length travelled)
     out.push({ id: m.id, kind: 'train', x: engine.x, y: engine.y + 10 * s, z: engine.z, level: 1, rate: (m.speed / m.carLength) * 2 });
+  }
+  // The room's own event: flush, rain, bats, car
+  const ev = getRoomEvent(map, time);
+  const sc = map.arenaScale ?? 1;
+  if (ev?.kind === 'flush' || ev?.kind === 'rain') {
+    const env = eventEnvelope(ev.progress);
+    if (ev.kind === 'flush') {
+      out.push({ id: 'flush', kind: 'flush', x: FLUSH_CENTER.x * sc, y: FLUSH_CENTER.y * sc, z: FLUSH_CENTER.z * sc, level: env, rate: 0 });
+    } else {
+      out.push({ id: 'rain', kind: 'rain', x: 0, y: map.hardBounds.maxY * 0.6, z: 0, level: env, rate: 0 });
+    }
+  } else if (ev?.kind === 'bats') {
+    const bats = getBats(map, time);
+    if (bats.length > 0) {
+      const c = bats.reduce((a, b) => ({ x: a.x + b.x / bats.length, y: a.y + b.y / bats.length, z: a.z + b.z / bats.length }), { x: 0, y: 0, z: 0 });
+      out.push({ id: 'bats', kind: 'bats', ...c, level: eventEnvelope(ev.progress, 0.08), rate: 1 });
+    }
+  } else if (ev?.kind === 'car') {
+    const car = getCarPose(map, time);
+    if (car?.lights) {
+      out.push({ id: 'car', kind: 'car', x: 0, y: 50 * sc, z: Math.min(car.frontZ, 190 * sc), level: 1, rate: Math.abs(car.moving) });
+    }
   }
   const cat = getCatPose(map, time);
   if (cat && cat.presence > 0.05) {

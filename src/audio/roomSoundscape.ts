@@ -48,6 +48,10 @@ const BASE_LEVEL: Record<EmitterKind, number> = {
   gust: 0.09,
   train: 0.09,
   purr: 0.12,
+  flush: 0.16,
+  rain: 0.11,
+  bats: 0.09,
+  car: 0.13,
 };
 
 /**
@@ -81,6 +85,9 @@ export class RoomSoundscape {
       if (!live) {
         live = this.buildEmitter(e);
         this.emitters.set(e.id, live);
+        // One-shots when an event starts: the flush lever, the car horn
+        if (e.kind === 'flush') this.kit.noiseBurst('bandpass', 1800, 900, 0.12, 0.25, e, 2);
+        if (e.kind === 'car') this.honk(e);
       }
       this.place(live.panner, e, t);
       live.out.gain.setTargetAtTime(live.base * e.level * 2, t, 0.15);
@@ -258,6 +265,14 @@ export class RoomSoundscape {
     this.kit.noiseBurst('highpass', 3500, 2500, 0.025, 0.6, e, 0.8);
   }
 
+  private honk(e: Pos): void {
+    // Two-tone car horn, twice: « tût tût ! »
+    for (const d of [0, 0.32]) {
+      this.kit.blip('square', 392, 392, 0.035, 0.22, e, d);
+      this.kit.blip('square', 494, 494, 0.03, 0.22, e, d);
+    }
+  }
+
   // ── Sources placed in the room ─────────────────────────────────────────────────────────────────
 
   private place(p: PannerNode, e: Pos, t: number): void {
@@ -406,6 +421,49 @@ export class RoomSoundscape {
       case 'purr': {
         const p = pulse(noise(), 24, 0.85);
         chain(p.node, 'lowpass', 160, 0.8, 1);
+        break;
+      }
+      case 'flush': {
+        // Rushing water and a big gurgle
+        chain(noise(), 'bandpass', 750, 0.7, 1);
+        const g = pulse(noise(), 5.5, 0.6);
+        chain(g.node, 'lowpass', 380, 1.6, 0.9);
+        chain(osc('sine', 58), 'lowpass', 160, 0.7, 0.4);
+        break;
+      }
+      case 'rain': {
+        // Heard everywhere in the garden (not placed): patter on the leaves and the lawn
+        panner.refDistance = 5000;
+        chain(noise(), 'highpass', 2600, 0.6, 0.8);
+        const p = pulse(noise(), 11, 0.5, 'square');
+        chain(p.node, 'bandpass', 1300, 0.9, 0.55);
+        break;
+      }
+      case 'bats': {
+        // Wing flutter, and squeaks now and then (below)
+        const p = pulse(noise(), 15, 0.8, 'square');
+        chain(p.node, 'bandpass', 1500, 1.2, 1);
+        let next = 0;
+        live.update = (em, t) => {
+          if (t < next) return;
+          next = t + 0.12 + Math.random() * 0.35;
+          const f = 6200 + Math.random() * 2600;
+          this.kit.blip('sine', f, f * 1.25, 0.018 * em.level, 0.05, em);
+        };
+        break;
+      }
+      case 'car': {
+        // Engine: low rumble, revving while it moves
+        const a = osc('sawtooth', 38);
+        chain(a, 'lowpass', 240, 0.8, 1);
+        const b = osc('square', 76);
+        chain(b, 'lowpass', 300, 0.7, 0.25);
+        const p = pulse(noise(), 19, 0.7);
+        chain(p.node, 'lowpass', 220, 0.8, 0.5);
+        live.update = (em, t) => {
+          a.frequency.setTargetAtTime(38 + 16 * em.rate, t, 0.3);
+          b.frequency.setTargetAtTime(76 + 32 * em.rate, t, 0.3);
+        };
         break;
       }
     }

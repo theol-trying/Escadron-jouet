@@ -9,5 +9,7 @@ export interface MapSceneHandles {
   roomLights?: Array<{ light: THREE.Light; base: number }>;
   /** Glowing lamp parts follow the power (1 = on, 0 = blackout) */
   setPower?: (level: number) => void;
+  /** Garage: how far the overhead door is up (0 closed, 0.5 half open, 1 rolled up) */
+  setDoorOpening?: (open: number) => void;
   dispose: () => void;
 }

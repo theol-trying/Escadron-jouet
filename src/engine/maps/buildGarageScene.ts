@@ -263,13 +263,25 @@ export function buildGarageScene(scene: THREE.Scene, maxAniso: number, opts: Sce
   const opening = addMesh(new THREE.PlaneGeometry(300, 110), streetMat, rootGroup, false, false);
   opening.position.set(0, 55, 186.3);
   opening.rotation.y = Math.PI;
+  // Sky above the street, seen when the door rolls all the way up (for the car, room event)
+  const skyAbove = addMesh(new THREE.PlaneGeometry(300, 112), own(new THREE.MeshBasicMaterial({ color: 0xbae6fd })), rootGroup, false, false);
+  skyAbove.position.set(0, 166, 186.4);
+  skyAbove.rotation.y = Math.PI;
+  // The door panel moves as one piece (its bottom edge at 110 = half open); it rolls up into the ceiling
+  const doorGroup = new THREE.Group();
+  rootGroup.add(doorGroup);
   const doorMat = mat(0xf1f5f9);
-  addBox(-155, 110, 183.5, 155, 224, 186, doorMat, rootGroup, true, false);
-  for (let y = 130; y < 222; y += 22) addBox(-153, y, 183.2, 153, y + 1.5, 183.6, mat(0xcbd5e1), rootGroup, false, false);
-  addBox(-136, 116, 183, -116, 122, 183.5, darkSteelMat, rootGroup, false, false);
+  addBox(-155, 0, 183.5, 155, 224, 186, doorMat, doorGroup, true, false);
+  const slatMat = mat(0xcbd5e1);
+  for (let y = 20; y < 224; y += 22) addBox(-153, y, 183.2, 153, y + 1.5, 183.6, slatMat, doorGroup, false, false);
+  addBox(-136, 6, 183, -116, 12, 183.5, darkSteelMat, doorGroup, false, false);
+  const setDoorOpening = (open: number) => {
+    doorGroup.position.y = 220 * Math.max(0, Math.min(1, open));
+  };
+  setDoorOpening(0.5);
   for (const x of [-152, 152]) {
     addBeam(x, 214, 185, x, 214, 60, 2, darkSteelMat);
-    addBox(x - 4, 0, 182, x + 4, 110, 186, darkSteelMat, rootGroup, false, false);
+    addBox(x - 4, 0, 182, x + 4, 222, 186, darkSteelMat, rootGroup, false, false);
   }
   // (the sunlight through the door is the room's sun: src/engine/maps/roomLighting.ts)
 
@@ -351,7 +363,7 @@ export function buildGarageScene(scene: THREE.Scene, maxAniso: number, opts: Sce
 
   const wind = GARAGE_MAP_DESIGN.windZones[0];
   let power = 1;
-  return kit.finish((t) => {
+  const handles = kit.finish((t) => {
     for (const f of roomFx) f.update(t);
     // Front wheel of the bike turning slowly (someone gave it a push)
     wheels[1].rotation.z = -t * 0.9;
@@ -375,4 +387,6 @@ export function buildGarageScene(scene: THREE.Scene, maxAniso: number, opts: Sce
     // Neon tubes go dark in a blackout (their light, through kit.lamp, too)
     power = level;
   });
+  handles.setDoorOpening = setDoorOpening;
+  return handles;
 }

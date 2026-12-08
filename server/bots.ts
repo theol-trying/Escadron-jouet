@@ -7,7 +7,7 @@ import {
 } from '../shared/flightPhysics';
 import { getMoverColliders } from '../shared/maps/movers';
 import type { VacuumState } from '../shared/powerups';
-import { getEventColliders } from '../shared/roomEvents';
+import { FLUSH_CENTER, FLUSH_RADIUS, getEventColliders, getRoomEvent } from '../shared/roomEvents';
 import type { MapCollider, MapDefinition } from '../shared/maps/types';
 import { PLANE_ARCHETYPES, PAINT_ORDER, PLANE_ORDER, STICKER_ORDER } from '../shared/planes';
 import { RING_RADIUS, getKingZone, getRaceCourse } from '../shared/objectives';
@@ -349,6 +349,21 @@ export function computeBotInput(
       targetY = sim.y + (ny / nd) * 40 * A;
       targetZ = sim.z + az * 80 * A;
       wantsBoost = vacuum.safeRadius > 140 * A;
+    }
+  }
+
+  // Toilet flush: keep clear of the bowl while it sucks (up and away, full throttle)
+  if (getRoomEvent(map, elapsedTime)?.kind === 'flush') {
+    const fx = sim.x - FLUSH_CENTER.x * A;
+    const fy = sim.y - FLUSH_CENTER.y * A;
+    const fz = sim.z - FLUSH_CENTER.z * A;
+    const fd = Math.hypot(fx, fy, fz) || 1;
+    if (fd < FLUSH_RADIUS * A * 1.1) {
+      targetIsEnemy = false;
+      targetX = sim.x + (fx / fd) * 90 * A - 40 * A;
+      targetY = Math.max(sim.y + 50 * A, 120 * A);
+      targetZ = sim.z + (fz / fd) * 90 * A;
+      wantsBoost = true;
     }
   }
 

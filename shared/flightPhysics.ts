@@ -1,4 +1,4 @@
-import { getEventColliders, hash01 } from './roomEvents';
+import { getEventColliders, getEventPush, hash01 } from './roomEvents';
 import { getMoverColliders } from './maps/movers';
 import type { HazardZoneConfig, MapCollider, MapDefinition } from './maps/types';
 import type { PlaneArchetype } from './planes';
@@ -481,6 +481,14 @@ export function stepPlanePhysics(
       const radialFalloff = 1 - (horiz / uz.radius) * 0.45;
       ny += uz.liftStrength * radialFalloff * dt;
     }
+  }
+
+  // Room event drift: the toilet flush sucks planes toward the bowl, the garden shower presses them down
+  const eventPush = getEventPush(map, elapsedTime, nx, ny, nz);
+  if (eventPush) {
+    nx += eventPush.x * dt;
+    ny += eventPush.y * dt;
+    nz += eventPush.z * dt;
   }
 
   // Collisions against map colliders

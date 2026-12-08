@@ -1,3 +1,4 @@
+import type { RoomEventKind } from '../../shared/roomEvents';
 import type * as THREE from 'three';
 import type {
   PaintId,
@@ -73,7 +74,7 @@ export interface HudFrameData {
   /** Objective modes HUD (null in elimination modes) */
   objective: ObjectiveHud | null;
   /** Room event in progress, for the HUD banner */
-  roomEvent: 'cat' | 'blackout' | 'fridge' | null;
+  roomEvent: RoomEventKind | 'fridge' | null;
   /** Screen marker toward the next ring / the zone (null when none) */
   objectiveMarker: ScreenMarker | null;
   /** « Revoir l'action »: replay of the seconds before our last crash */

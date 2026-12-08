@@ -315,6 +315,10 @@ export const FR = {
     cat: 'Attention, le chat traverse la pièce !',
     blackout: 'Panne de courant !',
     fridge: 'Le frigo s’ouvre !',
+    flush: 'La chasse d’eau aspire tout, éloignez-vous des toilettes !',
+    rain: 'Averse sur le jardin : la pluie plaque les avions vers le sol !',
+    bats: 'Des chauves-souris s’envolent sous le toit !',
+    car: 'La voiture rentre au garage, attention au capot !',
   },
 
   objectives: {
