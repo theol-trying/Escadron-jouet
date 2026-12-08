@@ -74,6 +74,7 @@ import { GlowFx } from './glowFx';
 import { SpeedLines } from './speedLines';
 import { FallingParts } from './fallingParts';
 import { SmokeFx } from './smokeFx';
+import { PlaneShadows } from './planeShadows';
 import { ConfettiFx, SparkFx } from './impactFx';
 import { inSprinklerSpray, movingColliders, roomContact } from './roomContact';
 import { PAINT_PALETTES } from '../../shared/planes';
@@ -118,6 +119,8 @@ export class ThreeGameEngine {
   private fallingParts: FallingParts;
   /** Soft smoke of damaged planes */
   private smoke: SmokeFx;
+  /** Dark spot right under each plane (to judge heights) */
+  private planeShadows: PlaneShadows;
   /** Plastic confetti of explosions, sparks of planes scraping the room */
   private confetti: ConfettiFx;
   private sparks: SparkFx;
@@ -336,6 +339,7 @@ export class ThreeGameEngine {
     this.speedLines = new SpeedLines(this.camera);
     this.fallingParts = new FallingParts(this.scene);
     this.smoke = new SmokeFx(this.scene);
+    this.planeShadows = new PlaneShadows(this.scene);
     this.confetti = new ConfettiFx(this.scene);
     this.sparks = new SparkFx(this.scene);
     this.trails = new WingTrails(this.scene);
@@ -575,6 +579,7 @@ export class ThreeGameEngine {
     }
 
     this.titleTour.setVisible(mode === 'title_tour');
+    if (mode !== 'playing') this.planeShadows.clear();
 
     // Show/hide hangar plane
     if (mode === 'hangar_preview' && cosmetics) {
@@ -1391,6 +1396,15 @@ export class ThreeGameEngine {
       }
     }
 
+    // A dark spot under every plane (lighter when real shadows are drawn as well)
+    this.frameMoving ??= movingColliders(this.currentMap, this.roomTime());
+    this.planeShadows.update(
+      livingPlanes.map((p) => p.interpPos),
+      this.currentMap,
+      this.frameMoving,
+      this.profile.shadows === 'off' ? 1 : 0.7
+    );
+
     // Camera focus: our plane, or the pilot we are watching once out of the round
     let focusPos: THREE.Vector3 | null = null;
     let focusQuat: THREE.Quaternion | null = null;
@@ -1582,6 +1596,7 @@ export class ThreeGameEngine {
     this.glow.dispose();
     this.speedLines.dispose();
     this.smoke.dispose();
+    this.planeShadows.dispose();
     this.confetti.dispose();
     this.sparks.dispose();
     this.fallingParts.clear();
