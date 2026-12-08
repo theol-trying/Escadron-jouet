@@ -18,7 +18,7 @@ import type {
   SnapshotPayload,
   SnapshotPlane,
 } from '../../shared/types';
-import { SPLASH_TARGET } from '../../shared/types';
+import { SIGNAL_SHOW_MS, SPLASH_TARGET } from '../../shared/types';
 import { navLightGlows, strobePhase } from './navLights';
 import { music } from '../audio/music';
 import { soundEngine } from '../audio/soundEngine';
@@ -251,8 +251,11 @@ export class ThreeGameEngine {
     /** « Coup de grâce »: slow motion around this hit (clip time), whose explosion is replayed */
     finalBlow?: { at: number; victimId: string; killerId: string | null; boom: boolean };
   } | null = null;
+  private readonly _signalDir = new THREE.Vector3();
   /** When each plane was last seen going down (performance.now), to find the round's last hit in the clip */
   private readonly deathAt = new Map<string, number>();
+  /** « Signaler un ennemi »: opponents pointed at by the team, until when (performance.now) */
+  private readonly signals = new Map<string, number>();
   private spectatorIndex = 0;
   private currentSpectatingName = '';
   private destroyedColliderIds = new Set<string>();
@@ -810,6 +813,7 @@ export class ThreeGameEngine {
     this.crash = null;
     this.replay = null;
     this.deathAt.clear();
+    this.signals.clear();
     this.lastAttacker = null;
   }
 
@@ -840,6 +844,50 @@ export class ThreeGameEngine {
     this.fallingParts.clear();
     this.debris.clear();
     this.cameraRig.snapNextFrame();
+  }
+
+  /** « Signaler un ennemi »: a teammate (or we) pointed at this opponent: it is marked for a while. */
+  public markSignal(targetId: string): void {
+    this.signals.set(targetId, performance.now() + SIGNAL_SHOW_MS);
+  }
+
+  private isSignaled(id: string): boolean {
+    const until = this.signals.get(id);
+    if (until === undefined) return false;
+    if (performance.now() > until) {
+      this.signals.delete(id);
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * « Signaler un ennemi »: the opponent closest to the centre of the view (within ~14°), still
+   * flying, or null. Our team decides who is an opponent (everyone when we have none).
+   */
+  public pickSignalTarget(): string | null {
+    if (this.mode !== 'playing' || !this.localPlayerId) return null;
+    const myTeam = this.latestSnapshot?.planes.find((p) => p.id === this.localPlayerId)?.team ?? 'none';
+    const camPos = this.camera.position;
+    const fwd = this.camera.getWorldDirection(this._signalDir);
+    let best: string | null = null;
+    let bestAngle = 0.25;
+    for (const pv of this.planeVisuals.values()) {
+      if (pv.id === this.localPlayerId || !pv.rig.root.visible) continue;
+      const data = pv.buffer[pv.buffer.length - 1]?.data;
+      if (!data?.alive || (myTeam !== 'none' && data.team === myTeam)) continue;
+      const dx = pv.interpPos.x - camPos.x;
+      const dy = pv.interpPos.y - camPos.y;
+      const dz = pv.interpPos.z - camPos.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist < 1 || dist > 1400) continue;
+      const angle = Math.acos(Math.max(-1, Math.min(1, (dx * fwd.x + dy * fwd.y + dz * fwd.z) / dist)));
+      if (angle < bestAngle) {
+        bestAngle = angle;
+        best = pv.id;
+      }
+    }
+    return best;
   }
 
   /** « Survie »: health of the giant bumblebee while it flies (for its bar at the top of the screen). */
@@ -1824,8 +1872,15 @@ export class ThreeGameEngine {
       aimPoint: this.projectAimPoint(localVisual, width, height),
       hitMarker: { age: (now - this.hitMarkAt) / 1000, fatal: this.hitMarkFatal },
       damageArrows: this.projectDamageArrows(now),
-      labels: projectPlaneLabels(livingPlanes, this.localPlayerId, focusPos, this.camera, width, height, (id) =>
-        this.roomPlayersMeta.get(id)
+      labels: projectPlaneLabels(
+        livingPlanes,
+        this.localPlayerId,
+        focusPos,
+        this.camera,
+        width,
+        height,
+        (id) => this.roomPlayersMeta.get(id),
+        (id) => this.isSignaled(id)
       ),
       minimapBlips,
     });

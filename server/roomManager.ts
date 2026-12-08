@@ -26,7 +26,13 @@ import { pickBotCosmetics, pickBotName, pickBotPersonality } from './bots';
 import { respawnsFreely, roundDuration } from '../shared/objectives';
 import { encodeSnapshot } from '../shared/snapshotCodec';
 import { PROTOCOL_VERSION } from '../shared/constants';
-import { QUICK_MESSAGE_COOLDOWN_MS, QUICK_MESSAGE_COUNT } from '../shared/types';
+import {
+  QUICK_MESSAGE_COOLDOWN_MS,
+  QUICK_MESSAGE_COUNT,
+  SIGNAL_COOLDOWN_MS,
+  TEAM_MESSAGE_FIRST,
+} from '../shared/types';
+import { canDamageTarget } from '../shared/rules';
 import {
   buildCompactSnapshot,
   initRoundEntities,
@@ -139,6 +145,15 @@ export class RoomManager {
         this.io.to(room.code).emit('game:snapshot', encodeSnapshot(snap));
       }
     }
+  }
+
+  /** Sockets of the connected pilots of `player`'s team (itself included). */
+  private teamSockets(room: ServerRoom, player: ServerPlayer): string[] {
+    const out: string[] = [];
+    for (const p of room.players.values()) {
+      if (p.team === player.team && !p.isBot && p.connected && p.socketId) out.push(p.socketId);
+    }
+    return out;
   }
 
   /** Errors met by a room in a row recently (a room that keeps failing is closed). */
@@ -347,13 +362,40 @@ export class RoomManager {
       if (!room || !player) return;
       const now = Date.now();
       if (player.lastQuickAt && now - player.lastQuickAt < QUICK_MESSAGE_COOLDOWN_MS) return;
+      // Team messages: only with a team (teams, survival)
+      const teamOnly = index >= TEAM_MESSAGE_FIRST;
+      if (teamOnly && player.team === 'none') return;
       player.lastQuickAt = now;
-      this.io.to(room.code).emit('chat:quick', {
+      const msg = { playerId: player.id, nickname: player.nickname, team: player.team, index, ...(teamOnly ? { teamOnly } : {}) };
+      if (teamOnly) for (const sid of this.teamSockets(room, player)) this.io.to(sid).emit('chat:quick', msg);
+      else this.io.to(room.code).emit('chat:quick', msg);
+    });
+
+    // « Signaler un ennemi »: an opponent still flying, shown to the team (or to the pilot alone
+    // when everyone is on its own)
+    socket.on('chat:signal', (targetId) => {
+      if (!this.checkRateLimit(socket.id, 'control')) return;
+      if (typeof targetId !== 'string' || targetId.length > 64) return;
+      const binding = this.socketToRoom.get(socket.id);
+      if (!binding) return;
+      const room = this.rooms.get(binding.roomCode);
+      const player = room?.players.get(binding.playerId);
+      if (!room || !player || room.phase !== 'playing') return;
+      const target = room.players.get(targetId);
+      if (!target || !target.sim.alive || target.id === player.id) return;
+      if (!canDamageTarget(room.settings.mode, room.settings.friendlyFire, player.id, player.team, target.id, target.team)) return;
+      const now = Date.now();
+      if (player.lastSignalAt && now - player.lastSignalAt < SIGNAL_COOLDOWN_MS) return;
+      player.lastSignalAt = now;
+      const signal = {
         playerId: player.id,
         nickname: player.nickname,
         team: player.team,
-        index,
-      });
+        targetId: target.id,
+        targetName: target.nickname,
+      };
+      const to = player.team === 'none' ? (player.socketId ? [player.socketId] : []) : this.teamSockets(room, player);
+      for (const sid of to) this.io.to(sid).emit('chat:signal', signal);
     });
 
     // « Survie »: the improvement card chosen between two waves

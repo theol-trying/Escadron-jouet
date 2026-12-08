@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, t
 import { PROTOCOL_VERSION } from '../../shared/constants';
 import { MAP_ORDER } from '../../shared/maps/index';
 import { decodeSnapshot, type WireSnapshot } from '../../shared/snapshotCodec';
-import type { KillFeedEntry, MapId, PlayerCosmetics, QuickMessage, RoomSettings, RoomState } from '../../shared/types';
+import type { EnemySignal, KillFeedEntry, MapId, PlayerCosmetics, QuickMessage, RoomSettings, RoomState } from '../../shared/types';
 import { soundEngine } from '../audio/soundEngine';
 import type { ThreeGameEngine } from '../engine/ThreeGameEngine';
 import { FR } from '../i18n/fr';
@@ -13,6 +13,8 @@ export type JoinMode = 'quick' | 'create' | 'join';
 /** A quick message on screen (it fades after QUICK_CHAT_SHOW_MS). */
 export interface QuickChatLine extends QuickMessage {
   id: number;
+  /** « Signaler un ennemi »: the opponent pointed at (instead of a message) */
+  signalTarget?: string;
 }
 const QUICK_CHAT_SHOW_MS = 5000;
 let quickChatSeq = 0;
@@ -262,11 +264,21 @@ export function useGameSocket(deps: GameSocketDeps) {
       setKillFeed((prev) => [entry, ...prev].slice(0, 6));
     };
 
-    const onQuickMessage = (msg: QuickMessage) => {
-      const line: QuickChatLine = { ...msg, id: ++quickChatSeq };
+    const showChatLine = (line: QuickChatLine) => {
       setQuickChat((prev) => [...prev, line].slice(-4));
-      soundEngine.playUiClick();
       window.setTimeout(() => setQuickChat((prev) => prev.filter((l) => l.id !== line.id)), QUICK_CHAT_SHOW_MS);
+    };
+
+    const onQuickMessage = (msg: QuickMessage) => {
+      showChatLine({ ...msg, id: ++quickChatSeq });
+      soundEngine.playUiClick();
+    };
+
+    // « Signaler un ennemi »: the opponent is marked for a few seconds
+    const onSignal = (sig: EnemySignal) => {
+      engineRef.current?.markSignal(sig.targetId);
+      showChatLine({ playerId: sig.playerId, nickname: sig.nickname, team: sig.team, index: -1, id: ++quickChatSeq, signalTarget: sig.targetName });
+      soundEngine.playSignalPing();
     };
 
     const onRoomError = (msg: string) => {
@@ -299,6 +311,7 @@ export function useGameSocket(deps: GameSocketDeps) {
     socket.on('game:killfeed', onKillFeed);
     socket.on('room:error', onRoomError);
     socket.on('chat:quick', onQuickMessage);
+    socket.on('chat:signal', onSignal);
     socket.on('net:probe', onNetProbe);
     socket.on('server:hello', onServerHello);
     socket.on('server:restarting', onServerRestarting);
@@ -343,6 +356,7 @@ export function useGameSocket(deps: GameSocketDeps) {
       socket.off('game:killfeed', onKillFeed);
       socket.off('room:error', onRoomError);
       socket.off('chat:quick', onQuickMessage);
+      socket.off('chat:signal', onSignal);
       socket.off('net:probe', onNetProbe);
       socket.off('server:hello', onServerHello);
     };

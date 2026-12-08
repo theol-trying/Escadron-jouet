@@ -382,6 +382,8 @@ export interface ClientToServerEvents {
   'net:ping': (clientSentAt: number, ack: (clientSentAt: number) => void) => void;
   /** Quick message 0..3 (« Bien joué ! », « Oups ! »…; texts in src/i18n/fr.ts) */
   'chat:quick': (index: number) => void;
+  /** « Signaler un ennemi »: the opponent pointed at (shown to the team) */
+  'chat:signal': (targetId: string) => void;
   /** « Survie »: the improvement card chosen (0 to 2) */
   'survival:pick': (index: number) => void;
 }
@@ -397,16 +399,34 @@ export interface ServerToClientEvents {
   /** The server is about to restart (new version deployed): players reconnect by themselves */
   'server:restarting': () => void;
   'chat:quick': (msg: QuickMessage) => void;
+  'chat:signal': (signal: EnemySignal) => void;
 }
 
-/** A quick message sent by a pilot to the whole room. */
+/** A quick message sent by a pilot to the whole room (0 to 3) or to its own team (4 to 7). */
 export interface QuickMessage {
   playerId: string;
   nickname: string;
   team: TeamId;
   index: number;
+  /** Seen by the pilot's team only */
+  teamOnly?: boolean;
 }
 
-export const QUICK_MESSAGE_COUNT = 4;
+/** An opponent pointed at by a pilot (« signaler un ennemi »), shown to its team for a few seconds. */
+export interface EnemySignal {
+  playerId: string;
+  nickname: string;
+  team: TeamId;
+  targetId: string;
+  targetName: string;
+}
+
+/** Quick messages 0 to 3 go to everyone, 4 to 7 to the sender's team only */
+export const QUICK_MESSAGE_COUNT = 8;
+export const TEAM_MESSAGE_FIRST = 4;
+/** Minimum time between two enemy signals of a pilot (ms) */
+export const SIGNAL_COOLDOWN_MS = 1500;
+/** How long a signalled opponent stays marked (ms) */
+export const SIGNAL_SHOW_MS = 5000;
 /** Minimum time between two quick messages of a pilot (ms) */
 export const QUICK_MESSAGE_COOLDOWN_MS = 1200;

@@ -20,6 +20,7 @@ import { keysLabel } from './input/keyLabels';
 import { TutorialPanel } from './components/TutorialPanel';
 import { FR } from './i18n/fr';
 import { getSocket } from './net/socketClient';
+import { QuickChatDock } from './components/hud/QuickChat';
 import { MARBLE_TOTAL } from './goldenMarbles';
 import { loadProgress, recordMarble, saveProgress, type PlayerProgress, type UnlockedItem } from './progression';
 import {
@@ -426,6 +427,15 @@ export default function App() {
             handleLeaveRoom();
             joinRoom('quick');
           }}
+        />
+      )}
+
+      {/* Quick messages in the lobby and on the podium (buttons, keys 1 to 8) */}
+      {room && (room.phase === 'lobby' || room.phase === 'match_end') && !showHangar && (
+        <QuickChatDock
+          lines={quickChat}
+          hasTeam={(room.players.find((p) => p.id === localPlayerId)?.team ?? 'none') !== 'none'}
+          onSend={(index) => getSocket().emit('chat:quick', index)}
         />
       )}
 

@@ -30,6 +30,8 @@ export interface ProjectedLabel {
   angle: number; // for off-screen edge arrow
   distance: number;
   isTarget: boolean;
+  /** Pointed at by a teammate (« signaler un ennemi ») */
+  signaled?: boolean;
 }
 
 export interface MinimapBlip {

@@ -147,6 +147,11 @@ export const FR = {
       quick2: 'Message « Oups ! »',
       quick3: 'Message « À l’aide ! »',
       quick4: 'Message « On y va ! »',
+      team1: 'À l’équipe : « Couvre-moi ! »',
+      team2: 'À l’équipe : « Je m’en occupe ! »',
+      team3: 'À l’équipe : « Regroupez-vous ! »',
+      team4: 'À l’équipe : « Attention derrière ! »',
+      signal: 'Signaler l’ennemi visé à l’équipe',
       replay: 'Revoir l’action (une fois abattu)',
     },
   },
@@ -189,8 +194,27 @@ export const FR = {
     },
   },
 
-  /** Quick messages (keys 1 to 4 by default), same order as the server index */
-  quickMessages: ['Bien joué !', 'Oups !', 'À l’aide !', 'On y va !'],
+  /** Quick messages, same order as the server index: 0 to 3 for everyone (keys 1 to 4), 4 to 7 for the
+   *  team only (keys 5 to 8) */
+  quickMessages: [
+    'Bien joué !',
+    'Oups !',
+    'À l’aide !',
+    'On y va !',
+    'Couvre-moi !',
+    'Je m’en occupe !',
+    'Regroupez-vous !',
+    'Attention derrière !',
+  ],
+  chat: {
+    title: 'Messages rapides',
+    everyone: 'À tous',
+    team: 'Équipe',
+    teamTag: '(équipe)',
+    signal: (target: string) => `Ennemi repéré : ${target} !`,
+    signalNone: 'Aucun ennemi dans le viseur',
+    spotted: 'repéré',
+  },
 
   settings: {
     title: 'Paramètres',

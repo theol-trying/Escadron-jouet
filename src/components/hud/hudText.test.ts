@@ -64,6 +64,10 @@ test('HUD: far or off-screen pilots get an edge arrow inside the screen instead 
   assert.ok(left > 0 && left < 400, `arrow on the left half, inside the screen (${left})`);
   const far = planeLabelsHtml([{ ...base, onScreen: true, inFront: true, distance: LABEL_RANGE + 1 }], 800, 600);
   assert.ok(!far.includes('Moustique'), 'too far: arrow only');
+  // Signalled by a teammate: named even far away, with its « repéré » tag; a yellow arrow off-screen
+  const spotted = planeLabelsHtml([{ ...base, onScreen: true, inFront: true, distance: LABEL_RANGE + 1, signaled: true }], 800, 600);
+  assert.ok(spotted.includes('Moustique') && spotted.includes('repéré'));
+  assert.ok(planeLabelsHtml([{ ...base, signaled: true }], 800, 600).includes('#facc15'));
 });
 
 test('HUD: objective panel texts for the race and the king of the sky', () => {

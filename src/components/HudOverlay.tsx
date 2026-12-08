@@ -10,6 +10,7 @@ import { drawMinimap } from './hud/drawMinimap';
 import { formatTimer, objectivePanelText, planeLabelsHtml, statusBadgesHtml, survivalPanelText } from './hud/hudText';
 import { KillFeedList } from './hud/KillFeedList';
 import { OwnedUpgrades, UpgradeCards } from './hud/UpgradeCards';
+import { QuickChatList } from './hud/QuickChat';
 import { CountdownOverlay, PauseModal, RoundEndBanner, ScoreboardModal, SpeedLinesSvg } from './hud/MatchOverlays';
 import { TouchControls, type TouchInputState } from './TouchControls';
 import type { QuickChatLine } from '../hooks/useGameSocket';
@@ -735,20 +736,11 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
         </div>
       </div>
 
-      {/* Quick messages of the pilots (keys 1 to 4), above the minimap */}
-      {quickChat.length > 0 && (
-        <div className="fixed bottom-36 left-2 flex flex-col items-start gap-1 sm:left-4" aria-live="polite">
-          {quickChat.map((m) => (
-            <div
-              key={m.id}
-              className="rounded-lg border border-black bg-slate-900/90 px-2.5 py-1 text-xs font-bold text-white shadow-[0_2px_0_#09090b]"
-            >
-              <span className={m.team === 'red' ? 'text-red-300' : m.team === 'blue' ? 'text-sky-300' : 'text-amber-300'}>
-                {m.nickname}
-              </span>{' '}
-              : {FR.quickMessages[m.index] ?? ''}
-            </div>
-          ))}
+      {/* Quick messages of the pilots (keys 1 to 8) and enemies signalled (F), above the minimap
+          (on the podium, the dock shows them) */}
+      {quickChat.length > 0 && room.phase !== 'match_end' && (
+        <div className="fixed bottom-36 left-2 sm:left-4">
+          <QuickChatList lines={quickChat} />
         </div>
       )}
 

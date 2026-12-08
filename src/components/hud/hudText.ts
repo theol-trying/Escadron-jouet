@@ -135,10 +135,15 @@ export function planeLabelsHtml(labels: readonly ProjectedLabel[], vw: number, v
   let html = '';
   for (const lbl of labels) {
     const badgeColor = lbl.team === 'blue' ? '#2563EB' : lbl.team === 'red' ? '#DC2626' : '#E11D48';
-    if (lbl.onScreen && lbl.distance < LABEL_RANGE) {
+    // Signalled by a teammate: always named, with a yellow « repéré » tag, and a yellow edge arrow
+    if (lbl.onScreen && (lbl.distance < LABEL_RANGE || lbl.signaled)) {
       const lx = Math.round(lbl.screenX);
       const ly = Math.round(lbl.screenY - 14);
+      const spotted = lbl.signaled
+        ? `<div style="display:inline-block;margin-bottom:2px;padding:0 5px;border:2px solid #09090b;border-radius:6px;background:#facc15;color:#09090b;font-size:10px;font-weight:900;">⚠ ${FR.chat.spotted}</div>`
+        : '';
       html += `<div style="position:absolute;left:${lx}px;top:${ly}px;transform:translate(-50%,-100%);pointer-events:none;text-align:center;">
+              ${spotted}
               <div style="font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 0 #09090b,1px 0 0 #09090b,-1px 0 0 #09090b,0 -1px 0 #09090b;white-space:nowrap;">${escapeHtml(lbl.nickname)}</div>
               <div style="width:42px;height:4px;margin:2px auto 0;background:#18181b;border:1px solid #09090b;border-radius:2px;overflow:hidden;">
                 <div style="width:${Math.round(lbl.hpRatio * 100)}%;height:100%;background:${badgeColor};"></div>
@@ -152,8 +157,9 @@ export function planeLabelsHtml(labels: readonly ProjectedLabel[], vw: number, v
       const ex = Math.round(cx + Math.cos(lbl.angle) * rad);
       const ey = Math.round(cy + Math.sin(lbl.angle) * rad);
       const deg = Math.round((lbl.angle * 180) / Math.PI + 90);
+      const arrow = lbl.signaled ? { half: 10, len: 18, color: '#facc15' } : { half: 7, len: 13, color: badgeColor };
       html += `<div style="position:absolute;left:${ex}px;top:${ey}px;transform:translate(-50%,-50%) rotate(${deg}deg);pointer-events:none;">
-              <div style="width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:13px solid ${badgeColor};filter:drop-shadow(0 1px 0 #09090b);"></div>
+              <div style="width:0;height:0;border-left:${arrow.half}px solid transparent;border-right:${arrow.half}px solid transparent;border-bottom:${arrow.len}px solid ${arrow.color};filter:drop-shadow(0 1px 0 #09090b);"></div>
             </div>`;
     }
   }

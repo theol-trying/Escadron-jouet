@@ -102,8 +102,12 @@ le départ, une manche gagnée ou perdue, la fin du match, les vagues de la Surv
   « pop » coloré quand quelqu’un le prend et brille pendant la panne.
 - **Feux de navigation** : rouge au bout de l’aile gauche, vert à droite, flash blanc à la queue — on voit de loin
   dans quel sens vole un avion ; ils s’allument fort quand le courant saute.
-- **Messages rapides** (touches **1** à **4**) : « Bien joué ! », « Oups ! », « À l’aide ! », « On y va ! », affichés
-  quelques secondes pour toute la salle, au nom et à la couleur du pilote.
+- **Messages rapides** partout (salon, vol, podium) : touches **1** à **4** pour toute la salle (« Bien joué ! »,
+  « Oups ! », « À l’aide ! », « On y va ! »), **5** à **8** pour sa seule équipe (« Couvre-moi ! », « Je m’en
+  occupe ! », « Regroupez-vous ! », « Attention derrière ! ») ; dans le salon et sur le podium, des boutons font
+  la même chose. Affichés quelques secondes, au nom et à la couleur du pilote.
+- **Signaler un ennemi** (touche **F**) : l’adversaire le plus proche du viseur est marqué « repéré » pendant
+  5 secondes pour toute l’équipe (nom visible de loin, flèche jaune au bord de l’écran), avec un petit bip.
 - **Revoir l’action** (touche **R** une fois abattu) : rediffusion des 5 secondes avant la chute, caméra derrière celui
   qui t’a abattu ; **R** pour revenir au direct.
 - **Coup de grâce** : quand une manche se gagne en abattant le dernier adversaire, tout le monde revoit ce dernier
@@ -158,7 +162,8 @@ Le **mode de contrôle** se choisit dans *Paramètres* ou dans la fenêtre *Comm
 | Tableau des scores | **Tab** | **Tab** |
 | Pause | **P** ou **Échap** | **P** ou **Échap** |
 | Couper le son | **M** | **M** |
-| Messages rapides | **1 / 2 / 3 / 4** | **1 / 2 / 3 / 4** |
+| Messages rapides (à tous / à l’équipe) | **1 à 4** / **5 à 8** | **1 à 4** / **5 à 8** |
+| Signaler l’ennemi visé | **F** | **F** |
 | Revoir l’action (une fois abattu) | **R** | **R** |
 
 **Toutes les touches se changent** dans la fenêtre *Commandes* : clic sur une action puis sur la nouvelle touche (une

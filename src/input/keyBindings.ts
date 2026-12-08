@@ -22,6 +22,11 @@ export type BindableAction =
   | 'quick2'
   | 'quick3'
   | 'quick4'
+  | 'team1'
+  | 'team2'
+  | 'team3'
+  | 'team4'
+  | 'signal'
   | 'replay';
 
 export type KeyBindings = Record<BindableAction, string[]>;
@@ -46,6 +51,11 @@ export const BINDING_ORDER: BindableAction[] = [
   'quick2',
   'quick3',
   'quick4',
+  'team1',
+  'team2',
+  'team3',
+  'team4',
+  'signal',
   'replay',
 ];
 
@@ -70,6 +80,13 @@ export const DEFAULT_BINDINGS: KeyBindings = {
   quick2: ['Digit2', 'Numpad2'],
   quick3: ['Digit3', 'Numpad3'],
   quick4: ['Digit4', 'Numpad4'],
+  // Messages to one's own team only
+  team1: ['Digit5', 'Numpad5'],
+  team2: ['Digit6', 'Numpad6'],
+  team3: ['Digit7', 'Numpad7'],
+  team4: ['Digit8', 'Numpad8'],
+  // « Signaler un ennemi »: the opponent under the crosshair
+  signal: ['KeyF'],
   replay: ['KeyR'],
 };
 
@@ -145,8 +162,9 @@ export function flightKeyCodes(bindings: KeyBindings): Set<string> {
   return s;
 }
 
-/** Index 0..3 of the quick message bound to this key, or -1. */
+/** Index 0..7 of the quick message bound to this key (4 and more: team only), or -1. */
 export function quickMessageIndex(bindings: KeyBindings, code: string): number {
-  const actions: BindableAction[] = ['quick1', 'quick2', 'quick3', 'quick4'];
+  // 0 to 3: to everyone, 4 to 7: to one's own team (TEAM_MESSAGE_FIRST)
+  const actions: BindableAction[] = ['quick1', 'quick2', 'quick3', 'quick4', 'team1', 'team2', 'team3', 'team4'];
   return actions.findIndex((a) => bindings[a].includes(code));
 }

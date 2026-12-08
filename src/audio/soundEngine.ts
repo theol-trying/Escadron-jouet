@@ -565,6 +565,13 @@ class SoundEngine {
     this.blip('sine', 660, 940, 0.11, 0.05);
   }
 
+  /** « Signaler un ennemi »: two bright pings */
+  public playSignalPing(): void {
+    this.unlock();
+    this.blip('triangle', 1320, 1320, 0.12, 0.07);
+    window.setTimeout(() => this.blip('triangle', 1760, 1760, 0.12, 0.09), 90);
+  }
+
   public playPelletShot(heavy: boolean, pos?: SoundPos): void {
     const jitter = 0.94 + Math.random() * 0.12;
     this.blip(heavy ? 'square' : 'triangle', (heavy ? 240 : 480) * jitter, heavy ? 85 : 150, heavy ? 0.16 : 0.11, 0.08, pos);

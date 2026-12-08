@@ -44,7 +44,8 @@ export function projectPlaneLabels(
   camera: THREE.Camera,
   width: number,
   height: number,
-  metaOf: (id: string) => RoomPlayerMeta | undefined
+  metaOf: (id: string) => RoomPlayerMeta | undefined,
+  isSignaled: (id: string) => boolean = () => false
 ): ProjectedLabel[] {
   const labels: ProjectedLabel[] = [];
   for (const pv of planes) {
@@ -78,6 +79,7 @@ export function projectPlaneLabels(
       angle: Math.atan2(-ny, nx),
       distance: Math.round(dist),
       isTarget: false,
+      signaled: isSignaled(pv.id),
     });
   }
   return labels;

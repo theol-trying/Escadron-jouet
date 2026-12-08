@@ -94,6 +94,8 @@ export interface ServerPlayer {
   botPersonality?: BotPersonality;
   /** Time of the last quick message (anti-spam) */
   lastQuickAt?: number;
+  /** Time of the last enemy signal (anti-spam) */
+  lastSignalAt?: number;
   /** « Survie »: a fly, a drone or the boss of the waves (always a bot, team red) */
   enemyKind?: 'fly' | 'drone' | 'boss';
   /** « Survie »: improvement cards kept, and the three offered until one is chosen */

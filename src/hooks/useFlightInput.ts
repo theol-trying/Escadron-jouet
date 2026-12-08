@@ -13,6 +13,7 @@ import {
   mouseAim,
 } from '../input/flightControls';
 import { getSocket } from '../net/socketClient';
+import { TEAM_MESSAGE_FIRST } from '../../shared/types';
 import type { GameplaySettings } from '../settings/gameplaySettings';
 
 export interface FlightInputDeps {
@@ -123,8 +124,32 @@ export function useFlightInput(deps: FlightInputDeps): void {
         if (!e.repeat) engineRef.current?.toggleReplay();
         return;
       }
+      // Quick messages, everywhere in a room (lobby, flight, podium): 1 to 4 to everyone, 5 to 8 to
+      // the team. « Survie »: while cards are offered between two waves, 1 to 3 choose one
+      const quick = roomRef.current ? quickMessageIndex(keys, e.code) : -1;
+      if (quick >= 0) {
+        e.preventDefault();
+        if (e.repeat) return;
+        const me = roomRef.current?.players.find((p) => p.id === localPlayerIdRef.current);
+        if (activePhase === 'playing' && me?.upgradeOffer && quick < me.upgradeOffer.length) {
+          getSocket().emit('survival:pick', quick);
+        } else if (quick < TEAM_MESSAGE_FIRST || (me && me.team !== 'none')) {
+          getSocket().emit('chat:quick', quick);
+        }
+        return;
+      }
+
       const inMatch = activePhase === 'playing' || activePhase === 'countdown';
       if (!inMatch) return;
+
+      // « Signaler un ennemi »: the opponent under the crosshair, marked for the team
+      if (keys.signal.includes(e.code)) {
+        e.preventDefault();
+        if (e.repeat || activePhase !== 'playing') return;
+        const target = engineRef.current?.pickSignalTarget();
+        if (target) getSocket().emit('chat:signal', target);
+        return;
+      }
 
       if (keys.scoreboard.includes(e.code)) {
         e.preventDefault();
@@ -135,18 +160,6 @@ export function useFlightInput(deps: FlightInputDeps): void {
       if (keys.pause.includes(e.code) || e.code === 'Escape') {
         e.preventDefault();
         setPaused((p) => !p);
-        return;
-      }
-
-      // Quick messages (1 to 4): « Bien joué ! », « Oups ! »… — « Survie »: while cards are offered
-      // between two waves, 1 to 3 choose one
-      const quick = quickMessageIndex(keys, e.code);
-      if (quick >= 0) {
-        e.preventDefault();
-        if (e.repeat) return;
-        const me = roomRef.current?.players.find((p) => p.id === localPlayerIdRef.current);
-        if (me?.upgradeOffer && quick < me.upgradeOffer.length) getSocket().emit('survival:pick', quick);
-        else getSocket().emit('chat:quick', quick);
         return;
       }
 

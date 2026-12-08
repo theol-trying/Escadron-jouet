@@ -387,7 +387,8 @@ test('quick messages: relayed to the room with the sender, invalid or too freque
     assert.deepEqual(sent()[0].payload, { playerId: (sent()[0].payload as { playerId: string }).playerId, nickname: 'Zoé', team: 'none', index: 1 });
     sock.trigger('chat:quick', 2);
     assert.equal(sent().length, 1, 'cooldown: a second message right away is dropped');
-    for (const bad of [4, -1, 1.5, '1', null]) {
+    // (4: a team message, refused without a team; 8: out of range)
+    for (const bad of [4, 8, -1, 1.5, '1', null]) {
       (rm as unknown as { rooms: Map<string, { players: Map<string, { lastQuickAt?: number }> }> }).rooms
         .get(code)!
         .players.forEach((p) => (p.lastQuickAt = 0));
@@ -397,6 +398,72 @@ test('quick messages: relayed to the room with the sender, invalid or too freque
     const outsider = connect('q2');
     outsider.trigger('chat:quick', 0);
     assert.equal(sent().length, 1, 'not in a room: nothing sent');
+  } finally {
+    rm.dispose();
+  }
+});
+
+test('team messages and enemy signals: only the team gets them, an ally or a fallen plane cannot be signalled', () => {
+  const { io, rm, connect } = createHarness();
+  try {
+    type Internals = {
+      rooms: Map<string, import('./types').ServerRoom>;
+    };
+    const join = (id: string, mode: 'create' | 'join', code = '') => {
+      const sock = connect(id);
+      let roomCode = code;
+      let playerId = '';
+      sock.trigger(
+        'room:join',
+        {
+          mode,
+          roomCode: code,
+          nickname: id,
+          cosmetics: { planeId: 'plastic_jet', paintId: 'red', stickerId: 'star' },
+          sessionToken: 'tok_' + id,
+        },
+        (res: { ok: boolean; room?: RoomState; playerId?: string }) => {
+          roomCode = res.room?.code ?? roomCode;
+          playerId = res.playerId ?? '';
+        }
+      );
+      return { sock, code: roomCode, playerId };
+    };
+    const a = join('ta', 'create');
+    const b = join('tb', 'join', a.code);
+    const c = join('tc', 'join', a.code);
+    const room = (rm as unknown as Internals).rooms.get(a.code)!;
+    const pa = room.players.get(a.playerId)!;
+    const pb = room.players.get(b.playerId)!;
+    const pc = room.players.get(c.playerId)!;
+    pa.team = 'red';
+    pb.team = 'red';
+    pc.team = 'blue';
+    room.settings.mode = 'last_plane_teams';
+
+    const quick = () => io.broadcasts.filter((x) => x.event === 'chat:quick');
+    a.sock.trigger('chat:quick', 5);
+    assert.deepEqual(
+      quick().map((x) => x.room).sort(),
+      [pa.socketId, pb.socketId].sort(),
+      'a team message goes to the team sockets only'
+    );
+    assert.equal((quick()[0].payload as { teamOnly?: boolean }).teamOnly, true);
+
+    const signals = () => io.broadcasts.filter((x) => x.event === 'chat:signal');
+    room.phase = 'playing';
+    a.sock.trigger('chat:signal', pb.id);
+    assert.equal(signals().length, 0, 'an ally cannot be signalled');
+    pc.sim.alive = false;
+    a.sock.trigger('chat:signal', pc.id);
+    assert.equal(signals().length, 0, 'nor a plane already down');
+    pc.sim.alive = true;
+    a.sock.trigger('chat:signal', 'nobody');
+    a.sock.trigger('chat:signal', pc.id);
+    assert.deepEqual(signals().map((x) => x.room).sort(), [pa.socketId, pb.socketId].sort());
+    assert.equal((signals()[0].payload as { targetName: string }).targetName, 'tc');
+    a.sock.trigger('chat:signal', pc.id);
+    assert.equal(signals().length, 2, 'cooldown');
   } finally {
     rm.dispose();
   }
