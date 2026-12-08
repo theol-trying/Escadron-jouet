@@ -312,6 +312,9 @@ export interface KillFeedEntry {
   timestamp: number;
 }
 
+/** targetId of the hit event sent when a water bomb bursts (a splash to show, not a hit on a plane) */
+export const SPLASH_TARGET = 'splash';
+
 export interface HitFeedbackEvent {
   targetId: string;
   attackerId: string;

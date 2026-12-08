@@ -7,6 +7,7 @@ import { applyCombatDamage, damageDestructible } from './damage';
 import { round2, segmentHitsCollider, segmentIntersectsSphere } from './geometry';
 import { getMoverColliders } from '../../shared/maps/movers';
 import { getEventColliders } from '../../shared/roomEvents';
+import { SPLASH_TARGET } from '../../shared/types';
 
 /**
  * Special items in flight: rubber missile (homes gently), water bomb (falls, splashes around),
@@ -191,7 +192,7 @@ export function stepSecondaryProjectiles(
       }
       // Splash burst visual
       callbacks.emitHit(room, {
-        targetId: directTarget?.id ?? 'splash',
+        targetId: SPLASH_TARGET,
         attackerId: sp.ownerId,
         damage: sp.damage,
         x: round2(sp.x),

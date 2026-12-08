@@ -133,6 +133,18 @@ export function SettingsModal({
                 </button>
               ))}
             </div>
+            <label className="mt-2 flex cursor-pointer items-center justify-between gap-3 rounded-xl border-2 border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold">
+              <span>
+                {FR.settings.cameraTilt}
+                <span className="mt-0.5 block text-xs font-medium text-slate-500">{FR.settings.cameraTiltHint}</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={gameplay.cameraTilt}
+                onChange={(e) => onChangeGameplay({ cameraTilt: e.target.checked })}
+                className="h-5 w-5 shrink-0 accent-sky-500"
+              />
+            </label>
           </div>
 
           <div>

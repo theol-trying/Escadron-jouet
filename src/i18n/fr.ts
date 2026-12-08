@@ -201,6 +201,8 @@ export const FR = {
     invertY: 'Inverser l’axe vertical (tangage)',
     aimAssist: 'Aide à la visée légère',
     aimAssistHint: 'Corrige un peu la trajectoire quand un adversaire est presque dans le viseur.',
+    cameraTilt: 'Caméra qui penche dans les virages',
+    cameraTiltHint: 'En vue poursuite, l’image s’incline un peu avec l’avion. À couper si ça donne mal au cœur.',
     controlScheme: 'Mode de contrôle',
     schemeMouse: 'Clavier + souris',
     schemeKeyboard: 'Clavier seul',

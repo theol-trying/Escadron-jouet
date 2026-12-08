@@ -121,6 +121,9 @@ export default function App() {
   useEffect(() => {
     engineRef.current?.setCameraView(gameplaySettings.cameraView);
   }, [gameplaySettings.cameraView]);
+  useEffect(() => {
+    engineRef.current?.setCameraTilt(gameplaySettings.cameraTilt);
+  }, [gameplaySettings.cameraTilt]);
 
   // Measured round trip: times our plane's prediction and the room clock
   useEffect(() => {

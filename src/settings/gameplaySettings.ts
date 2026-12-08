@@ -12,6 +12,8 @@ export interface GameplaySettings {
   invertY: boolean;
   aimAssist: boolean;
   cameraView: CameraViewSetting; // vue au lancement (touche V pour changer en vol)
+  /** Chase view leans a little with the plane in turns (off = horizon always level) */
+  cameraTilt: boolean;
   /** Customised keys (physical codes), see src/input/keyBindings.ts */
   keyBindings: KeyBindings;
   /** « Qualité graphique » (auto = chosen from the graphics card), see src/settings/graphicsQuality.ts */
@@ -25,6 +27,7 @@ export const DEFAULT_GAMEPLAY: GameplaySettings = {
   invertY: false,
   aimAssist: true,
   cameraView: 'chase',
+  cameraTilt: true,
   keyBindings: DEFAULT_BINDINGS,
   graphicsQuality: 'auto',
 };
@@ -43,6 +46,7 @@ export function parseGameplaySettings(value: unknown): GameplaySettings {
     invertY: raw.invertY === true,
     aimAssist: raw.aimAssist !== false,
     cameraView: raw.cameraView === 'cockpit' ? 'cockpit' : 'chase',
+    cameraTilt: raw.cameraTilt !== false,
     keyBindings: parseBindings(raw.keyBindings),
     graphicsQuality: parseGraphicsQualitySetting(raw.graphicsQuality),
   };

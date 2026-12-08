@@ -17,6 +17,7 @@ import type {
   SnapshotPayload,
   SnapshotPlane,
 } from '../../shared/types';
+import { SPLASH_TARGET } from '../../shared/types';
 import { music } from '../audio/music';
 import { soundEngine } from '../audio/soundEngine';
 import { computeAimAssist } from './aimAssist';
@@ -288,6 +289,11 @@ export class ThreeGameEngine {
 
   private cameraView: CameraView = 'chase';
   private cockpitActive = false;
+
+  /** « Caméra qui penche » setting (chase view leans with the plane). */
+  public setCameraTilt(on: boolean): void {
+    this.cameraRig.setTiltEnabled(on);
+  }
 
   public setCameraView(view: CameraView): void {
     this.cameraView = view;
@@ -862,12 +868,18 @@ export class ThreeGameEngine {
   }
 
   public ingestHitEvent(ev: HitFeedbackEvent): void {
+    // A water bomb bursting: only a splash to show (the planes it reaches get their own hits)
+    if (ev.targetId === SPLASH_TARGET) {
+      this.waterSplash(ev.x, ev.y, ev.z);
+      return;
+    }
     const involvesMe = ev.targetId === this.localPlayerId || ev.attackerId === this.localPlayerId;
     // Hit feedback for the HUD: our hits (marker on the crosshair), hits on us (from which side)
     if (ev.damage > 0 || ev.fatal) {
       if (ev.attackerId === this.localPlayerId && ev.targetId !== this.localPlayerId) {
         this.hitMarkAt = performance.now();
         this.hitMarkFatal = ev.fatal;
+        if (ev.fatal) this.cameraRig.killPunch();
       } else if (ev.targetId === this.localPlayerId && ev.attackerId !== this.localPlayerId) {
         const from = this.planeVisuals.get(ev.attackerId)?.interpPos;
         if (from) {
@@ -903,6 +915,14 @@ export class ThreeGameEngine {
     if (ev.targetId === this.localPlayerId) {
       this.cameraRig.shake(ev.fatal ? 0.8 : 0.35);
     }
+  }
+
+  /** A water bomb bursting: blue drops, a ring of water and a splash. */
+  private waterSplash(x: number, y: number, z: number): void {
+    this.pool.spawnBurst(x, y, z, Math.round(10 + 22 * this.profile.effects), [0x38bdf8, 0x7dd3fc, 0xe0f2fe, 0xffffff], 62, 1.5, 80, 0.7);
+    this.glow.flash(x, y, z, 18, 0x7dd3fc, 0.3, 0.9);
+    this.glow.shockwave(x, y, z, 42, 0x93c5fd, 0.5);
+    soundEngine.playSplash('bomb', { x, y, z });
   }
 
   private reconcileLocal(auth: SnapshotPlane): void {

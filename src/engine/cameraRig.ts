@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ARENA_SCALE } from '../../shared/constants';
 import type { MapDefinition } from '../../shared/maps/types';
 import type { PlaneId } from '../../shared/types';
+import { bankForCamera, killPunchDeg, leadForTurn, tiltForBank, turboKickDeg } from './cameraMotion';
 
 // Cockpit view: pilot eye position in the plane's local frame (nose toward -Z) and field of view.
 // The eye sits just above the fuselage so the plane's own nose, wings, propellers or cannons stay
@@ -25,6 +26,8 @@ export const CHASE_LOOK = { y: 2.2, z: -30 };
 /**
  * The camera of the 3D view: title flyover, hangar close-up, podium orbit, and in flight the chase
  * view (kept out of the furniture and inside the room) or the cockpit view; shake on hits.
+ * The chase view leans a little with the plane and looks into the turn (cameraMotion.ts); a kill
+ * zooms in for a blink, the turbo kicks the view wider.
  */
 export class CameraRig {
   private camPos = new THREE.Vector3(0, 140, 180);
@@ -32,6 +35,17 @@ export class CameraRig {
   private currentFov = 70;
   private trauma = 0;
   private snapNext = false;
+  /** Chase view: current lean (rad), look-ahead into the turn, the plane's nose last frame */
+  private tilt = 0;
+  private tiltEnabled = true;
+  private readonly lead = new THREE.Vector2();
+  private readonly prevFwd = new THREE.Vector3();
+  private hasPrevFwd = false;
+  /** Clock of the flight views (s), and when the last kill punch / turbo kick started */
+  private clock = 0;
+  private punchAt = -Infinity;
+  private kickAt = -Infinity;
+  private wasBoosting = false;
   private readonly _v1 = new THREE.Vector3();
   private readonly _v2 = new THREE.Vector3();
   private readonly _v3 = new THREE.Vector3();
@@ -49,17 +63,34 @@ export class CameraRig {
     this.snapNext = true;
   }
 
-  private setFixedFov(fov: number): void {
-    if (this.camera.fov !== fov) {
+  /** « Caméra qui penche » setting: off keeps the horizon level in the chase view. */
+  public setTiltEnabled(on: boolean): void {
+    this.tiltEnabled = on;
+  }
+
+  /** We just shot someone down: the view narrows for a blink, with a small jolt. */
+  public killPunch(): void {
+    this.punchAt = this.clock;
+    this.shake(0.22);
+  }
+
+  /** Field of view eased toward its target, plus the kill punch and the turbo kick on top. */
+  private flightFov(targetFov: number, boosting: boolean, dt: number): void {
+    this.clock += dt;
+    if (boosting && !this.wasBoosting) this.kickAt = this.clock;
+    this.wasBoosting = boosting;
+    this.currentFov += (targetFov - this.currentFov) * (1 - Math.exp(-8 * dt));
+    const fov =
+      this.currentFov + turboKickDeg(this.clock - this.kickAt) - killPunchDeg(this.clock - this.punchAt);
+    if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
   }
 
-  private easeFov(targetFov: number, dt: number): void {
-    if (Math.abs(this.currentFov - targetFov) > 0.05) {
-      this.currentFov += (targetFov - this.currentFov) * (1 - Math.exp(-8 * dt));
-      this.camera.fov = this.currentFov;
+  private setFixedFov(fov: number): void {
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
   }
@@ -129,7 +160,8 @@ export class CameraRig {
     // Keep the chase target ahead of the nose so switching back to chase is smooth
     this.camTarget.set(0, CHASE_LOOK.y, CHASE_LOOK.z).applyQuaternion(focusQuat).add(focusPos);
     this.applyShake(dt, 0.35);
-    this.easeFov(boosting ? eye.fov + 10 : eye.fov, dt);
+    this.hasPrevFwd = false;
+    this.flightFov(boosting ? eye.fov + 10 : eye.fov, boosting, dt);
   }
 
   /**
@@ -144,9 +176,37 @@ export class CameraRig {
     colliders: THREE.Object3D[],
     hb: MapDefinition['hardBounds']
   ): void {
+    // How fast the nose swings right / up (plane frame): the look point moves into the turn
+    const fwd = this._v3.set(0, 0, -1).applyQuaternion(focusQuat);
+    if (this.snapNext || !this.hasPrevFwd || dt <= 1e-4) {
+      this.lead.set(0, 0);
+    } else {
+      const dx = fwd.x - this.prevFwd.x;
+      const dy = fwd.y - this.prevFwd.y;
+      const dz = fwd.z - this.prevFwd.z;
+      this._v2.set(1, 0, 0).applyQuaternion(focusQuat);
+      const rightRate = (dx * this._v2.x + dy * this._v2.y + dz * this._v2.z) / dt;
+      const rightY = this._v2.y;
+      this._v2.set(0, 1, 0).applyQuaternion(focusQuat);
+      const upRate = (dx * this._v2.x + dy * this._v2.y + dz * this._v2.z) / dt;
+      const want = leadForTurn(rightRate, upRate);
+      const k = 1 - Math.exp(-3 * dt);
+      this.lead.x += (want.x - this.lead.x) * k;
+      this.lead.y += (want.y - this.lead.y) * k;
+      // Lean: a share of the plane's bank (read as level when upside down), eased
+      const targetTilt = this.tiltEnabled ? tiltForBank(bankForCamera(rightY, this._v2.y)) : 0;
+      this.tilt += (targetTilt - this.tilt) * (1 - Math.exp(-5 * dt));
+    }
+    this.prevFwd.copy(fwd);
+    this.hasPrevFwd = true;
+    if (!this.tiltEnabled && Math.abs(this.tilt) < 1e-4) this.tilt = 0;
+
     // Desired chase offset behind and slightly above plane
     this._v1.set(0, CHASE_OFFSET.y, CHASE_OFFSET.z).applyQuaternion(focusQuat).add(focusPos);
-    this._v2.set(0, CHASE_LOOK.y, CHASE_LOOK.z).applyQuaternion(focusQuat).add(focusPos);
+    this._v2
+      .set(this.lead.x, CHASE_LOOK.y + this.lead.y, CHASE_LOOK.z)
+      .applyQuaternion(focusQuat)
+      .add(focusPos);
 
     // Camera collision raycast so it never clips inside furniture while keeping plane visible
     this._v3.subVectors(this._v1, focusPos);
@@ -198,8 +258,10 @@ export class CameraRig {
 
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camTarget);
+    // Lean with the plane (right wing down → the view rolls right)
+    if (this.tilt !== 0) this.camera.rotateZ(-this.tilt);
     this.applyShake(dt, 1.4);
     // Wide FOV that widens further on boost
-    this.easeFov(boosting ? 84 : 70, dt);
+    this.flightFov(boosting ? 84 : 70, boosting, dt);
   }
 }

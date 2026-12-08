@@ -11,6 +11,7 @@ test('gameplay settings: saved values are kept', () => {
     invertY: true,
     aimAssist: false,
     cameraView: 'cockpit',
+    cameraTilt: false,
     keyBindings: { ...DEFAULT_BINDINGS, fire: ['KeyF'] },
     graphicsQuality: 'low',
   };
@@ -35,5 +36,6 @@ test('gameplay settings: missing, broken or out-of-range values fall back safely
   assert.equal(odd.invertY, false);
   assert.equal(odd.aimAssist, true, 'only an explicit false turns the assist off');
   assert.equal(odd.cameraView, 'chase');
+  assert.equal(odd.cameraTilt, true, 'the camera leans unless explicitly turned off');
   assert.equal(parseGameplaySettings({ mouseSensitivity: Number.NaN }).mouseSensitivity, 1);
 });
