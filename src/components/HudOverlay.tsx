@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Pause, Volume2, VolumeX } from 'lucide-react
 import { POWERUPS } from '../../shared/powerups';
 import type { KillFeedEntry, PlaneId, RoomState } from '../../shared/types';
 import type { HudFrameData } from '../engine/engineTypes';
+import { powerUpIconUrl } from '../engine/powerUpIcons';
 import { FR } from '../i18n/fr';
 import { CockpitDashboard, type CockpitHandle } from './CockpitDashboard';
 import { drawMinimap } from './hud/drawMinimap';
@@ -87,6 +88,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
   const secondarySlotRef = useRef<HTMLDivElement>(null);
   const secondaryNameRef = useRef<HTMLDivElement>(null);
   const secondaryUsesRef = useRef<HTMLSpanElement>(null);
+  const secondaryIconRef = useRef<HTMLImageElement>(null);
   const touchSecondaryBtnRef = useRef<HTMLButtonElement>(null);
   const touchSecondaryLabelRef = useRef<HTMLSpanElement>(null);
   const statusBadgesRef = useRef<HTMLDivElement>(null);
@@ -306,7 +308,14 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
           secondaryNameRef.current.style.color = def.accentHex;
           secondaryUsesRef.current.style.display = 'inline-flex';
           secondaryUsesRef.current.textContent = `x${data.secondaryUses} · ${FR.hud.secondaryHint}`;
+          const icon = secondaryIconRef.current;
+          if (icon && icon.dataset.id !== data.secondaryPowerUp) {
+            icon.dataset.id = data.secondaryPowerUp;
+            icon.src = powerUpIconUrl(data.secondaryPowerUp);
+          }
+          if (icon) icon.style.display = 'block';
         } else {
+          if (secondaryIconRef.current) secondaryIconRef.current.style.display = 'none';
           secondarySlotRef.current.style.borderStyle = 'dashed';
           secondarySlotRef.current.style.borderColor = '#475569';
           secondarySlotRef.current.style.backgroundColor = 'rgba(30, 41, 59, 0.8)';
@@ -715,15 +724,18 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
           <div
             ref={secondarySlotRef}
             data-testid="hud-secondary-slot"
-            className="flex min-w-36 flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-600 bg-slate-800/80 px-3 py-1.5 text-center"
+            className="flex min-w-36 items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-600 bg-slate-800/80 px-3 py-1.5 text-center"
           >
-            <div ref={secondaryNameRef} className="text-xs font-extrabold text-slate-400">
-              {FR.hud.secondaryEmpty}
+            <img ref={secondaryIconRef} alt="" className="hidden h-9 w-9 shrink-0" />
+            <div className="flex flex-col items-center">
+              <div ref={secondaryNameRef} className="text-xs font-extrabold text-slate-400">
+                {FR.hud.secondaryEmpty}
+              </div>
+              <span
+                ref={secondaryUsesRef}
+                className="mt-0.5 hidden text-[10px] font-bold uppercase tracking-wide text-slate-300"
+              />
             </div>
-            <span
-              ref={secondaryUsesRef}
-              className="mt-0.5 hidden text-[10px] font-bold uppercase tracking-wide text-slate-300"
-            />
           </div>
           <div className="text-right">
             <span ref={speedRef} className="font-mono-num block text-xl font-extrabold text-amber-300">

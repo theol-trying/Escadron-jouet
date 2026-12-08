@@ -8,6 +8,7 @@ import type {
   TeamId,
 } from '../../shared/types';
 import type { ZoneState } from './objectives3d';
+import type { HeldItemRack } from './heldItems';
 import type { BuiltPlaneRig } from './planeBuilder';
 
 /** Shared types of the 3D engine (ThreeGameEngine and its helpers). */
@@ -142,6 +143,8 @@ export interface ActivePlaneVisual {
   ctrl: { roll: number; pitch: number; yaw: number };
   /** How many parts have broken off */
   detached: number;
+  /** The special item it carries, hanging under its wings or belly */
+  items: HeldItemRack;
 }
 
 /** What the engine knows about each pilot of the room (from the lobby state). */

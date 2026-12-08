@@ -7,15 +7,26 @@ import type {
   SnapshotSecondaryProjectile,
   SnapshotVacuum,
 } from '../../shared/types';
+import { soundEngine } from '../audio/soundEngine';
+import type { GlowFx } from './glowFx';
+import type { ConfettiFx } from './impactFx';
+import { ItemTracker } from './itemTracker';
+import type { ParticleAndProjectilePool } from './particlePool';
+import { powerUpIconTexture } from './powerUpIcons';
+import type { SmokeFx } from './smokeFx';
 import { addCartoonOutline, createCelMaterial } from './toonMaterials';
 
 interface PickupVisual {
   group: THREE.Group;
-  coreMesh: THREE.Mesh;
-  coreMat: THREE.MeshStandardMaterial;
+  ringMesh: THREE.Mesh;
+  ringMat: THREE.MeshToonMaterial;
   haloMesh: THREE.Mesh;
   haloMat: THREE.MeshBasicMaterial;
+  badge: THREE.Sprite;
+  badgeMat: THREE.SpriteMaterial;
   powerUpId: PowerUpId | null;
+  /** Colour of its glow in the dark */
+  glowHex: number;
 }
 
 interface SecondaryProjVisual {
@@ -26,12 +37,32 @@ interface SecondaryProjVisual {
   glueMineBody: THREE.Mesh;
 }
 
+/** Effects the special items and pickups draw with (shared with the rest of the match). */
+export interface ExtrasFx {
+  glow: GlowFx;
+  smoke: SmokeFx;
+  pool: ParticleAndProjectilePool;
+  confetti: ConfettiFx;
+  /** « Qualité graphique » multiplier on the number of effect particles */
+  effects: number;
+  dt: number;
+  /** Seconds since the last server update: items in flight are drawn that much further on */
+  age: number;
+  /** 1 normally, down to ~0.16 during a blackout: pickups then shine brighter */
+  lightLevel: number;
+}
+
 const MAX_PICKUPS = 16;
 const MAX_SEC_PROJ = 24;
 
 export class MatchExtrasRenderer {
   private pickups: PickupVisual[] = [];
   private secProjs: SecondaryProjVisual[] = [];
+  /** Items followed from one update to the next: their end (hit, ran out, taken) gets an effect */
+  private readonly projTracker = new ItemTracker<number, SnapshotSecondaryProjectile>((p) => p.id);
+  private readonly pickupTracker = new ItemTracker<string, SnapshotPowerUpPickup>((p) => p.id);
+  /** Countdown to the next trail puff / spark / drip of each item in flight */
+  private readonly trailTimers = new Map<number, number>();
 
   private vacuumGroup: THREE.Group;
   private vacuumNozzleHead: THREE.Group;
@@ -40,49 +71,57 @@ export class MatchExtrasRenderer {
   private disposables: Array<{ dispose: () => void }> = [];
 
   constructor(scene: THREE.Scene) {
-    // 1. Pre-allocated floating Power-Up Pickups pool
-    const coreGeo = new THREE.OctahedronGeometry(3.2, 0);
+    // 1. Pre-allocated floating Power-Up Pickups pool: a badge with the power-up's pictogram (always
+    // facing the camera, readable from afar), a spinning ring in its colour, a soft halo
+    const pickupRingGeo = new THREE.TorusGeometry(4.4, 0.34, 8, 32);
     const haloGeo = new THREE.SphereGeometry(5.6, 12, 10);
-    this.disposables.push(coreGeo, haloGeo);
+    this.disposables.push(pickupRingGeo, haloGeo);
 
     for (let i = 0; i < MAX_PICKUPS; i++) {
       const group = new THREE.Group();
       group.visible = false;
 
-      const coreMat = new THREE.MeshStandardMaterial({
-        color: 0xfacc15,
-        emissive: 0xfacc15,
-        emissiveIntensity: 0.35,
-        roughness: 0.25,
-        metalness: 0.15,
-      });
-      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-      addCartoonOutline(coreMesh, 1.09, undefined, 'toy');
+      // The ring never hides the badge: drawn with the see-through things (after the room) without
+      // writing depth, the badge comes last
+      const ringMat = createCelMaterial(0xfacc15) as THREE.MeshToonMaterial;
+      ringMat.transparent = true;
+      ringMat.depthWrite = false;
+      const ringMesh = new THREE.Mesh(pickupRingGeo, ringMat);
+      ringMesh.renderOrder = 1;
 
       const haloMat = new THREE.MeshBasicMaterial({
         color: 0x38bdf8,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.22,
         depthWrite: false,
       });
       const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+      haloMesh.renderOrder = 1;
 
-      group.add(coreMesh, haloMesh);
+      const badgeMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
+      const badge = new THREE.Sprite(badgeMat);
+      badge.scale.set(6.4, 6.4, 1);
+      badge.renderOrder = 2;
+
+      group.add(ringMesh, haloMesh, badge);
       scene.add(group);
-      this.disposables.push(coreMat, haloMat);
+      this.disposables.push(ringMat, haloMat, badgeMat);
       this.pickups.push({
         group,
-        coreMesh,
-        coreMat,
+        ringMesh,
+        ringMat,
         haloMesh,
         haloMat,
+        badge,
+        badgeMat,
         powerUpId: null,
+        glowHex: 0xfacc15,
       });
     }
 
-    // 2. Pre-allocated Secondary Projectiles pool
+    // 2. Pre-allocated Secondary Projectiles pool (nose toward +Z: lookAt aims +Z along the flight)
     const missileGeo = new THREE.ConeGeometry(1.3, 5.4, 10);
-    missileGeo.rotateX(-Math.PI / 2);
+    missileGeo.rotateX(Math.PI / 2);
     const waterGeo = new THREE.SphereGeometry(2.4, 12, 10);
     const firecrackerGeo = new THREE.CylinderGeometry(0.95, 0.95, 5.0, 10);
     firecrackerGeo.rotateX(Math.PI / 2);
@@ -221,14 +260,34 @@ export class MatchExtrasRenderer {
     scene.add(this.vacuumRingMesh);
   }
 
+  /** New match or new round: items cleared by the server must not burst all at once. */
+  public resetTracking(): void {
+    this.projTracker.reset();
+    this.pickupTracker.reset();
+    this.trailTimers.clear();
+  }
+
   public syncAndAnimate(
     elapsedTime: number,
     powerUps: SnapshotPowerUpPickup[],
     secProjectiles: SnapshotSecondaryProjectile[],
     vacuum: SnapshotVacuum | null,
-    activeMode: boolean
+    activeMode: boolean,
+    fx?: ExtrasFx
   ): void {
+    if (!activeMode || !fx) {
+      this.resetTracking();
+    } else {
+      // Items that just ended (hit something, ran out, were taken) get their burst
+      for (const sp of this.projTracker.update(secProjectiles).removed) {
+        this.trailTimers.delete(sp.id);
+        this.itemEnded(sp, fx);
+      }
+      for (const pu of this.pickupTracker.update(powerUps).removed) this.pickupTaken(pu, fx);
+    }
+
     // 1. Power-ups
+    const blackout = fx ? Math.max(0, Math.min(1, (1 - fx.lightLevel) / 0.84)) : 0;
     for (let i = 0; i < MAX_PICKUPS; i++) {
       const slot = this.pickups[i];
       if (!activeMode || i >= powerUps.length) {
@@ -238,21 +297,29 @@ export class MatchExtrasRenderer {
       const pu = powerUps[i];
       slot.group.visible = true;
       slot.group.position.set(pu.x, pu.y + Math.sin(elapsedTime * 3.4 + i) * 2.2, pu.z);
-      slot.coreMesh.rotation.y = elapsedTime * 2.4 + i;
-      slot.coreMesh.rotation.x = Math.sin(elapsedTime * 1.8 + i) * 0.35;
+      slot.ringMesh.rotation.y = elapsedTime * 2.4 + i;
+      slot.ringMesh.rotation.x = Math.sin(elapsedTime * 1.8 + i) * 0.35;
       const pulse = 1 + Math.sin(elapsedTime * 4.5 + i) * 0.14;
       slot.haloMesh.scale.setScalar(pulse);
+      slot.badge.scale.setScalar(6.4 * (1 + Math.sin(elapsedTime * 4.5 + i + 1.2) * 0.05));
 
       if (slot.powerUpId !== pu.powerUpId) {
         slot.powerUpId = pu.powerUpId;
         const def = POWERUPS[pu.powerUpId];
-        slot.coreMat.color.set(def.colorHex);
-        slot.coreMat.emissive.set(def.colorHex);
+        slot.ringMat.color.set(def.colorHex);
         slot.haloMat.color.set(def.accentHex);
+        slot.badgeMat.map = powerUpIconTexture(pu.powerUpId);
+        slot.badgeMat.needsUpdate = true;
+        slot.glowHex = new THREE.Color(def.colorHex).getHex();
+      }
+      // In the dark (blackout) the pickups glow so they can still be found
+      if (fx && blackout > 0.02) {
+        fx.glow.add(slot.group.position.x, slot.group.position.y, slot.group.position.z, 9 * pulse, slot.glowHex, 0.65 * blackout);
       }
     }
 
-    // 2. Secondary projectiles
+    // 2. Secondary projectiles (drawn a little further along their flight since the last update)
+    const age = fx ? Math.min(0.1, Math.max(0, fx.age)) : 0;
     for (let i = 0; i < MAX_SEC_PROJ; i++) {
       const slot = this.secProjs[i];
       if (!activeMode || i >= secProjectiles.length) {
@@ -261,19 +328,28 @@ export class MatchExtrasRenderer {
       }
       const sp = secProjectiles[i];
       slot.group.visible = true;
-      slot.group.position.set(sp.x, sp.y, sp.z);
-      if (Math.hypot(sp.vx, sp.vy, sp.vz) > 0.5) {
-        slot.group.lookAt(sp.x + sp.vx, sp.y + sp.vy, sp.z + sp.vz);
+      slot.group.position.set(sp.x + sp.vx * age, sp.y + sp.vy * age, sp.z + sp.vz * age);
+      const speed = Math.hypot(sp.vx, sp.vy, sp.vz);
+      if (speed > 0.5) {
+        slot.group.lookAt(slot.group.position.x + sp.vx, slot.group.position.y + sp.vy, slot.group.position.z + sp.vz);
       }
 
       slot.missileBody.visible = sp.kind === 'rubber_missile';
       slot.waterSphere.visible = sp.kind === 'water_bomb';
       slot.firecrackerBody.visible = sp.kind === 'firecracker';
       slot.glueMineBody.visible = sp.kind === 'glue_mine';
+      slot.waterSphere.scale.set(1, 1, 1);
+      slot.glueMineBody.scale.setScalar(1);
       if (sp.kind === 'glue_mine') {
         slot.glueMineBody.rotation.y = elapsedTime * 2.5 + i;
         slot.glueMineBody.rotation.z = elapsedTime * 1.6;
+        slot.glueMineBody.scale.setScalar(1 + Math.sin(elapsedTime * 4.5 + i) * 0.1);
+      } else if (sp.kind === 'water_bomb') {
+        // The water balloon wobbles as it flies
+        const w = Math.sin(elapsedTime * 18 + i) * 0.12;
+        slot.waterSphere.scale.set(1 + w, 1 - w, 1 + w * 0.5);
       }
+      if (fx) this.itemTrail(sp, slot.group.position, speed, fx);
     }
 
     // 3. Giant Cartoon Vacuum Cleaner
@@ -291,6 +367,83 @@ export class MatchExtrasRenderer {
       this.vacuumGroup.visible = false;
       this.vacuumRingMesh.visible = false;
     }
+  }
+
+  /**
+   * What an item leaves behind as it flies: smoke and engine glow for the missile, a crackling
+   * fuse for the firecracker, drops for the water balloon and the glue.
+   */
+  private itemTrail(sp: SnapshotSecondaryProjectile, pos: THREE.Vector3, speed: number, fx: ExtrasFx): void {
+    const inv = speed > 0.5 ? 1 / speed : 0;
+    // Tail of the item (opposite its flight)
+    const back = sp.kind === 'rubber_missile' ? 3.2 : sp.kind === 'firecracker' ? 2.9 : 0;
+    const tx = pos.x - sp.vx * inv * back;
+    const ty = pos.y - sp.vy * inv * back;
+    const tz = pos.z - sp.vz * inv * back;
+    const flicker = 0.7 + 0.3 * Math.sin(performance.now() * 0.05 + sp.id);
+    if (sp.kind === 'rubber_missile') fx.glow.add(tx, ty, tz, 3.2 * flicker, 0xff9a3c, 0.9);
+    else if (sp.kind === 'firecracker') {
+      fx.glow.add(tx, ty, tz, 2.6 * flicker, 0xfff1b0, 1);
+      fx.glow.add(tx, ty, tz, 4.5 * flicker, 0xff7a1a, 0.5);
+    }
+
+    let wait = Math.max(-0.2, (this.trailTimers.get(sp.id) ?? 0) - fx.dt);
+    const rate = Math.max(0.3, fx.effects);
+    while (wait <= 0) {
+      if (sp.kind === 'rubber_missile') {
+        fx.smoke.puff(tx, ty, tz, 0.12, 2.3, 0.75);
+        wait += 0.035 / rate;
+      } else if (sp.kind === 'firecracker') {
+        fx.pool.spawnBurst(tx, ty, tz, 2, [0xfde047, 0xffffff, 0xf97316], 22, 0.55, 30, 0.22);
+        fx.smoke.puff(tx, ty, tz, 0.25, 1.2, 0.45);
+        wait += 0.03 / rate;
+      } else if (sp.kind === 'water_bomb') {
+        fx.pool.spawnBurst(pos.x, pos.y - 2, pos.z, 1, [0x7dd3fc, 0xe0f2fe], 6, 0.6, 90, 0.5);
+        wait += 0.07 / rate;
+      } else {
+        // Glue drips slowly off the mine
+        fx.pool.spawnBurst(pos.x, pos.y - 2.8, pos.z, 1, [0xeab308, 0xfef08a], 3, 0.9, 60, 0.7);
+        wait += 0.28 / rate;
+      }
+    }
+    this.trailTimers.set(sp.id, wait);
+  }
+
+  /** A special item just ended (hit something or ran out): its burst. The water bomb has its own splash. */
+  private itemEnded(sp: SnapshotSecondaryProjectile, fx: ExtrasFx): void {
+    const { x, y, z } = sp;
+    const pos = { x, y, z };
+    const n = (base: number, extra: number) => Math.round(base + extra * fx.effects);
+    if (sp.kind === 'rubber_missile') {
+      fx.glow.flash(x, y, z, 12, 0xff8a65, 0.25, 0.9);
+      fx.glow.shockwave(x, y, z, 11, 0xfca5a5, 0.35);
+      fx.pool.spawnBurst(x, y, z, n(6, 10), [0xef4444, 0xfef08a, 0xffffff], 55, 1.3, 30, 0.45);
+      fx.smoke.puff(x, y, z, 0.2, 5, 0.9);
+    } else if (sp.kind === 'firecracker') {
+      // Bang: flash, shockwave, red and gold confetti
+      fx.glow.flash(x, y, z, 20, 0xffd27a, 0.35, 0.8);
+      fx.glow.flash(x, y, z, 8, 0xffffff, 0.15, 1.5);
+      fx.glow.shockwave(x, y, z, 22, 0xfde68a, 0.45);
+      fx.pool.spawnBurst(x, y, z, n(8, 14), [0xfde047, 0xffffff, 0xf97316], 75, 1.2, 30, 0.4);
+      fx.confetti.burst(x, y, z, n(10, 34), [0xef4444, 0xfacc15, 0xf97316, 0xffffff], 65);
+      fx.smoke.puff(x, y, z, 0.35, 6, 1);
+      soundEngine.playPopExplosion(pos);
+      soundEngine.playConfetti(pos);
+    } else if (sp.kind === 'glue_mine') {
+      fx.glow.flash(x, y, z, 9, 0xfde047, 0.25, 0.7);
+      fx.pool.spawnBurst(x, y, z, n(8, 10), [0xeab308, 0xfef9c3, 0xfacc15], 30, 1.4, 70, 0.6);
+      soundEngine.playSplash('glue', pos);
+    }
+  }
+
+  /** Someone took a pickup: a coloured pop where it was. */
+  private pickupTaken(pu: SnapshotPowerUpPickup, fx: ExtrasFx): void {
+    const def = POWERUPS[pu.powerUpId];
+    const color = new THREE.Color(def.colorHex).getHex();
+    const accent = new THREE.Color(def.accentHex).getHex();
+    fx.glow.flash(pu.x, pu.y, pu.z, 14, color, 0.3, 1.1);
+    fx.glow.shockwave(pu.x, pu.y, pu.z, 9, accent, 0.35);
+    fx.pool.spawnBurst(pu.x, pu.y, pu.z, Math.round(8 + 12 * fx.effects), [color, accent, 0xffffff], 45, 1.2, 25, 0.5);
   }
 
   public dispose(): void {

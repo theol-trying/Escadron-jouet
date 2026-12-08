@@ -737,6 +737,10 @@ export class ThreeGameEngine {
   }
 
   public ingestSnapshot(snapshot: SnapshotPayload): void {
+    // A new round (its clock starts again): the items the server cleared must not all burst
+    if (this.latestSnapshot && snapshot.roundTimer > this.latestSnapshot.roundTimer + 1) {
+      this.extrasRenderer.resetTracking();
+    }
     this.latestSnapshot = snapshot;
     this.latestSnapshotAt = performance.now();
     const now = performance.now();
@@ -1240,7 +1244,17 @@ export class ThreeGameEngine {
       this.latestSnapshot?.powerUps ?? [],
       this.latestSnapshot?.secondaryProjectiles ?? [],
       this.latestSnapshot?.vacuum ?? null,
-      this.mode === 'playing'
+      this.mode === 'playing',
+      {
+        glow: this.glow,
+        smoke: this.smoke,
+        pool: this.pool,
+        confetti: this.confetti,
+        effects: this.profile.effects,
+        dt,
+        age: (now - this.latestSnapshotAt) / 1000,
+        lightLevel: this.lightLevel,
+      }
     );
 
     if (this.mode === 'podium' && this.podium) {
@@ -1401,6 +1415,9 @@ export class ThreeGameEngine {
         parts: this.fallingParts,
         effects: this.profile.effects,
       });
+      // What it carries, under its wings or belly (our own plane: as soon as we fire)
+      const held = pv.id === this.localPlayerId && this.localSim && !replay ? this.localSim : shown;
+      pv.items.update(held.secondaryPowerUp, held.secondaryUses, this.elapsedTime);
 
       if (pv.rig.root.visible) {
         livingPlanes.push(pv);

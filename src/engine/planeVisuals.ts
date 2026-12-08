@@ -6,6 +6,7 @@ import type { FallingParts } from './fallingParts';
 import type { GlowFx } from './glowFx';
 import type { ParticleAndProjectilePool } from './particlePool';
 import type { SmokeFx } from './smokeFx';
+import { HeldItemRack } from './heldItems';
 import { buildToyPlane } from './planeBuilder';
 
 /** The planes of a match in the 3D scene: creation, interpolation of the others, live effects. */
@@ -20,6 +21,8 @@ export function createPlaneVisual(
 ): ActivePlaneVisual {
   const rig = buildToyPlane(planeId, paintId, stickerId, data.team);
   rig.root.visible = visible;
+  const items = new HeldItemRack(planeId);
+  rig.bodyGroup.add(items.group);
   return {
     id: data.id,
     rig,
@@ -37,6 +40,7 @@ export function createPlaneVisual(
     prevPos: new THREE.Vector3(data.x, data.y, data.z),
     ctrl: { roll: 0, pitch: 0, yaw: 0 },
     detached: 0,
+    items,
   };
 }
 
