@@ -77,14 +77,22 @@ export function survivalPanelText(
   const o = FR.objectives;
   const waiting = s.nextWaveAtTimer !== null;
   const nextIn = waiting ? Math.max(0, Math.ceil(roundTimer - (s.nextWaveAtTimer ?? 0))) : 0;
+  const bossWave = s.wave >= s.totalWaves;
+  const nextIsBoss = s.wave + 1 >= s.totalWaves;
   return {
     title: o.survivalTitle,
     main: waiting
       ? s.wave === 0
         ? o.survivalReady
         : `${o.survivalWave} ${s.wave} / ${s.totalWaves} ${o.survivalCleared}`
-      : `${o.survivalWave} ${s.wave} / ${s.totalWaves} · ${s.enemiesLeft} ${s.enemiesLeft > 1 ? o.survivalEnemies : o.survivalEnemy}`,
-    sub: waiting ? `${o.survivalWave} ${s.wave + 1} ${o.survivalNextIn} ${nextIn} s` : o.survivalHint,
+      : bossWave
+        ? `${o.survivalBossWave} · ${s.enemiesLeft} ${s.enemiesLeft > 1 ? o.survivalEnemies : o.survivalEnemy}`
+        : `${o.survivalWave} ${s.wave} / ${s.totalWaves} · ${s.enemiesLeft} ${s.enemiesLeft > 1 ? o.survivalEnemies : o.survivalEnemy}`,
+    sub: waiting
+      ? `${nextIsBoss ? o.survivalBossWave : `${o.survivalWave} ${s.wave + 1}`} ${o.survivalNextIn} ${nextIn} s`
+      : bossWave
+        ? o.survivalBossHint
+        : o.survivalHint,
     barPct: ((waiting ? s.wave : Math.max(0, s.wave - 1)) / s.totalWaves) * 100,
     barColor: '#a3e635',
   };

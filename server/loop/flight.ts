@@ -1,4 +1,5 @@
 import { getPlaneForward, stepPlanePhysics } from '../../shared/flightPhysics';
+import { upgradeStats } from '../../shared/survivalUpgrades';
 import type { MapDefinition } from '../../shared/maps/types';
 import { roundDuration } from '../../shared/objectives';
 import { computeVacuumState } from '../../shared/powerups';
@@ -186,8 +187,10 @@ function stepHumanInputs(
 /** Fires the primary gun (cooldown and overheating permitting). */
 export function firePrimary(room: ServerRoom, player: ServerPlayer, arch: PlaneArchetype): void {
   if (player.sim.overheated || player.sim.fireCooldown > 0) return;
-  player.sim.fireCooldown = 1 / arch.fireRate;
-  player.sim.heat = Math.min(100, player.sim.heat + arch.overheatPerShot);
+  // « Survie »: improvement cards (faster, harder-hitting, cooler, longer shots)
+  const up = player.upgrades && player.upgrades.length > 0 ? upgradeStats(player.upgrades) : null;
+  player.sim.fireCooldown = 1 / (arch.fireRate * (up?.fireRateMul ?? 1));
+  player.sim.heat = Math.min(100, player.sim.heat + arch.overheatPerShot * (up?.heatMul ?? 1));
   if (player.sim.heat >= 100) {
     player.sim.overheated = true;
   }
@@ -203,8 +206,8 @@ export function firePrimary(room: ServerRoom, player: ServerPlayer, arch: PlaneA
     vx: fwd.x * (arch.projectileSpeed + player.sim.speed * 0.35),
     vy: fwd.y * (arch.projectileSpeed + player.sim.speed * 0.35),
     vz: fwd.z * (arch.projectileSpeed + player.sim.speed * 0.35),
-    damage: arch.damage,
+    damage: arch.damage * (up?.damageMul ?? 1),
     heavy: arch.heavyGun,
-    ttl: 1.4,
+    ttl: 1.4 * (up?.rangeMul ?? 1),
   });
 }

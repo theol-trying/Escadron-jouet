@@ -329,6 +329,27 @@ export const FR = {
     car: 'La voiture rentre au garage, attention au capot !',
   },
 
+  /** « Survie »: improvement cards between two waves, and the boss */
+  survival: {
+    cardsTitle: 'Choisis une amélioration',
+    cardsKeys: 'touches 1, 2, 3 ou clic',
+    cardsChosen: 'Amélioration choisie !',
+    owned: 'Améliorations',
+    bossName: 'Bourdon géant',
+    bossArrives: 'Le Bourdon géant arrive !',
+    cards: {
+      rapid_fire: { icon: '⚡', name: 'Gâchette folle', desc: 'Tu tires 25 % plus vite.' },
+      big_pellets: { icon: '🔴', name: 'Grosses billes', desc: 'Tes billes font 25 % de dégâts en plus.' },
+      cool_gun: { icon: '❄️', name: 'Canon ventilé', desc: 'Ton canon chauffe 35 % moins vite.' },
+      long_gun: { icon: '🎯', name: 'Canon long', desc: 'Tes billes portent 35 % plus loin.' },
+      armor: { icon: '🛡️', name: 'Coque renforcée', desc: '+30 points de coque, gardés après une chute.' },
+      spare_life: { icon: '❤️', name: 'Vie de rechange', desc: '+1 vie et coque réparée ; ramène un pilote tombé.' },
+      scavenger: { icon: '🔧', name: 'Pièces détachées', desc: 'Chaque ennemi abattu répare 8 points de coque.' },
+      bug_spray: { icon: '🧴', name: 'Anti-moustique', desc: 'Les piqûres de mouche font moitié moins mal.' },
+      wave_bubble: { icon: '🫧', name: 'Bulle de départ', desc: 'Une bulle te protège au début de chaque vague.' },
+    },
+  },
+
   objectives: {
     raceTitle: 'Course d’anneaux',
     ring: 'Anneau',
@@ -345,7 +366,10 @@ export const FR = {
     survivalEnemies: 'ennemis',
     survivalEnemy: 'ennemi',
     survivalHint: 'Les mouches piquent au contact, les drones tirent.',
-    survivalWon: 'Les pilotes ont tenu les 8 vagues !',
+    survivalBossWave: 'Vague finale',
+    survivalBossHint: 'Abattez le Bourdon géant !',
+    survivalPickCard: 'Choisissez une amélioration',
+    survivalWon: 'Les pilotes ont vaincu le Bourdon géant !',
     survivalLost: 'Les mouches et les drones ont gagné…',
     crown: 'Couronne',
     leader: 'En tête',

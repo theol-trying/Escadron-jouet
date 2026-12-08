@@ -159,17 +159,24 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
               enregistrement : finalBlowClipTime dans replayBuffer.ts, testé, 0,6× puis 0,28× autour du tir, avion
               prolongé sur sa trajectoire après la dernière mise à jour, explosion rejouée ; R pour passer) ;
               PROTOCOL 14
-        - [ ] Survie : cartes d'amélioration entre les vagues, boss final
+        - [x] Survie : cartes d'amélioration (shared/survivalUpgrades.ts, testé : 9 cartes cumulables, effets
+              appliqués par le serveur seulement : tir, dégâts, chauffe, portée, coque, vie de rechange, soin par
+              ennemi abattu, piqûres, bulle de départ) proposées à chaque pilote entre deux vagues (touches 1-3 ou
+              clic, survival:pick ; les bots choisissent seuls ; répit coupé à 3 s quand tout le monde a choisi,
+              carte tirée au hasard sinon) ; boss final « Bourdon géant » (avion bumblebee, enemyKind boss : coque
+              260 + 170 par pilote, renforts de mouches, salves de 12 dards sous 60 %, égratigné seulement par les
+              murs, barre de vie en haut de l'écran, jingle « boss », coup de grâce rejoué quand il tombe) ;
+              PROTOCOL 15
         - [ ] messages rapides partout (salon, podium), messages d'équipe, touche « signaler un ennemi »
         - [ ] reprise après F5 en pleine partie + tableau des victoires de la soirée dans le salon
         - [ ] salon public autonome (lancement tout seul, vote de la pièce suivante)
         - [ ] spectateur réalisateur, carnet de vol + défis du jour, photo / clip à télécharger
         - [ ] outils de l'hôte (passer la main, retirer) + « Maître du jeu » (jeton Render MAITRE_DU_JEU_TOKEN)
 
-➜ REPRENDRE ICI (8/12) : chantier 23 repris, points 4 (nuit, musiques, jingles) et 5 (coup de grâce) faits.
-  Suite : Survie (cartes d'amélioration, boss), puis la suite de la liste ; le point « Maître du jeu » doit finir par l'explication de la manip Render
+➜ REPRENDRE ICI (8/12) : chantier 23 repris, points 4 (nuit, musiques, jingles), 5 (coup de grâce) et 6 (cartes
+  et boss de la Survie) faits. Suite : messages rapides partout, puis la suite de la liste ; le point « Maître du jeu » doit finir par l'explication de la manip Render
   (variable MAITRE_DU_JEU_TOKEN).
-  7 pièces, 6 avions, 5 modes + Premier vol ; 184 tests ; PROTOCOL 14.
+  7 pièces, 6 avions, 5 modes + Premier vol ; 189 tests ; PROTOCOL 15.
   Pas encore essayé à plusieurs sur le site : vérifier le vol (plus de diagonale), la difficulté, la caméra
   qui penche. Hors chantier : décor de Noël (1/12 → 6/1), « Règles du jour » (mutateurs).
 

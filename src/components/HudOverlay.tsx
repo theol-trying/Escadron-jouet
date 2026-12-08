@@ -9,6 +9,7 @@ import { CockpitDashboard, type CockpitHandle } from './CockpitDashboard';
 import { drawMinimap } from './hud/drawMinimap';
 import { formatTimer, objectivePanelText, planeLabelsHtml, statusBadgesHtml, survivalPanelText } from './hud/hudText';
 import { KillFeedList } from './hud/KillFeedList';
+import { OwnedUpgrades, UpgradeCards } from './hud/UpgradeCards';
 import { CountdownOverlay, PauseModal, RoundEndBanner, ScoreboardModal, SpeedLinesSvg } from './hud/MatchOverlays';
 import { TouchControls, type TouchInputState } from './TouchControls';
 import type { QuickChatLine } from '../hooks/useGameSocket';
@@ -37,6 +38,8 @@ interface HudOverlayProps {
   /** « Revoir l'action »: key name (as set by the player) and the toggle */
   replayKeyLabel: string;
   onToggleReplay: () => void;
+  /** « Survie »: the improvement card chosen between two waves */
+  onPickUpgrade: (index: number) => void;
 }
 
 export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOverlay(
@@ -59,9 +62,13 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
     onSpectatorCycle,
     replayKeyLabel,
     onToggleReplay,
+    onPickUpgrade,
   },
   ref
 ) {
+  const survivalMe = room.settings.mode === 'survival' ? room.players.find((p) => p.id === localPlayerId) : undefined;
+  const bossBarRef = useRef<HTMLDivElement>(null);
+  const bossFillRef = useRef<HTMLDivElement>(null);
   const hpFillRef = useRef<HTMLDivElement>(null);
   const hpTextRef = useRef<HTMLSpanElement>(null);
   const boostFillRef = useRef<HTMLDivElement>(null);
@@ -174,6 +181,13 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
         objSubRef.current.textContent = t.sub;
         objBarRef.current.style.width = `${t.barPct}%`;
         objBarRef.current.style.backgroundColor = t.barColor;
+      }
+      // « Survie »: the boss health bar
+      if (bossBarRef.current) {
+        bossBarRef.current.style.display = data.boss ? 'flex' : 'none';
+        if (data.boss && bossFillRef.current) {
+          bossFillRef.current.style.width = `${Math.max(0, Math.min(100, (data.boss.hp / Math.max(1, data.boss.maxHp)) * 100))}%`;
+        }
       }
       if (roomEventRef.current) {
         const label = data.roomEvent && data.alive ? FR.roomEvents[data.roomEvent] : '';
@@ -509,6 +523,24 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
         <div ref={objSubRef} className="font-mono-num mt-0.5 text-[11px] font-semibold text-slate-300" />
       </div>
 
+      {/* « Survie »: health of the giant bumblebee */}
+      <div
+        ref={bossBarRef}
+        className="pointer-events-none fixed left-1/2 top-[9.8rem] hidden w-[min(460px,90vw)] -translate-x-1/2 flex-col items-center gap-1 sm:top-[10.4rem]"
+      >
+        <div className="rounded-lg bg-slate-950/80 px-3 py-0.5 text-xs font-extrabold uppercase tracking-wider text-amber-300">
+          👑 {FR.survival.bossName}
+        </div>
+        <div className="h-3.5 w-full overflow-hidden rounded-lg border-2 border-slate-950 bg-slate-800 shadow-[0_3px_0_#09090b]">
+          <div ref={bossFillRef} className="h-full w-full bg-gradient-to-r from-amber-400 to-red-500 transition-[width] duration-150" />
+        </div>
+      </div>
+
+      {/* « Survie »: cards to choose between two waves, and those kept */}
+      {survivalMe?.upgradeOffer && room.phase === 'playing' && !paused && (
+        <UpgradeCards offer={survivalMe.upgradeOffer} owned={survivalMe.upgrades ?? []} onPick={onPickUpgrade} />
+      )}
+
       {/* Top Row on Mobile (<640px): Match Status Pill + Utility Buttons cleanly separated */}
       <div className="fixed inset-x-2 top-2 flex items-start justify-between gap-2 sm:contents">
         {/* Top-Center: Round, Score/Alive, Timer, Ping */}
@@ -645,6 +677,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
             <div ref={heatFillRef} className="h-full w-0 bg-orange-500 transition-[width] duration-75" />
           </div>
         </div>
+        {survivalMe?.upgrades && survivalMe.upgrades.length > 0 && <OwnedUpgrades owned={survivalMe.upgrades} />}
       </div>
 
       {/* Right Column below utility buttons: Mobile Speed + Buffs + Kill Feed */}

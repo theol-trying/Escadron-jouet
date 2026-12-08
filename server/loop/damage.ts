@@ -1,5 +1,6 @@
 import { pickRandomPowerUp } from '../../shared/powerups';
 import { applyDamageToSim } from '../../shared/rules';
+import { upgradeStats } from '../../shared/survivalUpgrades';
 import type { PowerUpId } from '../../shared/types';
 import type { ServerPlayer, ServerRoom } from '../types';
 import type { LoopCallbacks } from './callbacks';
@@ -91,6 +92,11 @@ export function applyCombatDamage(
     if (attacker && attacker.id !== target.id) {
       attacker.kills++;
       attacker.score += 100;
+      // « Survie », « pièces détachées »: each enemy shot down repairs a little
+      if (target.enemyKind && attacker.upgrades?.length && attacker.sim.alive) {
+        const heal = upgradeStats(attacker.upgrades).killHeal;
+        if (heal > 0) attacker.sim.hp = Math.min(attacker.sim.maxHp, attacker.sim.hp + heal);
+      }
     }
     callbacks.emitKillFeed(room, {
       id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
@@ -114,6 +120,8 @@ export function handlePlaneCrashDamage(
   callbacks: LoopCallbacks,
   hazardNameFr?: string
 ): void {
+  // The boss is too big to be broken by a wall or a hazard: it only gets scratched
+  if (player.enemyKind === 'boss') damage = Math.min(damage, 4);
   const res = applyDamageToSim(player.sim, damage);
   if (res.eliminated) {
     const now = Date.now();

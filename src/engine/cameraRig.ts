@@ -17,6 +17,7 @@ export const COCKPIT_VIEWS: Record<PlaneId, { x: number; y: number; z: number; f
   // Survival enemies (never flown by a player)
   fly: { x: 0, y: 1, z: -1, fov: 80 },
   drone: { x: 0, y: 1, z: -1, fov: 80 },
+  bumblebee: { x: 0, y: 1, z: -1, fov: 80 },
 };
 
 // Chase view: camera offset behind/above the plane and look-ahead point (plane local frame)

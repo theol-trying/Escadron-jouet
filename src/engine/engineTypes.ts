@@ -60,6 +60,8 @@ export interface HudFrameData {
   glued: boolean;
   magnetActive: boolean;
   suddenDeath: boolean;
+  /** « Survie »: the boss of the last wave, while it flies */
+  boss: { hp: number; maxHp: number } | null;
   labels: ProjectedLabel[];
   minimapBlips: MinimapBlip[];
   /** Cockpit view is on (own plane alive): the HUD shows the plane's instrument panel. */

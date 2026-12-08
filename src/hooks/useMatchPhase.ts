@@ -39,7 +39,7 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
   } = deps;
   const lastPhaseRef = useRef<string>('title');
   /** « Survie »: last wave seen (to play the wave / wave beaten jingles once) */
-  const lastWaveRef = useRef<{ wave: number; waiting: boolean } | null>(null);
+  const lastWaveRef = useRef<{ wave: number; waiting: boolean; boss: boolean } | null>(null);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -68,7 +68,7 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
       if (prevPhase === 'round_end') engine?.endFinalBlow();
     }
     const sv = room?.survival;
-    const wave = sv ? { wave: sv.wave, waiting: sv.nextWaveAtTimer !== null } : null;
+    const wave = sv ? { wave: sv.wave, waiting: sv.nextWaveAtTimer !== null, boss: !!sv.bossId } : null;
     if (room && phase === 'playing') {
       const j = survivalJingle(lastWaveRef.current, wave);
       if (j) music.playJingle(j);

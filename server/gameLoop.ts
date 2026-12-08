@@ -97,7 +97,7 @@ export function stepRoomTick(
     pickUpPowerUp(room, player);
 
     // Out-of-bounds elimination after 4 seconds
-    if (player.sim.alive && player.sim.outOfBoundsTimer >= 4.0) {
+    if (player.sim.alive && player.sim.outOfBoundsTimer >= 4.0 && player.enemyKind !== 'boss') {
       handlePlaneCrashDamage(room, player, 9999, 'oob', callbacks);
     }
 

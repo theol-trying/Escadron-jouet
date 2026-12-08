@@ -1,4 +1,5 @@
 import type { DestructiblePropConfig } from '../shared/maps/types';
+import type { UpgradeId } from '../shared/survivalUpgrades';
 import type {
   GameModeId,
   MapId,
@@ -93,8 +94,11 @@ export interface ServerPlayer {
   botPersonality?: BotPersonality;
   /** Time of the last quick message (anti-spam) */
   lastQuickAt?: number;
-  /** « Survie »: a fly or a drone of the waves (always a bot, team red) */
-  enemyKind?: 'fly' | 'drone';
+  /** « Survie »: a fly, a drone or the boss of the waves (always a bot, team red) */
+  enemyKind?: 'fly' | 'drone' | 'boss';
+  /** « Survie »: improvement cards kept, and the three offered until one is chosen */
+  upgrades?: UpgradeId[];
+  upgradeOffer?: UpgradeId[] | null;
   /** Fly: seconds before it can sting again */
   stingCooldown?: number;
   botThinkTimer?: number;
@@ -170,7 +174,15 @@ export interface ServerRoom {
   /** The elimination that ended the round (replayed in slow motion), null otherwise */
   finalBlow?: { victimId: string; killerId: string | null } | null;
   /** « Survie »: wave in progress (0 before the first) and when the next one comes (room clock), if waiting */
-  survival?: { wave: number; nextWaveAt: number | null; waveStartedAt: number } | null;
+  survival?: {
+    wave: number;
+    nextWaveAt: number | null;
+    waveStartedAt: number;
+    /** Last wave: the boss, its next call for reinforcements and its next volley of stings (room clock) */
+    bossId?: string | null;
+    bossNextSummon?: number;
+    bossNextVolley?: number;
+  } | null;
 }
 
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {

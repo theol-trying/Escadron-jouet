@@ -26,8 +26,9 @@ export const PLANE_SPEED_SCALE = 0.72;
  * 12 = « Bille d'Or » paint (new paint id).
  * 13 = night variant of the rooms (settings.timeOfDay, RoomState.night).
  * 14 = « coup de grâce » replayed at the end of a round (RoomState.finalBlow).
+ * 15 = « Survie » improvement cards (survival:pick, player upgrades) and the bumblebee boss.
  */
-export const PROTOCOL_VERSION = 14;
+export const PROTOCOL_VERSION = 15;
 
 export const REMOTE_INTERP_DELAY_MS = 95;
 export const MAX_LAG_COMPENSATION_MS = 250;

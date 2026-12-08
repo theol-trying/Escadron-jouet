@@ -63,6 +63,9 @@ function createExtrudedWing(
   return geo;
 }
 
+/** « Survie » boss: scale of its model (its hitbox is shared/planes.ts bumblebee) */
+export const BUMBLEBEE_SCALE = 3.1;
+
 export function buildToyPlane(
   planeId: PlaneId,
   paintId: PaintId,
@@ -496,6 +499,85 @@ export function buildToyPlane(
       propellers.push(rotor);
     }
     stickerY = 99; // no sticker on a drone
+  } else if (planeId === 'bumblebee') {
+    // « Survie » boss: a plush giant bumblebee, yellow and black stripes, golden crown, stinger
+    // (built at fly size, the whole model is scaled up below)
+    const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.95, metalness: 0 });
+    const blackMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.9, metalness: 0 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0c0a09, roughness: 0.12, metalness: 0.3 });
+    const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const wingMat = new THREE.MeshStandardMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.55,
+      roughness: 0.1,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    disposables.push(yellowMat, blackMat, eyeMat, glintMat, wingMat);
+    extraFlashMaterials.push(yellowMat, blackMat);
+    // Thorax and striped abdomen (tail toward +Z)
+    addPart(new THREE.SphereGeometry(1.35, 14, 12), yellowMat, [0, 0.1, -0.2]);
+    const stripes: Array<[number, number, THREE.Material]> = [
+      [1.15, 1.25, blackMat],
+      [2.05, 1.32, yellowMat],
+      [2.9, 1.2, blackMat],
+      [3.65, 0.98, yellowMat],
+      [4.3, 0.7, blackMat],
+    ];
+    for (const [z, r, mat] of stripes) {
+      const seg = new THREE.SphereGeometry(r, 14, 10);
+      seg.scale(1, 0.92, 0.62);
+      addPart(seg, mat, [0, -0.1 - (z - 1) * 0.08, z]);
+    }
+    const stinger = new THREE.ConeGeometry(0.22, 1.1, 8);
+    stinger.rotateX(Math.PI / 2);
+    addPart(stinger, darkTrimMat, [0, -0.45, 5.0]);
+    // Head, big glossy eyes, antennae
+    addPart(new THREE.SphereGeometry(1.0, 14, 12), blackMat, [0, 0.25, -1.9]);
+    for (const side of [-1, 1] as const) {
+      const eye = new THREE.SphereGeometry(0.55, 12, 10);
+      eye.scale(0.8, 1.1, 0.8);
+      addPart(eye, eyeMat, [side * 0.62, 0.45, -2.35]);
+      addPart(new THREE.SphereGeometry(0.14, 8, 6), glintMat, [side * 0.7, 0.68, -2.72], [0, 0, 0], 1);
+      const antenna = new THREE.CylinderGeometry(0.06, 0.05, 1.3, 5);
+      addPart(antenna, blackMat, [side * 0.38, 1.25, -2.35], [-0.55, 0, side * -0.35]);
+      addPart(new THREE.SphereGeometry(0.16, 8, 6), blackMat, [side * 0.62, 1.78, -2.75]);
+    }
+    // Little golden crown: the chief of the flies
+    const crownBand = new THREE.CylinderGeometry(0.5, 0.55, 0.32, 10, 1, true);
+    addPart(crownBand, brassMat, [0, 1.15, -1.75]);
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      addPart(new THREE.ConeGeometry(0.12, 0.38, 5), brassMat, [Math.sin(a) * 0.48, 1.48, -1.75 + Math.cos(a) * 0.48]);
+    }
+    // Six short legs
+    const legGeo = new THREE.CylinderGeometry(0.09, 0.06, 1.3, 5);
+    for (const lz of [-0.7, 0, 0.7]) {
+      addPart(legGeo.clone(), blackMat, [-1.0, -1.05, lz], [0, 0, 0.6]);
+      addPart(legGeo.clone(), blackMat, [1.0, -1.05, lz], [0, 0, -0.6]);
+    }
+    // Two pairs of beating wings
+    for (const side of [-1, 1] as const) {
+      for (const [len, back, lift] of [
+        [2.6, 0.1, 1.2],
+        [1.8, 1.3, 1.05],
+      ] as const) {
+        const pivot = new THREE.Group();
+        pivot.position.set(side * 0.7, lift, back);
+        const wingGeo = new THREE.CircleGeometry(1, 18);
+        wingGeo.scale(len, 1, 0.95);
+        wingGeo.rotateX(-Math.PI / 2);
+        disposables.push(wingGeo);
+        const wing = new THREE.Mesh(wingGeo, wingMat);
+        wing.position.set(side * len * 0.95, 0, 0.5);
+        wing.rotation.y = side * -0.3;
+        pivot.add(wing);
+        bodyGroup.add(pivot);
+        flappers.push({ obj: pivot, side });
+      }
+    }
+    stickerY = 99; // no sticker on the boss
   } else {
     // diecast_bomber
     // 1. Heavy broad die-cast metal fuselage
@@ -616,6 +698,11 @@ export function buildToyPlane(
   root.add(glueBlobMesh);
 
   disposables.push(shieldGeo, shieldMat, magnetGeo, magnetMat, glueGeo, glueMat);
+
+  // The boss is the size of a teapot next to the planes
+  if (planeId === 'bumblebee') {
+    for (const obj of [bodyGroup, shieldMesh, spawnShieldMesh, magnetRingMesh, glueBlobMesh]) obj.scale.setScalar(BUMBLEBEE_SCALE);
+  }
 
   return {
     root,

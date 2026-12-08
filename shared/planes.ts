@@ -216,10 +216,34 @@ const PLANE_ARCHETYPES_DESIGN: Record<PlaneId, PlaneArchetype> = {
     hover: { climbRate: 30 },
     statsDisplay: { speed: 1, agility: 2, armor: 2, firepower: 2 },
   },
+  // Boss of the last wave (its hull is set at its arrival, from the number of pilots)
+  bumblebee: {
+    id: 'bumblebee',
+    nameFr: 'Bourdon géant',
+    taglineFr: 'Le chef des mouches : énorme, cuirassé, il appelle des renforts.',
+    materialFeelFr: 'Peluche rayée',
+    maxHp: 600,
+    minSpeed: 0,
+    cruiseSpeed: 34,
+    maxSpeed: 46,
+    boostSpeed: 58,
+    turnRate: 1.5,
+    rollRate: 2,
+    fireRate: 3.2,
+    damage: 9,
+    projectileSpeed: 250,
+    overheatPerShot: 6,
+    coolRate: 30,
+    hitboxRadius: 13,
+    wingspan: 30,
+    heavyGun: true,
+    hover: { climbRate: 26 },
+    statsDisplay: { speed: 1, agility: 1, armor: 5, firepower: 4 },
+  },
 };
 
 /** Survival enemies */
-export const ENEMY_PLANES: readonly PlaneId[] = ['fly', 'drone'];
+export const ENEMY_PLANES: readonly PlaneId[] = ['fly', 'drone', 'bumblebee'];
 
 
 /** Gameplay archetypes: every speed is multiplied by PLANE_SPEED_SCALE (turn rates, weapons and

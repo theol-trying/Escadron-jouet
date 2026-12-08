@@ -15,6 +15,7 @@ export type JingleId =
   | 'match_lose'
   | 'wave'
   | 'wave_clear'
+  | 'boss'
   | 'unlock';
 
 export type JingleTone = 'lead' | 'bell' | 'bass' | 'brass' | 'wah';
@@ -118,6 +119,19 @@ export const JINGLES: Record<JingleId, JingleScore> = {
     length: 0.95,
   },
   // …and a bright flourish when it is beaten
+  // The giant bumblebee comes in: low menacing brass, a roll and a crash
+  boss: {
+    notes: [
+      n(0, 40, 0.5, 'brass'),
+      n(0, 33, 0.5, 'bass'),
+      n(0.55, 43, 0.5, 'brass'),
+      n(1.1, 46, 0.35, 'brass'),
+      n(1.5, 45, 0.9, 'brass'),
+      n(1.5, 33, 0.9, 'bass'),
+    ],
+    hits: [{ t: 0, kind: 'kick' }, { t: 0.55, kind: 'kick' }, { t: 1.1, kind: 'roll', dur: 0.38 }, { t: 1.5, kind: 'crash' }, { t: 1.5, kind: 'kick' }],
+    length: 2.5,
+  },
   wave_clear: {
     notes: [n(0, 72, 0.2, 'bell'), n(0.08, 76, 0.2, 'bell'), n(0.16, 79, 0.2, 'bell'), n(0.24, 84, 0.5, 'bell'), n(0.32, 91, 0.3, 'bell')],
     hits: [],
@@ -153,11 +167,11 @@ export function matchJingle(room: RoomState, won: boolean | null): JingleId | nu
 
 /** « Survie »: a new wave comes in (wave number went up) or was just beaten (break before the next). */
 export function survivalJingle(
-  prev: { wave: number; waiting: boolean } | null,
-  next: { wave: number; waiting: boolean } | null
+  prev: { wave: number; waiting: boolean; boss?: boolean } | null,
+  next: { wave: number; waiting: boolean; boss?: boolean } | null
 ): JingleId | null {
   if (!prev || !next) return null;
-  if (next.wave > prev.wave && !next.waiting) return 'wave';
+  if (next.wave > prev.wave && !next.waiting) return next.boss ? 'boss' : 'wave';
   if (next.wave === prev.wave && next.waiting && !prev.waiting && next.wave > 0) return 'wave_clear';
   return null;
 }

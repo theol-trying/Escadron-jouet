@@ -1,4 +1,5 @@
 import { quatFromYaw } from '../../shared/flightPhysics';
+import { upgradeStats } from '../../shared/survivalUpgrades';
 import { MAPS } from '../../shared/maps/index';
 import type { MapDefinition } from '../../shared/maps/types';
 import {
@@ -76,6 +77,8 @@ export function spawnPlayerAtIndex(
   const [qx, qy, qz, qw] = quatFromYaw(sp.yaw);
 
   const lives = resetLives !== null ? resetLives : player.sim.lives;
+  // « Survie »: « coque renforcée » cards keep their extra hull after a crash
+  const maxHp = arch.maxHp + (player.upgrades?.length ? upgradeStats(player.upgrades).maxHpBonus : 0);
   const sim: PlaneSimState = {
     x: sp.x,
     y: sp.y,
@@ -85,8 +88,8 @@ export function spawnPlayerAtIndex(
     qz,
     qw,
     speed: arch.cruiseSpeed,
-    hp: arch.maxHp,
-    maxHp: arch.maxHp,
+    hp: maxHp,
+    maxHp,
     boost: 100,
     heat: 0,
     overheated: false,
@@ -250,8 +253,12 @@ export function settleRound(
     room.phase = 'round_end';
     // « Coup de grâce »: a round won by shooting the last opponent down is replayed in slow motion,
     // the break before the next round waits for it
+    // (« Survie »: the boss shot down)
     const last = room.lastElimination;
-    const elimination = room.settings.mode === 'last_plane_ffa' || room.settings.mode === 'last_plane_teams';
+    const elimination =
+      room.settings.mode === 'last_plane_ffa' ||
+      room.settings.mode === 'last_plane_teams' ||
+      (room.settings.mode === 'survival' && !!last && last.victimId === room.survival?.bossId && outcome.winnerTeam === 'blue');
     room.finalBlow =
       elimination && last && room.elapsedTime - last.at < FINAL_BLOW_WINDOW
         ? { victimId: last.victimId, killerId: last.killerId }

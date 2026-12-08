@@ -1,4 +1,5 @@
 import type { WireSnapshot } from './snapshotCodec';
+import type { UpgradeId } from './survivalUpgrades';
 
 export type PlaneId =
   | 'plastic_jet'
@@ -9,7 +10,8 @@ export type PlaneId =
   | 'paper_plane'
   // Enemies of the « Survie » mode (not selectable in the hangar)
   | 'fly'
-  | 'drone';
+  | 'drone'
+  | 'bumblebee';
 
 export type PaintId =
   | 'red'
@@ -98,6 +100,12 @@ export interface PlayerLobbyInfo {
   ping: number;
   /** « Survie »: a fly or a drone of the waves (not a pilot) */
   isEnemy?: boolean;
+  /** « Survie »: hull of the plane when it differs from its model (improvements, the boss) */
+  maxHp?: number;
+  /** « Survie »: improvement cards kept */
+  upgrades?: UpgradeId[];
+  /** « Survie »: the three cards offered between two waves, until one is chosen */
+  upgradeOffer?: UpgradeId[] | null;
 }
 
 export interface MatchScoreEntry {
@@ -158,6 +166,8 @@ export interface SurvivalState {
   enemiesLeft: number;
   /** Round timer value when the next wave comes in (null while a wave is on) */
   nextWaveAtTimer: number | null;
+  /** The boss of the last wave, while it is in the room */
+  bossId?: string | null;
 }
 
 export interface PlayerInputState {
@@ -372,6 +382,8 @@ export interface ClientToServerEvents {
   'net:ping': (clientSentAt: number, ack: (clientSentAt: number) => void) => void;
   /** Quick message 0..3 (« Bien joué ! », « Oups ! »…; texts in src/i18n/fr.ts) */
   'chat:quick': (index: number) => void;
+  /** « Survie »: the improvement card chosen (0 to 2) */
+  'survival:pick': (index: number) => void;
 }
 
 export interface ServerToClientEvents {

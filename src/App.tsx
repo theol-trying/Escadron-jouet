@@ -237,6 +237,7 @@ export default function App() {
     gameplayRef,
     touchEnabledRef,
     touchInputRef,
+    localPlayerIdRef,
     showHangar,
     showControls,
     showSettings,
@@ -406,6 +407,7 @@ export default function App() {
           onSpectatorCycle={(dir) => engineRef.current?.cycleSpectator(dir)}
           replayKeyLabel={keysLabel(gameplaySettings.keyBindings.replay.slice(0, 1))}
           onToggleReplay={() => engineRef.current?.toggleReplay()}
+          onPickUpgrade={(index) => getSocket().emit('survival:pick', index)}
         />
       )}
 

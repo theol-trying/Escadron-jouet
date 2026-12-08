@@ -512,7 +512,19 @@ export function computeBotInput(
   // Flies never brake (they ram), drones stop in mid-air to shoot when close
   const throttle =
     throttleOverride ??
-    (bot.enemyKind === 'fly' ? 0.7 : bot.enemyKind === 'drone' ? (enemyDist < 130 ? -1 : 0.3) : enemyDist < 45 ? -0.4 : 0.4);
+    (bot.enemyKind === 'fly'
+      ? 0.7
+      : bot.enemyKind === 'drone'
+        ? enemyDist < 130
+          ? -1
+          : 0.3
+        : bot.enemyKind === 'boss'
+          ? enemyDist < 170
+            ? -0.7
+            : 0.5
+          : enemyDist < 45
+            ? -0.4
+            : 0.4);
 
   return {
     seq: (bot.lastProcessedSeq ?? 0) + 1,

@@ -766,7 +766,8 @@ export class ThreeGameEngine {
         planeId: p.cosmetics.planeId,
         paintId: p.cosmetics.paintId,
         stickerId: p.cosmetics.stickerId,
-        maxHp: arch.maxHp,
+        // (« Survie »: improvement cards, the boss)
+        maxHp: p.maxHp ?? arch.maxHp,
       });
       if (p.id === this.localPlayerId) {
         this.localCosmetics = { ...p.cosmetics };
@@ -839,6 +840,17 @@ export class ThreeGameEngine {
     this.fallingParts.clear();
     this.debris.clear();
     this.cameraRig.snapNextFrame();
+  }
+
+  /** « Survie »: health of the giant bumblebee while it flies (for its bar at the top of the screen). */
+  private bossHealth(): { hp: number; maxHp: number } | null {
+    for (const [id, meta] of this.roomPlayersMeta) {
+      if (meta.planeId !== 'bumblebee') continue;
+      const plane = this.latestSnapshot?.planes.find((p) => p.id === id);
+      if (!plane || !plane.alive) return null;
+      return { hp: plane.hp, maxHp: meta.maxHp };
+    }
+    return null;
   }
 
   /** The next round starts: the slow motion (if still on) gives way to the live match. */
@@ -1133,6 +1145,9 @@ export class ThreeGameEngine {
       this.destroyedColliderIds,
       this.pendingTimes
     );
+    // « Survie »: the hull grows with the « coque renforcée » cards
+    const ownMaxHp = this.localPlayerId ? this.roomPlayersMeta.get(this.localPlayerId)?.maxHp : undefined;
+    if (ownMaxHp) sim.maxHp = ownMaxHp;
     // What is drawn does not jump: the correction becomes an offset that fades within a few frames
     const newQuat = this._q2.set(sim.qx, sim.qy, sim.qz, sim.qw);
     const dx = oldPos.x - sim.x;
@@ -1794,6 +1809,7 @@ export class ThreeGameEngine {
       glued: (sim?.glueTimer ?? 0) > 0,
       magnetActive: (sim?.magnetTimer ?? 0) > 0,
       suddenDeath: this.latestSnapshot?.suddenDeath ?? false,
+      boss: this.bossHealth(),
       replay: {
         available: !this.replay && !!this.crash?.clip && !this.localSim?.alive,
         active: !!replay,

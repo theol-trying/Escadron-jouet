@@ -66,6 +66,7 @@ const FLYBY_PITCH: Partial<Record<PlaneId, number>> = {
   paper_plane: 320,
   fly: 260,
   drone: 300,
+  bumblebee: 110,
 };
 
 class SoundEngine {
@@ -610,7 +611,8 @@ class SoundEngine {
       planeId === 'diecast_bomber' ||
       planeId === 'toy_helicopter' ||
       planeId === 'fly' ||
-      planeId === 'drone';
+      planeId === 'drone' ||
+      planeId === 'bumblebee';
     this.noiseBurst('bandpass', buzzy ? 900 : 2600, buzzy ? 300 : 700, buzzy ? 0.2 : 0.24, 0.55, pos, 1.6);
     const f0 = FLYBY_PITCH[planeId] ?? 520;
     this.blip(buzzy ? 'sawtooth' : 'triangle', f0 * 1.25, f0 * 0.7, 0.07, 0.5, pos);

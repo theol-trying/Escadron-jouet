@@ -91,4 +91,5 @@ test('jingles: short, in range, and picked for the right pilot', () => {
   assert.equal(survivalJingle({ wave: 1, waiting: false }, { wave: 1, waiting: true }), 'wave_clear');
   assert.equal(survivalJingle({ wave: 1, waiting: true }, { wave: 1, waiting: true }), null);
   assert.equal(survivalJingle(null, { wave: 1, waiting: false }), null);
+  assert.equal(survivalJingle({ wave: 7, waiting: true }, { wave: 8, waiting: false, boss: true }), 'boss');
 });

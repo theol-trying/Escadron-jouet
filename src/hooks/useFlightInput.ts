@@ -23,6 +23,7 @@ export interface FlightInputDeps {
   gameplayRef: MutableRefObject<GameplaySettings>;
   touchEnabledRef: MutableRefObject<boolean>;
   touchInputRef: MutableRefObject<TouchInputState>;
+  localPlayerIdRef: MutableRefObject<string>;
   showHangar: boolean;
   showControls: boolean;
   showSettings: boolean;
@@ -49,6 +50,7 @@ export function useFlightInput(deps: FlightInputDeps): void {
     gameplayRef,
     touchEnabledRef,
     touchInputRef,
+    localPlayerIdRef,
     showHangar,
     showControls,
     showSettings,
@@ -136,11 +138,15 @@ export function useFlightInput(deps: FlightInputDeps): void {
         return;
       }
 
-      // Quick messages (1 to 4): « Bien joué ! », « Oups ! »…
+      // Quick messages (1 to 4): « Bien joué ! », « Oups ! »… — « Survie »: while cards are offered
+      // between two waves, 1 to 3 choose one
       const quick = quickMessageIndex(keys, e.code);
       if (quick >= 0) {
         e.preventDefault();
-        if (!e.repeat) getSocket().emit('chat:quick', quick);
+        if (e.repeat) return;
+        const me = roomRef.current?.players.find((p) => p.id === localPlayerIdRef.current);
+        if (me?.upgradeOffer && quick < me.upgradeOffer.length) getSocket().emit('survival:pick', quick);
+        else getSocket().emit('chat:quick', quick);
         return;
       }
 

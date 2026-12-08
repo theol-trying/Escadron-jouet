@@ -35,7 +35,7 @@ import {
   stepRoomTick,
 } from './gameLoop';
 import { DEFAULT_ROOM_SETTINGS, type ServerPlayer, type ServerRoom } from './types';
-import { removeEnemies, resetSurvival, survivalState } from './survival';
+import { pickUpgrade, removeEnemies, resetSurvival, survivalState } from './survival';
 
 type TypedIO = Server<ClientToServerEvents, ServerToClientEvents>;
 type TypedSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
@@ -354,6 +354,18 @@ export class RoomManager {
         team: player.team,
         index,
       });
+    });
+
+    // « Survie »: the improvement card chosen between two waves
+    socket.on('survival:pick', (index) => {
+      if (!this.checkRateLimit(socket.id, 'control')) return;
+      if (typeof index !== 'number' || !Number.isInteger(index)) return;
+      const binding = this.socketToRoom.get(socket.id);
+      if (!binding) return;
+      const room = this.rooms.get(binding.roomCode);
+      const player = room?.players.get(binding.playerId);
+      if (!room || !player || room.phase !== 'playing' || room.settings.mode !== 'survival') return;
+      if (pickUpgrade(room, player, index)) this.broadcastRoomState(room);
     });
 
     socket.on('game:input', (input) => {
@@ -995,6 +1007,13 @@ export class RoomManager {
         cosmetics: p.cosmetics,
         ping: p.ping,
         ...(p.enemyKind ? { isEnemy: true } : {}),
+        ...(room.settings.mode === 'survival'
+          ? {
+              maxHp: p.sim.maxHp,
+              ...(p.upgrades ? { upgrades: p.upgrades } : {}),
+              ...(p.upgradeOffer ? { upgradeOffer: p.upgradeOffer } : {}),
+            }
+          : {}),
       });
 
       // The scoreboard is for pilots only
