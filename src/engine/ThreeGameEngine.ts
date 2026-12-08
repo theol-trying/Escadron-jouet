@@ -33,7 +33,7 @@ import type {
 } from './engineTypes';
 import { flightAttitude } from './flightAttitude';
 import { projectPlaneLabels, screenEdgeMarker } from './hudProjection';
-import { reconcileLocalSim, simFromSnapshot } from './localPrediction';
+import { SNAP_DISTANCE, reconcileLocalSim, simFromSnapshot } from './localPrediction';
 import { MatchExtrasRenderer } from './m3Visuals';
 import { buildDeskScene } from './maps/buildDeskScene';
 import type { MapSceneHandles } from './maps/types';
@@ -170,6 +170,26 @@ export class ThreeGameEngine {
     stickerId: 'star',
   };
   private pendingInputs: PlayerInputState[] = [];
+  /** Room time each pending input was predicted at (replayed under the same wind and moving pieces) */
+  private pendingTimes: number[] = [];
+  /** Our plane drawn between its 30 Hz prediction steps (smooth on fast screens) */
+  private readonly predPrevPos = new THREE.Vector3();
+  private readonly predPrevQuat = new THREE.Quaternion();
+  private readonly predCurrPos = new THREE.Vector3();
+  private readonly predCurrQuat = new THREE.Quaternion();
+  private predStepAt = 0;
+  private predStepMs = 33;
+  /** Server corrections of our plane, glided away over a few frames instead of jumping */
+  private readonly corrPos = new THREE.Vector3();
+  private readonly corrQuat = new THREE.Quaternion();
+  /** Room clock, smoothed between server updates (moving pieces, wind, events, sounds) */
+  private roomClock = 0;
+  private roomClockReady = false;
+  /** Round trip to the server (s), for the room clock and prediction timing */
+  private rtt = 0.05;
+  private readonly _q1 = new THREE.Quaternion();
+  private readonly _q2 = new THREE.Quaternion();
+  private readonly _p1 = new THREE.Vector3();
   private inputSeq = 0;
   private localFireVisualCooldown = 0;
 
@@ -492,7 +512,7 @@ export class ThreeGameEngine {
   }
 
   private updateRoomEvents(dt: number, planes: ActivePlaneVisual[] = []): HudFrameData['roomEvent'] {
-    const t = this.latestSnapshot?.mapEventTime ?? this.elapsedTime;
+    const t = this.roomTime();
     const playing = this.mode === 'playing';
     const ev = playing ? getRoomEvent(this.currentMap, t) : null;
     // The cat (if any) swats on the shared clock and watches the nearest plane
@@ -600,6 +620,7 @@ export class ThreeGameEngine {
     if (!options?.preserveSim) {
       this.localSim = null;
       this.pendingInputs.length = 0;
+      this.pendingTimes.length = 0;
     }
   }
 
@@ -648,7 +669,9 @@ export class ThreeGameEngine {
     this.planeVisuals.clear();
     this.localSim = null;
     this.pendingInputs.length = 0;
+    this.pendingTimes.length = 0;
     this.latestSnapshot = null;
+    this.roomClockReady = false;
     this.destroyedColliderIds.clear();
     this.knownDestroyedProps.clear();
     this.wasSuddenDeath = false;
@@ -875,19 +898,88 @@ export class ThreeGameEngine {
       this.cameraRig.snapNextFrame();
       this.localSim = simFromSnapshot(auth, arch);
       this.pendingInputs.length = 0;
+      this.pendingTimes.length = 0;
+      this.corrPos.set(0, 0, 0);
+      this.corrQuat.identity();
+      this.predPrevPos.set(auth.x, auth.y, auth.z);
+      this.predCurrPos.set(auth.x, auth.y, auth.z);
+      this.predPrevQuat.set(auth.qx, auth.qy, auth.qz, auth.qw);
+      this.predCurrQuat.copy(this.predPrevQuat);
       return;
     }
+    const sim = this.localSim;
+    const oldPos = this._p1.set(sim.x, sim.y, sim.z);
+    const oldQuat = this._q1.set(sim.qx, sim.qy, sim.qz, sim.qw);
     const heard = reconcileLocalSim(
-      this.localSim,
+      sim,
       auth,
       this.pendingInputs,
       arch,
       this.currentMap,
-      this.latestSnapshot?.mapEventTime ?? this.elapsedTime,
-      this.destroyedColliderIds
+      this.predictionTime(),
+      this.destroyedColliderIds,
+      this.pendingTimes
     );
+    // What is drawn does not jump: the correction becomes an offset that fades within a few frames
+    const newQuat = this._q2.set(sim.qx, sim.qy, sim.qz, sim.qw);
+    const dx = oldPos.x - sim.x;
+    const dy = oldPos.y - sim.y;
+    const dz = oldPos.z - sim.z;
+    if (Math.hypot(dx, dy, dz) > SNAP_DISTANCE) {
+      this.corrPos.set(0, 0, 0);
+      this.corrQuat.identity();
+      this.predPrevPos.set(sim.x, sim.y, sim.z);
+      this.predCurrPos.set(sim.x, sim.y, sim.z);
+      this.predPrevQuat.copy(newQuat);
+      this.predCurrQuat.copy(newQuat);
+    } else {
+      this.corrPos.x += dx;
+      this.corrPos.y += dy;
+      this.corrPos.z += dz;
+      // corr' = corr · old · new⁻¹ (drawn orientation unchanged this frame)
+      const delta = oldQuat.multiply(newQuat.clone().invert());
+      this.corrQuat.multiply(delta);
+      // The interpolation endpoints move with the correction
+      this.predPrevPos.x -= dx;
+      this.predPrevPos.y -= dy;
+      this.predPrevPos.z -= dz;
+      this.predCurrPos.set(sim.x, sim.y, sim.z);
+      this.predPrevQuat.premultiply(delta.invert());
+      this.predCurrQuat.set(sim.qx, sim.qy, sim.qz, sim.qw);
+    }
     if (heard.shieldPopped) soundEngine.playShieldPop();
     if (heard.pickedUp) soundEngine.playPickup();
+  }
+
+  /** Round trip to the server (ms), measured by the page: times the prediction and the room clock. */
+  public setRtt(ms: number): void {
+    if (Number.isFinite(ms) && ms > 0) this.rtt = Math.min(0.5, ms / 1000);
+  }
+
+  /**
+   * Room time now on the server (moving pieces, wind, events), advancing smoothly every frame and
+   * gently pulled toward each update (instead of jumping 20 times a second).
+   */
+  private advanceRoomClock(dt: number): void {
+    const snap = this.latestSnapshot;
+    if (!snap) return;
+    const target = snap.mapEventTime + (performance.now() - this.latestSnapshotAt) / 1000 + this.rtt / 2;
+    if (!this.roomClockReady || Math.abs(target - this.roomClock) > 0.5) {
+      this.roomClock = target;
+      this.roomClockReady = true;
+      return;
+    }
+    this.roomClock += dt;
+    this.roomClock += (target - this.roomClock) * Math.min(1, dt * 2);
+  }
+
+  private roomTime(): number {
+    return this.roomClockReady ? this.roomClock : (this.latestSnapshot?.mapEventTime ?? this.elapsedTime);
+  }
+
+  /** Room time at which the server will play an input sent now (half a round trip later). */
+  private predictionTime(): number {
+    return this.roomTime() + this.rtt / 2;
   }
 
   /** Latest known state of every other plane (aim assist candidates). */
@@ -952,14 +1044,17 @@ export class ThreeGameEngine {
     }
 
     const arch = PLANE_ARCHETYPES[this.localCosmetics.planeId];
-    const res = stepPlanePhysics(
-      this.localSim,
-      inp,
-      arch,
-      this.currentMap,
-      this.latestSnapshot?.mapEventTime ?? this.elapsedTime,
-      this.destroyedColliderIds
-    );
+    // The server will play this input about half a round trip from now: same room time here
+    const inputTime = this.predictionTime();
+    const res = stepPlanePhysics(this.localSim, inp, arch, this.currentMap, inputTime, this.destroyedColliderIds);
+    // Interpolation endpoints for drawing between steps
+    this.predPrevPos.copy(this.predCurrPos);
+    this.predPrevQuat.copy(this.predCurrQuat);
+    this.predCurrPos.set(this.localSim.x, this.localSim.y, this.localSim.z);
+    this.predCurrQuat.set(this.localSim.qx, this.localSim.qy, this.localSim.qz, this.localSim.qw);
+    const stepNow = performance.now();
+    this.predStepMs = Math.min(60, Math.max(10, stepNow - this.predStepAt));
+    this.predStepAt = stepNow;
     if (res.collided && res.collisionDamage > 0) {
       this.cameraRig.shake(0.3);
       soundEngine.playHit();
@@ -993,7 +1088,11 @@ export class ThreeGameEngine {
     );
 
     this.pendingInputs.push(inp);
-    if (this.pendingInputs.length > 60) this.pendingInputs.shift();
+    this.pendingTimes.push(inputTime);
+    if (this.pendingInputs.length > 60) {
+      this.pendingInputs.shift();
+      this.pendingTimes.shift();
+    }
     emitInput(inp);
   }
 
@@ -1059,8 +1158,13 @@ export class ThreeGameEngine {
   private readonly _drawSize = new THREE.Vector2();
 
   private updateSceneParts(dt: number, now: number): void {
+    this.advanceRoomClock(dt);
+    // Server corrections of our plane fade out
+    const fade = Math.exp(-dt * 9);
+    this.corrPos.multiplyScalar(fade);
+    this.corrQuat.slerp(this._q2.identity(), 1 - fade);
     const animTime =
-      this.mode === 'playing' && this.latestSnapshot ? this.latestSnapshot.mapEventTime : this.elapsedTime;
+      this.mode === 'playing' && this.latestSnapshot ? this.roomTime() : this.elapsedTime;
     this.mapHandles.updateAnimations(animTime, dt);
 
     this.pool.updateParticles(dt);
@@ -1116,7 +1220,7 @@ export class ThreeGameEngine {
     if (speed < 20 || speed > 400) return;
     const meta = this.roomPlayersMeta.get(pv.id);
     const r = (PLANE_ARCHETYPES[meta?.planeId ?? 'plastic_jet'] ?? PLANE_ARCHETYPES.plastic_jet).hitboxRadius + 0.8;
-    const t = this.latestSnapshot?.mapEventTime ?? this.elapsedTime;
+    const t = this.roomTime();
     this.frameMoving ??= movingColliders(this.currentMap, t);
     const c = roomContact(this.currentMap, p.x, p.y, p.z, r, t, this.destroyedColliderIds, this.frameMoving);
     if (c) {
@@ -1201,9 +1305,10 @@ export class ThreeGameEngine {
         }
         pv.rig.root.visible = !!rp && rp.alive;
       } else if (pv.id === this.localPlayerId && this.localSim) {
-        // Our own plane: the predicted simulation
-        pv.interpPos.set(this.localSim.x, this.localSim.y, this.localSim.z);
-        pv.interpQuat.set(this.localSim.qx, this.localSim.qy, this.localSim.qz, this.localSim.qw);
+        // Our own plane: the prediction, drawn between its 30 Hz steps, plus the fading correction
+        const alpha = Math.min(1, Math.max(0, (now - this.predStepAt) / this.predStepMs));
+        pv.interpPos.lerpVectors(this.predPrevPos, this.predCurrPos, alpha).add(this.corrPos);
+        pv.interpQuat.slerpQuaternions(this.predPrevQuat, this.predCurrQuat, alpha).premultiply(this.corrQuat);
         pv.rig.root.visible = this.localSim.alive;
       } else {
         interpolateRemote(pv, renderTime);
@@ -1371,7 +1476,7 @@ export class ThreeGameEngine {
       this._listenUp.z
     );
     // Room sounds (background, furniture, train, cat…) on the room clock
-    soundEngine.updateRoom(this.currentMap, this.latestSnapshot?.mapEventTime ?? this.elapsedTime, dt);
+    soundEngine.updateRoom(this.currentMap, this.roomTime(), dt);
 
     if (!this.hudCallback) return;
     const sim = this.localSim;

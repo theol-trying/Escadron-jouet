@@ -25,6 +25,8 @@ uniform float uScale;
 void main() {
   vLook = look;
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  // Puffs right in front of the camera fade out: our own plane's smoke must not hide the view
+  vLook.y *= clamp((-mvPosition.z - 8.0) / 22.0, 0.0, 1.0);
   gl_PointSize = min(400.0, size * uScale / max(1.0, -mvPosition.z));
   gl_Position = projectionMatrix * mvPosition;
 }

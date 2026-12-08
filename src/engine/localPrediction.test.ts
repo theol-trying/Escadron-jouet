@@ -4,7 +4,7 @@ import { quatFromYaw } from '../../shared/flightPhysics';
 import { MAPS } from '../../shared/maps/index';
 import { PLANE_ARCHETYPES } from '../../shared/planes';
 import type { PlayerInputState, SnapshotPlane } from '../../shared/types';
-import { SMOOTH_SHARE, SNAP_DISTANCE, reconcileLocalSim, simFromSnapshot } from './localPrediction';
+import { reconcileLocalSim, simFromSnapshot } from './localPrediction';
 
 const arch = PLANE_ARCHETYPES.plastic_jet;
 const map = MAPS.desk;
@@ -78,14 +78,21 @@ test('prediction: acknowledged inputs are dropped, the others replayed on top of
   assert.ok(sim.z < 0, `glides toward the replayed position (${sim.z})`);
 });
 
-test('prediction: a small gap is closed smoothly, a large one at once', () => {
+test('prediction: the whole flight state follows the server — heading and speed too, not just the position', () => {
+  // The server's plane points elsewhere (a steering input it skipped): before, only the position was
+  // pulled back and our plane kept its own heading, flying crabwise and shooting diagonally
   const sim = simFromSnapshot(auth(), arch);
-  reconcileLocalSim(sim, auth({ x: 4 }), [], arch, map, 0, new Set());
-  assert.ok(Math.abs(sim.x - 4 * SMOOTH_SHARE) < 1e-9, `glides (${sim.x})`);
-
-  const far = simFromSnapshot(auth(), arch);
-  reconcileLocalSim(far, auth({ x: SNAP_DISTANCE + 5 }), [], arch, map, 0, new Set());
-  assert.equal(far.x, SNAP_DISTANCE + 5, 'jumps');
+  const turned = auth({ x: 4, qx: 0, qy: Math.sin(0.3), qz: 0, qw: Math.cos(0.3), speed: arch.cruiseSpeed * 0.8 });
+  reconcileLocalSim(sim, turned, [], arch, map, 0, new Set());
+  assert.equal(sim.x, 4);
+  assert.ok(Math.abs(sim.qy - Math.sin(0.3)) < 1e-9 && Math.abs(sim.qw - Math.cos(0.3)) < 1e-9, 'same heading as the server');
+  assert.equal(sim.speed, arch.cruiseSpeed * 0.8);
+  // Inputs not yet played by the server are replayed at the room time they were predicted at
+  const again = simFromSnapshot(auth(), arch);
+  const pending = [input(1), input(2)];
+  reconcileLocalSim(again, auth({ lastAckSeq: 0 }), pending, arch, map, 0, new Set(), [3, 3.04]);
+  assert.equal(pending.length, 2);
+  assert.ok(again.z < 0, 'replayed ahead of the server position');
 });
 
 test('prediction: status comes from the server, with the sounds to play', () => {

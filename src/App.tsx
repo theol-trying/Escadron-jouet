@@ -122,6 +122,11 @@ export default function App() {
     engineRef.current?.setCameraView(gameplaySettings.cameraView);
   }, [gameplaySettings.cameraView]);
 
+  // Measured round trip: times our plane's prediction and the room clock
+  useEffect(() => {
+    engineRef.current?.setRtt(ping);
+  }, [ping]);
+
   // « Qualité graphique » (Auto = from the graphics card, then adapted while playing)
   useEffect(() => {
     engineRef.current?.configureQuality(gameplaySettings.graphicsQuality);
