@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveSphereVsCollider } from '../flightPhysics';
-import { getMoverColliders, moverPieces, moverSweepColliders, scaleMover, type MapMover } from './movers';
+import { colliderGone, getMoverColliders, moverPieces, moverSweepColliders, scaleMover, swingAngle, toastFlight, type MapMover, type SwingMover, type ToasterMover } from './movers';
+import { GARDEN_MAP } from './garden';
+import { KITCHEN_MAP } from './kitchen';
 import type { MapDefinition } from './types';
 import { DESK_MAP } from './desk';
 
@@ -68,4 +70,34 @@ test('movers: enlarged with the room, the train keeps its lap time', () => {
   assert.ok(Math.abs(q.x - p.x * s) < 1e-9 && Math.abs(q.z - p.z * s) < 1e-9);
   const m = scaleMover(mobile, s);
   assert.equal(m.kind === 'orbit' && m.speed, mobile.speed, 'the mobile turns at the same pace');
+});
+
+test('movers: the swing seats go back and forth under the bar, out of step, as obstacles', () => {
+  const swing = GARDEN_MAP.movers!.find((m): m is SwingMover => m.kind === 'swing')!;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (let t = 0; t < swing.period; t += 0.05) {
+    const [a, b] = moverPieces(swing, t);
+    assert.ok(Math.abs(Math.hypot(a.y - swing.pivotY, a.z - swing.pivotZ) - swing.ropeLength) < 1e-6, 'on its ropes');
+    minZ = Math.min(minZ, a.z);
+    maxZ = Math.max(maxZ, a.z);
+    void b;
+  }
+  assert.ok(maxZ - swing.pivotZ > swing.ropeLength * 0.4 && swing.pivotZ - minZ > swing.ropeLength * 0.4, 'swings both ways');
+  assert.notEqual(swingAngle(swing, 0, 1), swingAngle(swing, 1, 1));
+  const cols = getMoverColliders(GARDEN_MAP, 1.2);
+  assert.equal(cols.length, 2);
+});
+
+test('movers: toasts pop out now and then, are obstacles only in the air, and vanish with the toaster', () => {
+  const toaster = KITCHEN_MAP.movers!.find((m): m is ToasterMover => m.kind === 'toaster')!;
+  assert.equal(toastFlight(toaster, 0, toaster.flight + 0.5), null, 'resting between pops');
+  assert.equal(getMoverColliders(KITCHEN_MAP, toaster.flight + 0.5).length, 0);
+  const mid = toaster.period * 3 + toaster.flight / 2;
+  const [p] = moverPieces(toaster, mid);
+  assert.ok(p.airborne && p.y > toaster.y + toaster.height * 0.9, 'high in the air mid-flight');
+  const cols = getMoverColliders(KITCHEN_MAP, mid);
+  assert.equal(cols.length, 2);
+  assert.ok(colliderGone(cols[0], new Set(['toaster'])), 'gone once the toaster is broken');
+  assert.ok(!colliderGone(cols[0], new Set(['other'])));
 });

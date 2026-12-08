@@ -6,7 +6,7 @@ import type { RewindFrame, ServerPlayer, ServerRoom } from '../types';
 import type { LoopCallbacks } from './callbacks';
 import { applyCombatDamage, damageDestructible } from './damage';
 import { segmentHitsCollider, segmentIntersectsSphere } from './geometry';
-import { getMoverColliders } from '../../shared/maps/movers';
+import { colliderGone, getMoverColliders } from '../../shared/maps/movers';
 import { getEventColliders } from '../../shared/roomEvents';
 
 /* Gun pellets, with lag compensation: a player's shot is tested against where the targets were on
@@ -66,7 +66,7 @@ export function stepProjectiles(
   // Furniture, plus what moves this tick (mobile, toy train, the event cat and its paw)
   const moving = room.projectiles.length > 0 ? [...getMoverColliders(map, room.elapsedTime), ...getEventColliders(map, room.elapsedTime)] : [];
   const blocks = (c: import('../../shared/maps/types').MapCollider, ax: number, ay: number, az: number, bx: number, by: number, bz: number) =>
-    !room.destroyedColliderIds.has(c.id) && segmentHitsCollider(ax, ay, az, bx, by, bz, c, room.elapsedTime);
+    !colliderGone(c, room.destroyedColliderIds) && segmentHitsCollider(ax, ay, az, bx, by, bz, c, room.elapsedTime);
   for (let i = room.projectiles.length - 1; i >= 0; i--) {
     const proj = room.projectiles[i];
     const prevX = proj.x;

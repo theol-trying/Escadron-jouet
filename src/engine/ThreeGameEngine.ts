@@ -5,7 +5,7 @@ import { MAPS } from '../../shared/maps/index';
 import type { MapDefinition } from '../../shared/maps/types';
 import { isObjectiveMode, roundDuration } from '../../shared/objectives';
 import { PLANE_ARCHETYPES } from '../../shared/planes';
-import { getCatPaw, getCatPose, getGarageDoorOpening, getRoomEvent } from '../../shared/roomEvents';
+import { getCatPaw, getCatPose, getRoomEvent } from '../../shared/roomEvents';
 import type {
   GameModeId,
   HitFeedbackEvent,
@@ -547,10 +547,9 @@ export class ThreeGameEngine {
       planes.map((p) => p.interpPos)
     );
 
-    // The room's own event (flush, rain, bats, car) and the garage door rolling up for the car
+    // The room's own event (flush, rain, bats, car; the garage door follows the room clock by itself)
     this.roomEventFx.setVisible(true);
     const own = this.roomEventFx.update(this.currentMap, t, dt, playing, this.glow, this.lightLevel);
-    if (this.currentMapId === 'garage') this.mapHandles.setDoorOpening?.(playing ? getGarageDoorOpening(this.currentMap, t) : 0.5);
     // Overcast sky during the shower
     if (this.scene.background instanceof THREE.Color) {
       const overcast = Math.min(1, (1 - own.light) / 0.4);

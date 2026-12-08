@@ -52,6 +52,8 @@ const BASE_LEVEL: Record<EmitterKind, number> = {
   rain: 0.11,
   bats: 0.09,
   car: 0.13,
+  swing: 0.05,
+  toaster: 0.03,
 };
 
 /**
@@ -94,6 +96,12 @@ export class RoomSoundscape {
       live.update?.(e, t);
       // The cat starts a swipe: meow and whoosh
       if (e.kind === 'purr' && e.rate > 0 && live.lastRate === 0) this.kit.catSwipe(e);
+      // The swing creaks at each end, the toaster pops its toasts
+      if (e.kind === 'swing' && e.rate !== live.lastRate) this.kit.blip('sawtooth', 620, 470, 0.018, 0.22, e);
+      if (e.kind === 'toaster' && e.rate !== live.lastRate) {
+        this.kit.blip('triangle', 220, 900, 0.05, 0.25, e);
+        this.kit.blip('sine', 1568, 1568, 0.04, 0.5, e, 0.05);
+      }
       live.lastRate = e.rate;
       // The toy train whistles now and then
       if (e.kind === 'train') {
@@ -450,6 +458,13 @@ export class RoomSoundscape {
           const f = 6200 + Math.random() * 2600;
           this.kit.blip('sine', f, f * 1.25, 0.018 * em.level, 0.05, em);
         };
+        break;
+      }
+      case 'swing':
+        break;
+      case 'toaster': {
+        // Faint hum of the heating elements
+        chain(osc('sine', 100), 'lowpass', 300, 0.7, 0.6);
         break;
       }
       case 'car': {

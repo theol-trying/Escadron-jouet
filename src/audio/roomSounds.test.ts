@@ -15,7 +15,8 @@ test('room sounds: every room has its own background', () => {
 });
 
 test('room sounds: the noisy furniture is heard from where it stands', () => {
-  assert.deepEqual(new Set(kinds('kitchen')), new Set(['fridge', 'stove', 'blender']));
+  assert.deepEqual(new Set(kinds('kitchen')), new Set(['fridge', 'stove', 'blender', 'toaster']));
+  assert.ok(kinds('garden').includes('swing'), 'the swing creaks');
   assert.ok(kinds('desk').includes('fan'));
   assert.deepEqual(new Set(kinds('bathroom')), new Set(['washer', 'steam', 'toilet']));
   assert.ok(kinds('garden').filter((k) => k === 'sprinkler').length === 1, 'one sprinkler for both jets');

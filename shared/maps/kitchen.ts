@@ -227,6 +227,10 @@ export const KITCHEN_MAP_DESIGN: MapDefinition = {
   ],
   // Clear floor lane in front of the island for the room-event cat
   catPath: { ax: 238, az: 122, bx: -238, bz: 122, y: 6 },
+  movers: [
+    // Toasts popping out of the toaster, flying up and falling back in (none once it is broken)
+    { id: 'toast', kind: 'toaster', slots: [{ x: 82, z: -146 }, { x: 82, z: -138 }], y: 105, period: 9, flight: 2.4, height: 90, toastRadius: 9, damage: 8, requires: 'toaster' },
+  ],
   powerUpSpots: [
     { id: 'pu_island_tunnel', x: 0, y: 38, z: 44 },
     { id: 'pu_sink_arch', x: -95, y: 116, z: -136 },

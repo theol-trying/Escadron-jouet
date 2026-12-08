@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getFanYawAtTime } from '../../../shared/flightPhysics';
 import { ARENA_SCALE } from '../../../shared/constants';
 import { GARDEN_MAP_DESIGN } from '../../../shared/maps/garden';
+import { swingAngle, type SwingMover } from '../../../shared/maps/movers';
 import type { MapSceneHandles } from './types';
 import type { SceneBuildOptions } from '../sceneSetup';
 import { addGrassField, footprintsOf } from './grassField';
@@ -216,14 +217,23 @@ export function buildGardenScene(scene: THREE.Scene, maxAniso: number, opts: Sce
   cameraColliders.push(topBar);
   rootGroup.add(topBar);
 
-  // Swing seats + chains
-  addStaticBox(34, 34, -120, 54, 42, -100, blueMat);
-  addStaticBox(66, 34, -120, 86, 42, -100, blueMat);
-  for (const cx of [36, 52, 68, 84]) {
-    const ch = new THREE.Mesh(chainGeo, whiteFenceMat);
-    ch.position.set(cx, 104, -110);
-    rootGroup.add(ch);
-  }
+  // Swing seats + chains, each hanging from a pivot on the top bar (they swing: shared/maps/movers.ts)
+  const swing = GARDEN_MAP_DESIGN.movers!.find((m): m is SwingMover => m.kind === 'swing')!;
+  const seatPivots = swing.seats.map((x) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, swing.pivotY, swing.pivotZ);
+    rootGroup.add(pivot);
+    const seat = addStaticBox(x - 10, 34, -120, x + 10, 42, -100, blueMat, true, false);
+    seat.position.set(0, -swing.ropeLength, 0);
+    pivot.add(seat);
+    for (const dx of [-8, 8]) {
+      const ch = new THREE.Mesh(chainGeo, whiteFenceMat);
+      ch.scale.y = swing.ropeLength / 130;
+      ch.position.set(dx, -swing.ropeLength / 2, 0);
+      pivot.add(ch);
+    }
+    return pivot;
+  });
 
   // Sandbox (-185..-85, Z: 55..145) + plastic bucket
   addStaticBox(-185, 0, 55, -85, 18, 63, woodMat);
@@ -444,6 +454,7 @@ export function buildGardenScene(scene: THREE.Scene, maxAniso: number, opts: Sce
     powerUpZoneRings,
     updateAnimations: (elapsedTime: number) => {
       for (const f of roomFx) f.update(elapsedTime);
+      seatPivots.forEach((p, i) => (p.rotation.x = -swingAngle(swing, i, elapsedTime)));
       const wz = GARDEN_MAP_DESIGN.windZones[0];
       if (wz) {
         sprinklerRotor.rotation.y = getFanYawAtTime(

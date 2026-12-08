@@ -60,8 +60,15 @@ export function drawMinimap(canvas: HTMLCanvasElement, mapId: MapId, blips: read
       if (m.kind === 'loop') {
         m.points.forEach((p, i) => (i ? ctx.lineTo(toMx(p.x), toMy(p.z)) : ctx.moveTo(toMx(p.x), toMy(p.z))));
         ctx.closePath();
-      } else {
+      } else if (m.kind === 'orbit') {
         ctx.ellipse(toMx(m.cx), toMy(m.cz), toMx(m.cx + m.radius) - toMx(m.cx), toMy(m.cz + m.radius) - toMy(m.cz), 0, 0, Math.PI * 2);
+      } else if (m.kind === 'swing') {
+        // The seats' path: a short line along Z under the top bar
+        const reach = Math.sin(Math.max(...m.amplitudes)) * m.ropeLength;
+        for (const x of m.seats) {
+          ctx.moveTo(toMx(x), toMy(m.pivotZ - reach));
+          ctx.lineTo(toMx(x), toMy(m.pivotZ + reach));
+        }
       }
       ctx.stroke();
     }

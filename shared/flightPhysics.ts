@@ -1,5 +1,5 @@
-import { getEventColliders, getEventPush, hash01 } from './roomEvents';
-import { getMoverColliders } from './maps/movers';
+import { getEventColliders, getEventPush, getWindGate, hash01 } from './roomEvents';
+import { colliderGone, getMoverColliders } from './maps/movers';
 import type { HazardZoneConfig, MapCollider, MapDefinition } from './maps/types';
 import type { PlaneArchetype } from './planes';
 import type { PlaneSimState, PlayerInputState, Vec3 } from './types';
@@ -449,7 +449,8 @@ export function stepPlanePhysics(
     nz += right.z * state.barrelRollDir * dodgeSpeed * dt;
   }
 
-  // Dynamic wind zones (e.g., oscillating desk fan or spinning lawn sprinkler)
+  // Dynamic wind zones (e.g., oscillating desk fan or spinning lawn sprinkler; garage gusts follow its door)
+  const windGate = map.windZones.length > 0 ? getWindGate(map, elapsedTime) : 1;
   for (const wz of map.windZones) {
     const dx = nx - wz.originX;
     const dy = ny - wz.originY;
@@ -468,8 +469,8 @@ export function stepPlanePhysics(
       const dot = (dx * dirX + dz * dirZ) / dist;
       if (dot > Math.cos(wz.coneHalfAngle) && Math.abs(dy) < (wz.verticalHalfExtent ?? 35)) {
         const falloff = 1 - dist / wz.range;
-        nx += dirX * wz.pushStrength * falloff * dt;
-        nz += dirZ * wz.pushStrength * falloff * dt;
+        nx += dirX * wz.pushStrength * windGate * falloff * dt;
+        nz += dirZ * wz.pushStrength * windGate * falloff * dt;
       }
     }
   }
@@ -501,7 +502,7 @@ export function stepPlanePhysics(
       ? [...map.colliders, ...eventColliders, ...moverColliders]
       : map.colliders;
   for (const col of colliders) {
-    if (destroyedColliderIds?.has(col.id)) continue;
+    if (colliderGone(col, destroyedColliderIds)) continue;
     const hit = resolveSphereVsCollider(nx, ny, nz, r, col, elapsedTime);
     if (hit) {
       nx += hit.nx * (hit.depth + 0.3);

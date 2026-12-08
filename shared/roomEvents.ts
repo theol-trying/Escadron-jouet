@@ -313,17 +313,44 @@ export function getCarPose(map: MapDefinition, time: number): CarPose | null {
   return { frontZ: z * s, moving, lights: p > 0.06 && p < 0.94, progress: p };
 }
 
+/** The garage door's own rhythm (seconds in the cycle → opening): half open, closed, wide open… */
+export const GARAGE_DOOR_CYCLE = 64;
+const DOOR_KEYS: Array<[number, number]> = [
+  [0, 0.5],
+  [22, 0.5],
+  [25, 0.04],
+  [36, 0.04],
+  [40, 1],
+  [54, 1],
+  [57, 0.5],
+  [64, 0.5],
+];
+
 /**
- * How far the garage's overhead door is up (0 closed, 0.5 half open as usual, 1 fully up): it rolls
- * up for the car and comes back down after it.
+ * How far the garage's overhead door is up (0 closed, 0.5 half open, 1 fully up). It goes down and up
+ * on its own every minute or so (the gusts through it follow), and rolls all the way up for the car.
  */
 export function getGarageDoorOpening(map: MapDefinition, time: number): number {
-  const HALF = 0.5;
+  const c = ((time % GARAGE_DOOR_CYCLE) + GARAGE_DOOR_CYCLE) % GARAGE_DOOR_CYCLE;
+  let base = 0.5;
+  for (let i = 0; i < DOOR_KEYS.length - 1; i++) {
+    const [t0, a] = DOOR_KEYS[i];
+    const [t1, b] = DOOR_KEYS[i + 1];
+    if (c >= t0 && c <= t1) {
+      base = a + (b - a) * ease((c - t0) / (t1 - t0));
+      break;
+    }
+  }
   const ev = getRoomEvent(map, time);
-  if (!ev || ev.kind !== 'car') return HALF;
+  if (!ev || ev.kind !== 'car') return base;
   const p = ev.progress;
   const up = p < 0.12 ? ease(p / 0.12) : p > 0.9 ? ease((1 - p) / 0.1) : 1;
-  return HALF + (1 - HALF) * up;
+  return base + (1 - base) * up;
+}
+
+/** Strength factor of a room's wind zones now: the garage gusts follow how far its door is open. */
+export function getWindGate(map: MapDefinition, time: number): number {
+  return map.id === 'garage' ? Math.min(1.6, 2 * getGarageDoorOpening(map, time)) : 1;
 }
 
 function carColliders(map: MapDefinition, time: number): MapCollider[] {

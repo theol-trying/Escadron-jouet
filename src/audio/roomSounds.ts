@@ -1,7 +1,7 @@
 import { getFanYawAtTime } from '../../shared/flightPhysics';
-import { moverPieces } from '../../shared/maps/movers';
+import { moverPieces, swingAngle } from '../../shared/maps/movers';
 import type { MapCollider, MapDefinition } from '../../shared/maps/types';
-import { FLUSH_CENTER, eventEnvelope, getBats, getCarPose, getCatPaw, getCatPose, getRoomEvent } from '../../shared/roomEvents';
+import { FLUSH_CENTER, eventEnvelope, getBats, getCarPose, getCatPaw, getCatPose, getRoomEvent, getWindGate } from '../../shared/roomEvents';
 import type { MapId } from '../../shared/types';
 
 /**
@@ -56,7 +56,9 @@ export type EmitterKind =
   | 'flush'
   | 'rain'
   | 'bats'
-  | 'car';
+  | 'car'
+  | 'swing'
+  | 'toaster';
 
 /** A sound source in the room at this moment (gameplay units). */
 export interface RoomEmitter {
@@ -112,11 +114,24 @@ export function roomEmitters(map: MapDefinition, time: number): RoomEmitter[] {
       out.push({ id: `fan_${i}`, kind: 'fan', x: w.originX, y: w.originY, z: w.originZ, level: 1, rate: 0 });
     } else {
       // Gusts through a window or a door: they come and go
-      const gust = 0.35 + 0.65 * Math.max(0, Math.sin(time * 0.45 + i * 1.7)) ** 2;
+      // (the garage's follow its door: none when it is closed)
+      const gust = (0.35 + 0.65 * Math.max(0, Math.sin(time * 0.45 + i * 1.7)) ** 2) * Math.min(1.3, getWindGate(map, time));
       out.push({ id: `gust_${i}`, kind: 'gust', x: w.originX, y: w.originY, z: w.originZ, level: gust, rate: 0 });
     }
   });
   for (const m of map.movers ?? []) {
+    if (m.kind === 'swing') {
+      // « rate » flips at each end of the swing (a creak there)
+      const a = swingAngle(m, 0, time);
+      const b = swingAngle(m, 0, time + 0.05);
+      out.push({ id: m.id, kind: 'swing', x: m.seats[0], y: m.pivotY, z: m.pivotZ, level: 1, rate: b > a ? 1 : -1 });
+      continue;
+    }
+    if (m.kind === 'toaster') {
+      // « rate » counts the pops (a spring and a ding each time)
+      out.push({ id: m.id, kind: 'toaster', x: m.slots[0].x, y: m.y, z: m.slots[0].z, level: 1, rate: Math.floor(time / m.period) });
+      continue;
+    }
     if (m.kind !== 'loop') continue;
     const engine = moverPieces(m, time)[0];
     const s = map.arenaScale ?? 1;

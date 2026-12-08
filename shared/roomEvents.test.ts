@@ -18,6 +18,7 @@ import {
   getEventPush,
   getGarageDoorOpening,
   getRoomEvent,
+  getWindGate,
   type RoomEventKind,
 } from './roomEvents';
 import type { PlaneSimState } from './types';
@@ -170,7 +171,11 @@ test('the car rolls the door up, drives in, parks, and backs out', () => {
   const ev = getRoomEvent(map, mid)!;
   const start = mid - ev.progress * ev.duration;
   const at = (p: number) => start + p * ev.duration;
-  assert.equal(getGarageDoorOpening(map, 30), 0.5, 'half open the rest of the time');
+  assert.equal(getGarageDoorOpening(map, 10), 0.5, 'half open most of the time');
+  assert.ok(getGarageDoorOpening(map, 30) < 0.1, 'closed now and then');
+  assert.equal(getGarageDoorOpening(map, 47), 1, 'wide open now and then');
+  assert.ok(getWindGate(map, 30) < 0.2 && getWindGate(map, 47) > 1.4, 'the gusts follow the door');
+  assert.equal(getWindGate(MAPS.desk, 30), 1);
   assert.equal(getGarageDoorOpening(map, at(0.5)), 1, 'fully up for the car');
   assert.equal(getEventColliders(map, at(0.05)).length, 0, 'still in the street');
   const parked = getCarPose(map, at(0.5))!;

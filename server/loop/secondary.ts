@@ -5,7 +5,7 @@ import type { ServerPlayer, ServerRoom } from '../types';
 import type { LoopCallbacks } from './callbacks';
 import { applyCombatDamage, damageDestructible } from './damage';
 import { round2, segmentHitsCollider, segmentIntersectsSphere } from './geometry';
-import { getMoverColliders } from '../../shared/maps/movers';
+import { colliderGone, getMoverColliders } from '../../shared/maps/movers';
 import { getEventColliders } from '../../shared/roomEvents';
 import { SPLASH_TARGET } from '../../shared/types';
 
@@ -92,7 +92,7 @@ export function stepSecondaryProjectiles(
       sp.z > hb.maxZ ||
       [...map.colliders, ...moving].some(
         (c) =>
-          !room.destroyedColliderIds.has(c.id) &&
+          !colliderGone(c, room.destroyedColliderIds) &&
           segmentHitsCollider(prevX, prevY, prevZ, sp.x, sp.y, sp.z, c, room.elapsedTime)
       );
 

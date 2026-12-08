@@ -22,8 +22,9 @@ export const PLANE_SPEED_SCALE = 0.72;
  * 8 = the event cat swats with its paw (a moving obstacle in the shared physics).
  * 9 = bigger rooms and slower planes (ARENA_SCALE 1.65, PLANE_SPEED_SCALE 0.72: shared physics).
  * 10 = room events of their own (flush, rain, bats, car: shared physics).
+ * 11 = swing seats, popping toasts, garage door that drives the gusts (shared physics).
  */
-export const PROTOCOL_VERSION = 10;
+export const PROTOCOL_VERSION = 11;
 
 export const REMOTE_INTERP_DELAY_MS = 95;
 export const MAX_LAG_COMPENSATION_MS = 250;

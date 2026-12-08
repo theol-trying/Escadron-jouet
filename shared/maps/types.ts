@@ -24,6 +24,8 @@ export interface BoxCollider {
   maxZ: number;
   damageOnHit?: number;
   hinge?: HingeDoorAnimation;
+  /** Gone with this other (destructible) collider */
+  requires?: string;
 }
 
 export interface SphereCollider {
@@ -35,6 +37,8 @@ export interface SphereCollider {
   z: number;
   radius: number;
   damageOnHit?: number;
+  /** Gone with this other (destructible) collider */
+  requires?: string;
 }
 
 export interface CapsuleCollider {
@@ -49,6 +53,8 @@ export interface CapsuleCollider {
   bz: number;
   radius: number;
   damageOnHit?: number;
+  /** Gone with this other (destructible) collider */
+  requires?: string;
 }
 
 export type MapCollider = BoxCollider | SphereCollider | CapsuleCollider;

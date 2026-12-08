@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getHingeDoorAngleAtTime } from '../../../shared/flightPhysics';
 import { ARENA_SCALE } from '../../../shared/constants';
 import { KITCHEN_MAP_DESIGN } from '../../../shared/maps/kitchen';
+import { moverPieces, type ToasterMover } from '../../../shared/maps/movers';
 import type { MapSceneHandles } from './types';
 import { createTileMaps } from '../richTextures';
 import type { SceneBuildOptions } from '../sceneSetup';
@@ -413,9 +414,23 @@ export function buildKitchenScene(scene: THREE.Scene, maxAniso: number, opts: Sc
   const toasterBody = addStaticBox(68, 88, -156, 96, 108, -130, chromeMat, true, false);
   const toastMat = createCelMaterial(0xd97706);
   disposables.push(toastMat);
-  const toast1 = addStaticBox(73, 108, -148, 91, 114, -144, toastMat, true, false);
-  const toast2 = addStaticBox(73, 108, -140, 91, 114, -136, toastMat, true, false);
-  toasterGroup.add(toasterBody, toast1, toast2);
+  // Toasts: they pop up now and then, fly and fall back in (shared/maps/movers.ts)
+  const toaster = KITCHEN_MAP_DESIGN.movers!.find((m): m is ToasterMover => m.kind === 'toaster')!;
+  const crustMat = createCelMaterial(0x92400e);
+  disposables.push(crustMat);
+  const toasts = toaster.slots.map(() => {
+    const t = addStaticBox(-9, -9, -2, 9, 9, 2, toastMat, true, false);
+    const crust = addStaticBox(-9.6, 8, -2.3, 9.6, 9.8, 2.3, crustMat, false, false);
+    t.add(crust);
+    crust.position.set(0, 8.9, 0);
+    return t;
+  });
+  toasterGroup.add(toasterBody, ...toasts);
+  // Lever on the side (down while the toasts are in, it jumps up when they pop)
+  const leverMat = createCelMaterial(0x1f2937);
+  disposables.push(leverMat);
+  const lever = addStaticBox(95, 96, -146, 99, 100, -140, leverMat, false, false);
+  toasterGroup.add(lever);
   rootGroup.add(toasterGroup);
   destructibleGroups.set('toaster', toasterGroup);
 
@@ -466,6 +481,11 @@ export function buildKitchenScene(scene: THREE.Scene, maxAniso: number, opts: Sc
     powerUpZoneRings,
     updateAnimations: (elapsedTime: number, dt: number) => {
       for (const f of roomFx) f.update(elapsedTime);
+      moverPieces(toaster, elapsedTime).forEach((p, i) => {
+        toasts[i].position.set(p.x, p.y, p.z);
+        toasts[i].rotation.x = p.tilt ?? 0;
+        if (i === 0) lever.position.y = p.y > toaster.y + 1 ? 104 : 98;
+      });
       // Animated swinging fridge door synced with server elapsedTime
       fridgeDoorPivot.rotation.y = getHingeDoorAngleAtTime(-1.18, 10, elapsedTime);
 

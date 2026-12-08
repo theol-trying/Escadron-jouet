@@ -139,7 +139,10 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
               chasse d'eau qui aspire vers la cuvette (salle de bain), averse qui plaque les avions vers le sol
               et assombrit le ciel (jardin), chauves-souris sorties de la lucarne = obstacles (grenier), voiture
               qui rentre au garage porte relevée puis ressort (garage) ; les bots fuient la cuvette ; PROTOCOL 10
-        - [ ] meubles mobiles : balançoire (jardin), grille-pain qui éjecte ses toasts (cuisine), porte du garage
+        - [x] meubles mobiles (shared/maps/movers.ts, testé) : sièges de balançoire qui se balancent (jardin),
+              toasts éjectés du grille-pain puis retombés, partis avec lui s'il est cassé (cuisine, « requires »),
+              porte du garage qui se ferme / s'ouvre grand toute seule, les rafales suivent (getWindGate) ;
+              grincement, « ding » ; PROTOCOL 11
         - [ ] billes dorées cachées dans chaque pièce → peinture dorée
         - [ ] variante de nuit des pièces, une musique par pièce, jingles
         - [ ] coup de grâce rejoué au ralenti pour tout le monde en fin de manche
@@ -150,8 +153,8 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
         - [ ] spectateur réalisateur, carnet de vol + défis du jour, photo / clip à télécharger
         - [ ] outils de l'hôte (passer la main, retirer) + « Maître du jeu » (jeton Render MAITRE_DU_JEU_TOKEN)
 
-➜ REPRENDRE ICI (8/12) : chantier 23 en cours, point 1 fait (événements de pièce). Reprendre au point 2
-  (meubles mobiles). 7 pièces, 6 avions, 5 modes + Premier vol ; 167 tests ; PROTOCOL 10.
+➜ REPRENDRE ICI (8/12) : chantier 23 en cours, points 1-2 faits. Reprendre au point 3 (billes dorées).
+  7 pièces, 6 avions, 5 modes + Premier vol ; 169 tests ; PROTOCOL 11.
   Pas encore essayé à plusieurs sur le site : vérifier le vol (plus de diagonale), la difficulté, la caméra
   qui penche. Hors chantier : décor de Noël (1/12 → 6/1), « Règles du jour » (mutateurs).
 

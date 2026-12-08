@@ -74,8 +74,6 @@ export const GARDEN_MAP_DESIGN: MapDefinition = {
     capsule('swing_post_left', 10, 0, -110, 18, 168, -110, 4.5),
     capsule('swing_post_right', 110, 0, -110, 102, 168, -110, 4.5),
     capsule('swing_top_bar', 8, 168, -110, 112, 168, -110, 5.0),
-    box('swing_seat_1', 34, 34, -120, 54, 42, -100, 'medium'),
-    box('swing_seat_2', 66, 34, -120, 86, 42, -100, 'medium'),
 
     // Sandbox frame & sand floor + plastic bucket
     box('sandbox_wall_n', -185, 0, 55, -85, 18, 63),
@@ -212,6 +210,10 @@ export const GARDEN_MAP_DESIGN: MapDefinition = {
   hazardZones: [],
   // Along the east fence (only a grass tuft on the way) for the room-event cat
   catPath: { ax: 225, az: -172, bx: 225, bz: 172, y: 6 },
+  movers: [
+    // The two swing seats, swinging along Z under the top bar (out of step with each other)
+    { id: 'swing', kind: 'swing', pivotY: 168, pivotZ: -110, seats: [44, 76], amplitudes: [0.55, 0.42], ropeLength: 128, period: 3.4, seatHalfWidth: 10, seatRadius: 5, damage: 10 },
+  ],
   powerUpSpots: [
     { id: 'pu_doghouse_tunnel', x: -130, y: 28, z: -105 },
     { id: 'pu_swing_arch', x: 60, y: 94, z: -110 },

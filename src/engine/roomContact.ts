@@ -1,5 +1,5 @@
 import { getFanYawAtTime, resolveSphereVsCollider } from '../../shared/flightPhysics';
-import { getMoverColliders } from '../../shared/maps/movers';
+import { colliderGone, getMoverColliders } from '../../shared/maps/movers';
 import type { MapCollider, MapDefinition } from '../../shared/maps/types';
 import { getEventColliders } from '../../shared/roomEvents';
 
@@ -43,7 +43,7 @@ export function roomContact(
   if (hb.maxY - y < r) return { x, y: hb.maxY, z, nx: 0, ny: -1, nz: 0 };
   const check = (cols: Iterable<MapCollider>) => {
     for (const col of cols) {
-      if (destroyed?.has(col.id)) continue;
+      if (colliderGone(col, destroyed)) continue;
       const hit = resolveSphereVsCollider(x, y, z, r, col, time);
       if (hit) {
         const d = r - hit.depth;

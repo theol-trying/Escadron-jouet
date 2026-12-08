@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GARAGE_BIKE, GARAGE_MAP_DESIGN } from '../../../shared/maps/garage';
+import { getGarageDoorOpening, getWindGate } from '../../../shared/roomEvents';
 import { createWoodGrainTexture } from '../toonMaterials';
 import type { SceneBuildOptions } from '../sceneSetup';
 import { createRoomKit } from './sceneKit';
@@ -365,6 +366,10 @@ export function buildGarageScene(scene: THREE.Scene, maxAniso: number, opts: Sce
   let power = 1;
   const handles = kit.finish((t) => {
     for (const f of roomFx) f.update(t);
+    // The overhead door goes down and up by itself (and all the way up for the car): the gusts follow
+    const open = getGarageDoorOpening(GARAGE_MAP_DESIGN, t);
+    setDoorOpening(open);
+    const gate = Math.min(1.3, getWindGate(GARAGE_MAP_DESIGN, t));
     // Front wheel of the bike turning slowly (someone gave it a push)
     wheels[1].rotation.z = -t * 0.9;
     // Neon flicker now and then
@@ -381,12 +386,11 @@ export function buildGarageScene(scene: THREE.Scene, maxAniso: number, opts: Sce
         wind.originZ - Math.cos(gustYaw) * d
       );
       leaf.rotation.set(t * 3 + i, t * 2 + i * 0.7, t * 1.3);
-      leaf.scale.setScalar(Math.sin(k * Math.PI) * 1.2);
+      leaf.scale.setScalar(Math.sin(k * Math.PI) * 1.2 * gate);
     });
   }, (level) => {
     // Neon tubes go dark in a blackout (their light, through kit.lamp, too)
     power = level;
   });
-  handles.setDoorOpening = setDoorOpening;
   return handles;
 }
