@@ -629,6 +629,15 @@ class SoundEngine {
     });
   }
 
+  /** A golden marble found: a bright little chime (a longer flourish for the last one). */
+  public playMarble(all = false): void {
+    const notes = all ? [1046.5, 1318.5, 1568, 2093, 2637] : [1318.5, 1760, 2637];
+    notes.forEach((freq, i) => {
+      this.blip('sine', freq, freq, 0.13, 0.35, undefined, i * 0.07);
+      this.blip('triangle', freq * 2, freq * 2, 0.03, 0.2, undefined, i * 0.07);
+    });
+  }
+
   public playPropBreak(pos?: SoundPos): void {
     // Toy plastic/ceramic pop & crunch
     [420, 260, 620].forEach((freq, idx) => {

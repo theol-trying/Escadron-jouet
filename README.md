@@ -51,18 +51,28 @@ puis utiliser un objet, vue cockpit). Les consignes affichent tes propres touche
 ### Les pièces
 
 - **Le bureau** — clavier canyon, tiroir tunnel, tours de briques, ventilateur oscillant.
-- **La cuisine** — îlot tunnel, frigo qui s’ouvre quand il veut, courant chaud des plaques, mixeur mortel.
-- **Le jardin** — arroseur rotatif, bac à sable, niche, nains de jardin.
+- **La cuisine** — îlot tunnel, frigo qui s’ouvre quand il veut, courant chaud des plaques, mixeur mortel, et un
+  **grille-pain qui éjecte ses toasts** de temps en temps (ils cognent ; plus de toasts une fois le grille-pain cassé).
+- **Le jardin** — arroseur rotatif, bac à sable, niche, nains de jardin, **balançoire dont les sièges se balancent**.
 - **Le grenier** — charpente à slalomer, malle, cheval à bascule, courant d’air de la lucarne, toile d’araignée mortelle.
 - **La chambre d’enfant** — un **mobile qui tourne** au plafond et un **petit train en marche** autour du tapis (des
   obstacles qui bougent : ils cognent), lit, armoire, nounours, coffre à jouets, brise de la fenêtre.
 - **La salle de bain** — la **vapeur** du bain fait monter les avions, un **canard** en plastique flotte (il se casse), un
   **vrai miroir** reflète la partie, et gare aux **toilettes** : plonger dans la cuvette est fatal.
-- **Le garage** — vélo **suspendu au plafond**, établi et panneau à outils, étagères en métal, et la porte entrouverte sur
-  la rue qui laisse entrer des **rafales** (et des feuilles).
+- **Le garage** — vélo **suspendu au plafond**, établi et panneau à outils, étagères en métal, et la **porte de garage**
+  qui se ferme et s’ouvre grand toute seule : les **rafales** (et les feuilles) suivent son ouverture.
 
 Des **événements** surviennent en cours de partie : un chat géant traverse la pièce (obstacle qui bouscule les avions,
-et qui **donne des coups de patte** à ceux qui passent devant lui), ou le courant saute quelques secondes.
+et qui **donne des coups de patte** à ceux qui passent devant lui), ou le courant saute quelques secondes. Quatre
+pièces ont en plus **leur propre événement** :
+- salle de bain : la **chasse d’eau aspire** les avions vers la cuvette (fatale) ;
+- jardin : une **averse** plaque les avions vers le sol et assombrit le ciel ;
+- grenier : des **chauves-souris** sortent de la lucarne et volent sous le toit (elles mordent un peu) ;
+- garage : la porte se relève et **la voiture rentre** se garer au milieu, puis ressort (attention au capot).
+
+**Billes dorées** : trois billes dorées sont cachées dans chaque pièce (sous les meubles, derrière un carton, au
+milieu du mobile…). Il suffit de passer dedans pour la ramasser ; trouver les 21 débloque la peinture **Bille d’Or**.
+Le compte est dans le hangar.
 
 ### Pendant la partie
 
@@ -110,6 +120,7 @@ affiche ce qu’il reste à faire pour chaque objet) :
 | Peinture Violet Galaxie | 1 match gagné |
 | Autocollant Couronne | 2 matchs gagnés |
 | Peinture Or Trophée | 3 matchs gagnés |
+| Peinture Bille d’Or | les 21 billes dorées cachées dans les pièces ([`src/goldenMarbles.ts`](src/goldenMarbles.ts)) |
 
 En fin de match : podium 3D et titres (As du jour, Kamikaze, Ramasse-tout, Démolisseur, Increvable).
 Les seuils se règlent dans [`src/progression.ts`](src/progression.ts).

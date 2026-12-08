@@ -20,7 +20,8 @@ import { keysLabel } from './input/keyLabels';
 import { TutorialPanel } from './components/TutorialPanel';
 import { FR } from './i18n/fr';
 import { getSocket } from './net/socketClient';
-import { loadProgress, type PlayerProgress, type UnlockedItem } from './progression';
+import { MARBLE_TOTAL } from './goldenMarbles';
+import { loadProgress, recordMarble, saveProgress, type PlayerProgress, type UnlockedItem } from './progression';
 import {
   DEFAULT_GAMEPLAY,
   loadGameplaySettings,
@@ -61,6 +62,8 @@ export default function App() {
   const progressRef = useRef(progress);
   progressRef.current = progress;
   const [newUnlocks, setNewUnlocks] = useState<UnlockedItem[]>([]);
+  // « Bille dorée trouvée ! » shown a few seconds in flight
+  const [marbleNotice, setMarbleNotice] = useState<string | null>(null);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(() =>
     soundEngine.getSettings()
   );
@@ -187,6 +190,25 @@ export default function App() {
 
   // The 3D engine, created once
   useGameEngine({ canvasMountRef, engineRef, hudRef, gameplayRef, roomRef, localPlayerIdRef, setEngineReady });
+
+  // Golden marbles: the engine spots the pickup, the progress (this device) keeps it
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.setGoldenMarbles(progressRef.current.marbles, (id) => {
+      const r = recordMarble(progressRef.current, id);
+      if (!r.isNew) return;
+      saveProgress(r.progress);
+      progressRef.current = r.progress;
+      setProgress(r.progress);
+      setMarbleNotice(r.unlocked.length > 0 ? FR.marbles.all(r.unlocked[0].nameFr) : FR.marbles.found(r.progress.marbles.length, MARBLE_TOTAL));
+    });
+  }, [engineReady]);
+  useEffect(() => {
+    if (!marbleNotice) return;
+    const t = window.setTimeout(() => setMarbleNotice(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [marbleNotice]);
 
   // Server connection (join, rejoin, invitations, updates)
   const joinRoom = useGameSocket({
@@ -349,6 +371,12 @@ export default function App() {
           onStartMatch={handleStartMatch}
           onLeaveRoom={handleLeaveRoom}
         />
+      )}
+
+      {inMatch && marbleNotice && (
+        <div className="pointer-events-none fixed left-1/2 top-[30%] z-40 -translate-x-1/2 rounded-full border-2 border-amber-500 bg-amber-100/95 px-5 py-2 text-sm font-black text-amber-900 shadow-lg">
+          {marbleNotice}
+        </div>
       )}
 
       {/* In-Match HUD */}

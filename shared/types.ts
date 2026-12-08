@@ -20,7 +20,8 @@ export type PaintId =
   | 'white'
   | 'purple'
   | 'pink'
-  | 'gold';
+  | 'gold'
+  | 'marble';
 
 export type StickerId = 'star' | 'lightning' | 'target' | 'flame' | 'heart' | 'crown';
 

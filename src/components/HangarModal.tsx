@@ -8,6 +8,7 @@ import {
   STICKER_ORDER,
 } from '../../shared/planes';
 import type { PlayerCosmetics } from '../../shared/types';
+import { MARBLE_TOTAL } from '../goldenMarbles';
 import { FR } from '../i18n/fr';
 import {
   PAINT_UNLOCKS,
@@ -140,13 +141,16 @@ export function HangarModal({ cosmetics, progress, onChange, onClose }: HangarMo
                   {active && (
                     <Check
                       className={`h-5 w-5 ${
-                        pid === 'white' || pid === 'yellow' ? 'text-slate-900' : 'text-white'
+                        pid === 'white' || pid === 'yellow' || pid === 'marble' ? 'text-slate-900' : 'text-white'
                       }`}
                     />
                   )}
                 </button>
               );
             })}
+          </div>
+          <div className="mt-2 text-xs font-semibold text-amber-700">
+            {FR.marbles.hangar(progress.marbles.length, MARBLE_TOTAL)}
           </div>
         </div>
 

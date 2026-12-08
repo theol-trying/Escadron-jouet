@@ -26,6 +26,8 @@ import { computeAimAssist } from './aimAssist';
 import { CameraRig } from './cameraRig';
 import { CatVisual } from './catModel';
 import { RoomEventVisuals } from './roomEventVisuals';
+import { GoldenMarbleVisuals } from './goldenMarbleVisuals';
+import { MARBLE_TOTAL, touchedMarbles } from '../goldenMarbles';
 import { DebrisField } from './debris';
 import type {
   ActivePlaneVisual,
@@ -155,6 +157,10 @@ export class ThreeGameEngine {
   private cat: CatVisual;
   /** The rooms' own events: flush, rain, bats, car (roomEventVisuals.ts) */
   private roomEventFx: RoomEventVisuals;
+  /** Golden marbles hidden in the room (src/goldenMarbles.ts): the ones we have not found yet */
+  private marbles: GoldenMarbleVisuals;
+  private marblesFound = new Set<string>();
+  private onMarbleFound: ((id: string) => void) | null = null;
   private gameMode: GameModeId = 'last_plane_ffa';
   private readonly podiumAnchor = new THREE.Vector3();
   private confettiTimer = 0;
@@ -342,6 +348,8 @@ export class ThreeGameEngine {
     this.applyRoomLighting('desk');
     this.cat = new CatVisual(this.scene);
     this.roomEventFx = new RoomEventVisuals(this.scene);
+    this.marbles = new GoldenMarbleVisuals(this.scene);
+    this.marbles.setVisible(false);
 
     // Build initial 3D world
     this.maxAniso = this.renderer.capabilities.getMaxAnisotropy();
@@ -573,6 +581,26 @@ export class ThreeGameEngine {
     return fridgeOpening ? 'fridge' : null;
   }
 
+  /** Golden marbles already found on this device, and who to tell when one more is picked up. */
+  public setGoldenMarbles(found: Iterable<string>, onFound: (id: string) => void): void {
+    this.marblesFound = new Set(found);
+    this.onMarbleFound = onFound;
+    this.marbles.setFound(this.marblesFound);
+  }
+
+  /** Our plane flies through a golden marble: sparkle, chime, saved by the app. */
+  private pickMarbles(pos: THREE.Vector3): void {
+    for (const id of touchedMarbles(this.currentMap, pos.x, pos.y, pos.z, this.marblesFound)) {
+      this.marblesFound.add(id);
+      this.marbles.setFound(this.marblesFound);
+      this.glow.flash(pos.x, pos.y, pos.z, 26, 0xffd54a, 0.5, 1.6);
+      this.glow.shockwave(pos.x, pos.y, pos.z, 30, 0xffe08a, 0.5);
+      this.confetti.burst(pos.x, pos.y, pos.z, Math.round(30 * this.profile.effects), [0xfacc15, 0xfde68a, 0xffffff], 45);
+      soundEngine.playMarble(this.marblesFound.size >= MARBLE_TOTAL);
+      this.onMarbleFound?.(id);
+    }
+  }
+
   /** Game mode of the room (objective modes show rings / the king zone). */
   public setGameMode(mode: GameModeId): void {
     this.gameMode = mode;
@@ -606,6 +634,7 @@ export class ThreeGameEngine {
 
     this.titleTour.setVisible(mode === 'title_tour');
     this.roomEventFx.setVisible(mode === 'playing' || mode === 'podium');
+    this.marbles.setVisible(mode === 'playing');
     if (mode !== 'playing') this.planeShadows.clear();
 
     // Show/hide hangar plane
@@ -1486,6 +1515,10 @@ export class ThreeGameEngine {
     let focusPos: THREE.Vector3 | null = null;
     let focusQuat: THREE.Quaternion | null = null;
     let isBoosting = false;
+    this.marbles.update(this.currentMap, this.elapsedTime, this.glow);
+    if (localVisual && this.localSim && this.localSim.alive && !replay && this.mode === 'playing') {
+      this.pickMarbles(localVisual.interpPos);
+    }
     if (localVisual && this.localSim && this.localSim.alive) {
       focusPos = localVisual.interpPos;
       focusQuat = localVisual.interpQuat;
@@ -1684,6 +1717,7 @@ export class ThreeGameEngine {
     this.raceGhost.dispose();
     this.cat.dispose();
     this.roomEventFx.dispose();
+    this.marbles.dispose();
     this.extrasRenderer.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode) {

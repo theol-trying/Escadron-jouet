@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isPaintUnlocked, isStickerUnlocked, recordMatch, requirementLabel, type PlayerProgress } from './progression';
+import { GOLDEN_MARBLES, MARBLE_TOTAL, marbleId } from './goldenMarbles';
+import { isPaintUnlocked, isStickerUnlocked, recordMarble, recordMatch, requirementLabel, type PlayerProgress } from './progression';
+import type { MapId } from '../shared/types';
 
-const fresh = (kept: string[] = []): PlayerProgress => ({ matches: 0, wins: 0, kills: 0, kept });
+const fresh = (kept: string[] = []): PlayerProgress => ({ matches: 0, wins: 0, kills: 0, marbles: [], kept });
 
 test('progression: base items open, others unlock by matches, kills and wins', () => {
   const p0 = fresh();
@@ -33,4 +35,23 @@ test('progression: items already used before progression stay available', () => 
   assert.equal(isStickerUnlocked(p, 'flame'), true);
   assert.equal(requirementLabel(fresh(), { kind: 'wins', count: 3 }), '0 / 3 victoires');
   assert.equal(requirementLabel({ ...fresh(), kills: 12 }, { kind: 'kills', count: 10 }), '10 / 10 avions abattus');
+});
+
+test('progression: every golden marble found unlocks « Bille d’Or », each counted once', () => {
+  let p = fresh();
+  assert.equal(isPaintUnlocked(p, 'marble'), false);
+  const ids = (Object.keys(GOLDEN_MARBLES) as MapId[]).flatMap((m) => GOLDEN_MARBLES[m].map((_, i) => marbleId(m, i)));
+  assert.equal(ids.length, MARBLE_TOTAL);
+  const unlockedAt: number[] = [];
+  ids.forEach((id, n) => {
+    const r = recordMarble(p, id);
+    assert.ok(r.isNew);
+    if (r.unlocked.length) unlockedAt.push(n);
+    p = r.progress;
+    assert.equal(recordMarble(p, id).isNew, false, 'already found');
+  });
+  assert.deepEqual(unlockedAt, [MARBLE_TOTAL - 1], 'the paint comes with the last one');
+  assert.equal(isPaintUnlocked(p, 'marble'), true);
+  assert.equal(recordMarble(p, 'desk:99').isNew, false, 'unknown ids are ignored');
+  assert.equal(requirementLabel(fresh(), { kind: 'marbles', count: MARBLE_TOTAL }), `0 / ${MARBLE_TOTAL} billes dorées trouvées`);
 });

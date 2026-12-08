@@ -318,6 +318,14 @@ export const PAINT_PALETTES: Record<PaintId, PaintPalette> = {
     secondary: '#1F2937',
     accent: '#FEF3C7',
   },
+  // Unlocked by finding every golden marble hidden in the rooms
+  marble: {
+    id: 'marble',
+    nameFr: 'Bille d’Or',
+    primary: '#FACC15',
+    secondary: '#7C2D12',
+    accent: '#FFFFFF',
+  },
 };
 
 export const PAINT_ORDER: PaintId[] = [
@@ -330,6 +338,7 @@ export const PAINT_ORDER: PaintId[] = [
   'purple',
   'pink',
   'gold',
+  'marble',
 ];
 
 export interface StickerDefinition {

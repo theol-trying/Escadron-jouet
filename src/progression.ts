@@ -1,12 +1,13 @@
 import { PAINT_PALETTES, STICKERS } from '../shared/planes';
 import type { PaintId, PlayerCosmetics, StickerId } from '../shared/types';
+import { MARBLE_TOTAL, isMarbleId } from './goldenMarbles';
 
 /**
  * Paints and stickers unlocked by playing, saved on this device only (cosmetic, no server check).
  * Items without a requirement are available from the start.
  */
 export interface UnlockRequirement {
-  kind: 'matches' | 'wins' | 'kills';
+  kind: 'matches' | 'wins' | 'kills' | 'marbles';
   count: number;
 }
 
@@ -16,6 +17,7 @@ export const PAINT_UNLOCKS: Partial<Record<PaintId, UnlockRequirement>> = {
   purple: { kind: 'wins', count: 1 },
   pink: { kind: 'matches', count: 5 },
   gold: { kind: 'wins', count: 3 },
+  marble: { kind: 'marbles', count: MARBLE_TOTAL },
 };
 
 export const STICKER_UNLOCKS: Partial<Record<StickerId, UnlockRequirement>> = {
@@ -28,6 +30,8 @@ export interface PlayerProgress {
   matches: number;
   wins: number;
   kills: number;
+  /** Golden marbles found (ids « room:index », src/goldenMarbles.ts) */
+  marbles: string[];
   /** Items kept unlocked regardless of stats (what the player already used before progression) */
   kept: string[];
 }
@@ -50,6 +54,7 @@ export function loadProgress(current: PlayerCosmetics): PlayerProgress {
         matches: n(p.matches),
         wins: n(p.wins),
         kills: n(p.kills),
+        marbles: Array.isArray(p.marbles) ? [...new Set(p.marbles.filter(isMarbleId))] : [],
         kept: Array.isArray(p.kept) ? p.kept.filter((k): k is string => typeof k === 'string') : [],
       };
     }
@@ -61,6 +66,7 @@ export function loadProgress(current: PlayerCosmetics): PlayerProgress {
     matches: 0,
     wins: 0,
     kills: 0,
+    marbles: [],
     kept: [`paint:${current.paintId}`, `sticker:${current.stickerId}`],
   };
   saveProgress(fresh);
@@ -75,7 +81,8 @@ export function saveProgress(p: PlayerProgress): void {
   }
 }
 
-const meets = (p: PlayerProgress, req: UnlockRequirement) => p[req.kind] >= req.count;
+const have = (p: PlayerProgress, kind: UnlockRequirement['kind']) => (kind === 'marbles' ? p.marbles.length : p[kind]);
+const meets = (p: PlayerProgress, req: UnlockRequirement) => have(p, req.kind) >= req.count;
 
 export function isPaintUnlocked(p: PlayerProgress, id: PaintId): boolean {
   const req = PAINT_UNLOCKS[id];
@@ -112,14 +119,29 @@ export function recordMatch(
   return { progress: next, unlocked };
 }
 
+/** A golden marble just found: saved in the progress; returns what it unlocks (the last one: the paint). */
+export function recordMarble(p: PlayerProgress, id: string): { progress: PlayerProgress; unlocked: UnlockedItem[]; isNew: boolean } {
+  if (!isMarbleId(id) || p.marbles.includes(id)) return { progress: p, unlocked: [], isNew: false };
+  const next: PlayerProgress = { ...p, marbles: [...p.marbles, id] };
+  const unlocked: UnlockedItem[] = [];
+  for (const [pid, req] of Object.entries(PAINT_UNLOCKS) as Array<[PaintId, UnlockRequirement]>) {
+    if (req.kind === 'marbles' && !isPaintUnlocked(p, pid) && meets(next, req)) {
+      unlocked.push({ kind: 'paint', id: pid, nameFr: PAINT_PALETTES[pid].nameFr });
+    }
+  }
+  return { progress: next, unlocked, isNew: true };
+}
+
 /** Short French label of what is needed, with progress, e.g. « 1 / 3 victoires ». */
 export function requirementLabel(p: PlayerProgress, req: UnlockRequirement): string {
-  const have = Math.min(req.count, p[req.kind]);
+  const got = Math.min(req.count, have(p, req.kind));
   const noun =
     req.kind === 'matches'
       ? req.count > 1 ? 'parties jouées' : 'partie jouée'
       : req.kind === 'wins'
         ? req.count > 1 ? 'victoires' : 'victoire'
-        : req.count > 1 ? 'avions abattus' : 'avion abattu';
-  return `${have} / ${req.count} ${noun}`;
+        : req.kind === 'marbles'
+          ? 'billes dorées trouvées'
+          : req.count > 1 ? 'avions abattus' : 'avion abattu';
+  return `${got} / ${req.count} ${noun}`;
 }

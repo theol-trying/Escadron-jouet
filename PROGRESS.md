@@ -143,7 +143,10 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
               toasts éjectés du grille-pain puis retombés, partis avec lui s'il est cassé (cuisine, « requires »),
               porte du garage qui se ferme / s'ouvre grand toute seule, les rafales suivent (getWindGate) ;
               grincement, « ding » ; PROTOCOL 11
-        - [ ] billes dorées cachées dans chaque pièce → peinture dorée
+        - [x] billes dorées (src/goldenMarbles.ts, testé) : 3 par pièce, cachées mais dégagées de tout obstacle,
+              ramassées en passant dedans (côté client, progression locale « marbles »), or poli qui scintille,
+              carillon + confettis + bandeau « Bille dorée trouvée ! n / 21 » ; les 21 → peinture « Bille d'Or »
+              (nouvelle PaintId marble) ; compte affiché dans le hangar ; PROTOCOL 12
         - [ ] variante de nuit des pièces, une musique par pièce, jingles
         - [ ] coup de grâce rejoué au ralenti pour tout le monde en fin de manche
         - [ ] Survie : cartes d'amélioration entre les vagues, boss final
@@ -153,8 +156,10 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
         - [ ] spectateur réalisateur, carnet de vol + défis du jour, photo / clip à télécharger
         - [ ] outils de l'hôte (passer la main, retirer) + « Maître du jeu » (jeton Render MAITRE_DU_JEU_TOKEN)
 
-➜ REPRENDRE ICI (8/12) : chantier 23 en cours, points 1-2 faits. Reprendre au point 3 (billes dorées).
-  7 pièces, 6 avions, 5 modes + Premier vol ; 169 tests ; PROTOCOL 11.
+➜ REPRENDRE ICI (8/12) : chantier 23 en pause à la demande de l'utilisateur après le point 3 (billes dorées).
+  Reprendre au point 4 (nuit, musique par pièce, jingles), puis la suite de la liste ; le point « Maître du jeu »
+  doit finir par l'explication de la manip Render (variable MAITRE_DU_JEU_TOKEN).
+  7 pièces, 6 avions, 5 modes + Premier vol ; 172 tests ; PROTOCOL 12.
   Pas encore essayé à plusieurs sur le site : vérifier le vol (plus de diagonale), la difficulté, la caméra
   qui penche. Hors chantier : décor de Noël (1/12 → 6/1), « Règles du jour » (mutateurs).
 

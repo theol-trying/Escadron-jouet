@@ -311,6 +311,12 @@ export const FR = {
     noItem: 'vide',
   },
 
+  marbles: {
+    found: (n: number, total: number) => `Bille dorée trouvée ! ${n} / ${total}`,
+    all: (paint: string) => `Toutes les billes dorées ! Peinture « ${paint} » débloquée`,
+    hangar: (n: number, total: number) => `Billes dorées cachées dans les pièces : ${n} / ${total}`,
+  },
+
   roomEvents: {
     cat: 'Attention, le chat traverse la pièce !',
     blackout: 'Panne de courant !',
