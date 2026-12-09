@@ -75,9 +75,11 @@ export function keyboardFlightStep(
 export function flightKeyAction(
   code: string,
   bindings: KeyBindings = DEFAULT_BINDINGS
-): { useSecondary?: true; barrelRoll?: -1 | 1; spectate?: -1 | 1 } {
+): { useSecondary?: true; usePower?: true; barrelRoll?: -1 | 1; spectate?: -1 | 1 } {
   // Ctrl: missile / special item
   if (bindings.special.includes(code)) return { useSecondary: true };
+  // G: the plane's own power
+  if (bindings.power.includes(code)) return { usePower: true };
   // A / E (physical keys Q / E on AZERTY): barrel roll to the left / right
   if (bindings.rollLeft.includes(code)) return { barrelRoll: -1 };
   if (bindings.rollRight.includes(code)) return { barrelRoll: 1 };
@@ -121,11 +123,12 @@ export const PAD_DEADZONE = 0.14;
 /** Buttons held at the previous step (presses act once, on the way down). */
 export interface PadLatch {
   secondary: boolean;
+  power: boolean;
   lb: boolean;
   rb: boolean;
 }
 
-export const PAD_RELEASED: PadLatch = { secondary: false, lb: false, rb: false };
+export const PAD_RELEASED: PadLatch = { secondary: false, power: false, lb: false, rb: false };
 
 export interface PadState {
   axes: readonly number[];
@@ -134,7 +137,7 @@ export interface PadState {
 
 /**
  * Standard gamepad: left stick steers (null = inside the dead zone, keep the other input), A boost,
- * right trigger fire, B special item, LB / RB barrel rolls.
+ * right trigger fire, B special item, Y the plane's power, LB / RB barrel rolls.
  */
 export function gamepadStep(
   gp: PadState,
@@ -146,6 +149,7 @@ export function gamepadStep(
   boost: boolean;
   fire: boolean;
   useSecondary: boolean;
+  usePower: boolean;
   barrelRoll: -1 | 0 | 1;
   latch: PadLatch;
 } {
@@ -153,6 +157,7 @@ export function gamepadStep(
   const ay = gp.axes[1] ?? 0;
   const pressed = (i: number) => Boolean(gp.buttons[i]?.pressed);
   const secondary = pressed(1);
+  const power = pressed(3);
   const lb = pressed(4);
   const rb = pressed(5);
   return {
@@ -161,8 +166,9 @@ export function gamepadStep(
     boost: pressed(0),
     fire: pressed(7),
     useSecondary: secondary && !prev.secondary,
+    usePower: power && !prev.power,
     barrelRoll: rb && !prev.rb ? 1 : lb && !prev.lb ? -1 : 0,
-    latch: { secondary, lb, rb },
+    latch: { secondary, power, lb, rb },
   };
 }
 

@@ -200,6 +200,7 @@ export function useFlightInput(deps: FlightInputDeps): void {
       if (!e.repeat && engine) {
         const action = flightKeyAction(e.code, keys);
         if (action.useSecondary) engine.inputState.useSecondaryQueued = true;
+        if (action.usePower) engine.inputState.usePowerQueued = true;
         if (action.barrelRoll) engine.inputState.barrelRollQueued = action.barrelRoll;
         if (action.spectate) engine.cycleSpectator(action.spectate);
       }
@@ -315,6 +316,7 @@ export function useFlightInput(deps: FlightInputDeps): void {
         boost ||= pad.boost;
         fire ||= pad.fire;
         if (pad.useSecondary) engine.inputState.useSecondaryQueued = true;
+        if (pad.usePower) engine.inputState.usePowerQueued = true;
         if (pad.barrelRoll) engine.inputState.barrelRollQueued = pad.barrelRoll;
         gamepadLatchRef.current = pad.latch;
       } else {

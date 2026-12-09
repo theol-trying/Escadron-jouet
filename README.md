@@ -53,14 +53,17 @@ puis utiliser un objet, vue cockpit). Les consignes affichent tes propres touche
 
 ### Les avions
 
-| Avion | Caractère |
-|---|---|
-| **Jet en plastique** | polyvalent, vif et équilibré |
-| **Biplan à remontoir** | ultra maniable, idéal dans les virages serrés |
-| **Planeur en mousse** | très rapide mais fragile aux chocs |
-| **Bombardier en métal** | lourd, blindé, canons lourds à billes |
-| **Hélicoptère jouet** | fait du **surplace** (frein à fond = immobile) et monte à la verticale : parfait pour tenir une zone |
-| **Avion en papier** | le plus rapide de tous (turbo 160) mais le plus fragile (62 PV) |
+| Avion | Caractère | Pouvoir (touche **G**) |
+|---|---|---|
+| **Jet en plastique** | polyvalent, vif et équilibré | 🔥 **Rafale** : 4 s de tir plus rapide, sans surchauffe (recharge 18 s) |
+| **Biplan à remontoir** | ultra maniable, idéal dans les virages serrés | 🔑 **Remontoir** : canon refroidi, turbo plein et +15 de coque d’un coup (16 s) |
+| **Planeur en mousse** | très rapide mais fragile aux chocs | 👻 **Mousse fantôme** : 2,5 s pendant lesquelles les tirs le traversent, à moitié transparent (20 s) |
+| **Bombardier en métal** | lourd, blindé, canons lourds à billes | 💣 **Bombe lourde** : une grosse bombe qui tombe et explose autour d’elle (15 s) |
+| **Hélicoptère jouet** | fait du **surplace** (frein à fond = immobile) et monte à la verticale : parfait pour tenir une zone | 🌀 **Rotor bouclier** : bouclier de 35 points pendant 4 s (18 s) |
+| **Avion en papier** | le plus rapide de tous (turbo 160) mais le plus fragile (62 PV) | 🌬️ **Vent arrière** : 3,5 s à pleine vitesse sans vider le turbo (14 s) |
+
+Le pouvoir se recharge tout seul (jauge en bas à droite, « Prêt · G » quand il est disponible) et revient plein à
+chaque nouvelle vie ; les bots s’en servent aussi. Pas de pouvoir dans la course ni dans le Premier vol.
 
 ### Les pièces
 
@@ -238,6 +241,7 @@ Le **mode de contrôle** se choisit dans *Paramètres* ou dans la fenêtre *Comm
 | Tirer | **Espace** ou **Entrée** | **clic gauche**, Espace ou Entrée |
 | Turbo | **Maj** | **Maj** |
 | Missile / objet spécial | **Ctrl** | **Ctrl** ou **clic droit** |
+| Pouvoir de l’avion | **G** | **G** |
 | Tonneau à gauche / à droite | **A / E** | **A / E** |
 | Vue poursuite ↔ cockpit | **V** | **V** |
 | Tableau des scores | **Tab** | **Tab** |
@@ -255,7 +259,7 @@ Le **mode de contrôle** se choisit dans *Paramètres* ou dans la fenêtre *Comm
 touche déjà prise est échangée, Échap annule, « Touches par défaut » remet tout). Les noms affichés sont ceux de ton
 clavier.
 
-**Manette** : stick gauche pour diriger, gâchette droite pour tirer, A turbo, B objet, LB / RB tonneaux.
+**Manette** : stick gauche pour diriger, gâchette droite pour tirer, A turbo, B objet, Y pouvoir de l’avion, LB / RB tonneaux.
 Les commandes tactiles restent disponibles sur téléphone et tablette.
 
 > En partie, quitter la page demande une confirmation : sur un clavier QWERTY, Ctrl (objet) + W (monter) forme le

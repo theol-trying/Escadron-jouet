@@ -12,6 +12,7 @@ export type BindableAction =
   | 'fire'
   | 'boost'
   | 'special'
+  | 'power'
   | 'rollLeft'
   | 'rollRight'
   | 'camera'
@@ -44,6 +45,7 @@ export const BINDING_ORDER: BindableAction[] = [
   'fire',
   'boost',
   'special',
+  'power',
   'rollLeft',
   'rollRight',
   'camera',
@@ -75,6 +77,8 @@ export const DEFAULT_BINDINGS: KeyBindings = {
   fire: ['Space', 'Enter', 'NumpadEnter'],
   boost: ['ShiftLeft', 'ShiftRight'],
   special: ['ControlLeft', 'ControlRight'],
+  // The plane's own power (shared/planePowers.ts)
+  power: ['KeyG'],
   rollLeft: ['KeyQ'],
   rollRight: ['KeyE'],
   camera: ['KeyV'],

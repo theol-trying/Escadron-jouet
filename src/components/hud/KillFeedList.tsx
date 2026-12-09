@@ -21,7 +21,9 @@ export function KillFeedList({ entries }: { entries: KillFeedEntry[] }) {
             <>
               <span className="text-amber-300">{kf.killerName}</span>{' '}
               <span className="text-slate-300">{FR.hud.killSecondary}</span>{' '}
-              <span className="text-sky-300">{kf.powerUpId ? POWERUPS[kf.powerUpId].nameFr : ''}</span>{' '}
+              <span className="text-sky-300">
+                {kf.powerUpId ? POWERUPS[kf.powerUpId].nameFr : kf.powerId ? FR.powers[kf.powerId].name : ''}
+              </span>{' '}
               <span className="text-rose-300">{kf.victimName}</span>
             </>
           ) : kf.reason === 'hazard' ? (

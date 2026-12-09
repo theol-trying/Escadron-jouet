@@ -516,6 +516,7 @@ export class RoomManager {
           boost: input.boost === true,
           fire: input.fire === true,
           useSecondary: input.useSecondary === true,
+          usePower: input.usePower === true,
           barrelRollDir:
             input.barrelRollDir === -1 ? -1 : input.barrelRollDir === 1 ? 1 : 0,
         });

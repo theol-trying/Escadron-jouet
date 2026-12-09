@@ -5,6 +5,8 @@ import { PLANE_ARCHETYPES } from '../shared/planes';
 import type { LoopCallbacks } from './loop/callbacks';
 import { handlePlaneCrashDamage } from './loop/damage';
 import { firePrimary, stepPlayerFlight } from './loop/flight';
+import { activatePlanePower, stepPlanePower } from './loop/planePower';
+import { powersAllowed } from '../shared/planePowers';
 import { scoreObjectives } from './loop/objectivesTick';
 import {
   activateSecondaryPowerUp,
@@ -104,6 +106,7 @@ export function stepRoomTick(
     }
 
     const latestInput = stepPlayerFlight(room, player, allPlayers, map, arch, dt, callbacks);
+    stepPlanePower(player, dt);
     applyMagnet(room, player, allPlayers, dt);
     pickUpPowerUp(room, player);
     // « Que des missiles »: no gun for the pilots, the fire key launches the missiles that reload alone
@@ -119,6 +122,11 @@ export function stepRoomTick(
     const wantsItem = latestInput?.useSecondary || (missilesOnly && latestInput?.fire);
     if (player.sim.alive && wantsItem && canShoot(room.settings.mode)) {
       activateSecondaryPowerUp(room, player, callbacks);
+    }
+
+    // The plane's own power (shared/planePowers.ts)
+    if (player.sim.alive && latestInput?.usePower && powersAllowed(room.settings.mode)) {
+      activatePlanePower(room, player, callbacks);
     }
 
     // Firing primary pellet/dart gun

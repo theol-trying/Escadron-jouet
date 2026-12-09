@@ -9,6 +9,8 @@ import { computeBotInput } from '../bots';
 import type { ServerPlayer, ServerRoom } from '../types';
 import type { LoopCallbacks } from './callbacks';
 import { damageDestructible, handlePlaneCrashDamage } from './damage';
+import { rafaleActive } from './planePower';
+import { RAFALE_FIRE_MUL } from '../../shared/planePowers';
 
 /** Consequences of a physics step: a prop that was hit takes damage, a hazard or a crash hurts the plane. */
 function handleFlightContacts(
@@ -63,7 +65,7 @@ export function stepPlayerFlight(
       roundDuration(room.settings.mode) - room.roundTimer,
       room.suddenDeath ? computeVacuumState(room.suddenDeathElapsed, map) : null
     );
-    if (autopilot) latestInput = { ...latestInput, fire: false, useSecondary: false, barrelRollDir: 0 };
+    if (autopilot) latestInput = { ...latestInput, fire: false, useSecondary: false, usePower: false, barrelRollDir: 0 };
     else player.lastProcessedSeq = latestInput.seq;
   } else {
     latestInput = stepHumanInputs(player, map, arch, dt, room, callbacks);
@@ -134,11 +136,12 @@ function stepHumanInputs(
 
   player.idleTicks = 0;
   // One-off actions of the inputs we skip are carried to the next one played
-  const carry = { fire: false, useSecondary: false, barrelRollDir: 0 as -1 | 0 | 1 };
+  const carry = { fire: false, useSecondary: false, usePower: false, barrelRollDir: 0 as -1 | 0 | 1 };
   const skip = () => {
     const old = queue.shift()!;
     carry.fire ||= old.fire;
     carry.useSecondary ||= old.useSecondary;
+    carry.usePower ||= old.usePower === true;
     if (old.barrelRollDir !== 0) carry.barrelRollDir = old.barrelRollDir;
     player.lastProcessedSeq = Math.max(player.lastProcessedSeq, old.seq);
   };
@@ -154,6 +157,7 @@ function stepHumanInputs(
   let latest: PlayerInputState | null = null;
   let firedInTick = false;
   let usedSecondaryInTick = false;
+  let usedPowerInTick = false;
   while (queue.length > 0 && player.dtBudget > 0) {
     const inp = queue.shift()!;
     const played: PlayerInputState = {
@@ -161,31 +165,35 @@ function stepHumanInputs(
       dt: Math.min(0.05, Math.max(0.005, inp.dt)),
       fire: inp.fire || carry.fire,
       useSecondary: inp.useSecondary || carry.useSecondary,
+      usePower: inp.usePower === true || carry.usePower,
       barrelRollDir: inp.barrelRollDir !== 0 ? inp.barrelRollDir : carry.barrelRollDir,
     };
     carry.fire = false;
     carry.useSecondary = false;
+    carry.usePower = false;
     carry.barrelRollDir = 0;
     player.dtBudget -= played.dt;
     const res = stepPlanePhysics(player.sim, played, arch, map, room.elapsedTime, room.destroyedColliderIds);
     player.lastProcessedSeq = played.seq;
-    player.lastInput = { ...played, fire: false, useSecondary: false, barrelRollDir: 0 };
+    player.lastInput = { ...played, fire: false, useSecondary: false, usePower: false, barrelRollDir: 0 };
     player.idleRepeatTime = 0;
     if (played.fire) firedInTick = true;
     if (played.useSecondary) usedSecondaryInTick = true;
+    if (played.usePower) usedPowerInTick = true;
     handleFlightContacts(room, player, res, callbacks);
     latest = played;
   }
   // Out of time credit with actions still pending: they go with the next input
-  if (queue.length > 0 && (carry.fire || carry.useSecondary || carry.barrelRollDir !== 0)) {
+  if (queue.length > 0 && (carry.fire || carry.useSecondary || carry.usePower || carry.barrelRollDir !== 0)) {
     queue[0] = {
       ...queue[0],
       fire: queue[0].fire || carry.fire,
       useSecondary: queue[0].useSecondary || carry.useSecondary,
+      usePower: queue[0].usePower === true || carry.usePower,
       barrelRollDir: queue[0].barrelRollDir !== 0 ? queue[0].barrelRollDir : carry.barrelRollDir,
     };
   }
-  return latest ? { ...latest, fire: firedInTick, useSecondary: usedSecondaryInTick } : null;
+  return latest ? { ...latest, fire: firedInTick, useSecondary: usedSecondaryInTick, usePower: usedPowerInTick } : null;
 }
 
 /** Fires the primary gun (cooldown and overheating permitting). */
@@ -193,8 +201,10 @@ export function firePrimary(room: ServerRoom, player: ServerPlayer, arch: PlaneA
   if (player.sim.overheated || player.sim.fireCooldown > 0) return;
   // « Survie »: improvement cards (faster, harder-hitting, cooler, longer shots)
   const up = player.upgrades && player.upgrades.length > 0 ? upgradeStats(player.upgrades) : null;
-  player.sim.fireCooldown = 1 / (arch.fireRate * (up?.fireRateMul ?? 1));
-  player.sim.heat = Math.min(100, player.sim.heat + arch.overheatPerShot * (up?.heatMul ?? 1));
+  // « Rafale » (the jet's power): faster, and the gun does not heat up
+  const rafale = rafaleActive(player);
+  player.sim.fireCooldown = 1 / (arch.fireRate * (up?.fireRateMul ?? 1) * (rafale ? RAFALE_FIRE_MUL : 1));
+  if (!rafale) player.sim.heat = Math.min(100, player.sim.heat + arch.overheatPerShot * (up?.heatMul ?? 1));
   if (player.sim.heat >= 100) {
     player.sim.overheated = true;
   }

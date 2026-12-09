@@ -14,10 +14,10 @@ import type {
  * stay JSON in short arrays. Every value keeps the precision the server already rounds to
  * (positions 0.01, quaternions 0.001…), except pellet velocities (0.1, display only).
  *
- * Plane record (41 bytes) — little endian:
+ * Plane record (42 bytes) — little endian:
  *   x,y,z i32 ×100 | qx,qy,qz,qw i16 ×1000 | speed u16 ×100 | hp u16 | boost u8 | heat u8 | lives u8 |
  *   uses u8 | outOfBounds u16 ×100 | barrelRoll u16 ×100 | lastAckSeq u32 | objective u16 ×10 |
- *   team u8 | flags u8 | power-up u8 (0 = none)
+ *   team u8 | flags u8 | power-up u8 (0 = none) | plane power cooldown u8 ×255
  * Pellet record (25 bytes): id u32 | owner u8 (index in ids, 255 = gone) | team u8 | heavy u8 |
  *   x,y,z i32 ×100 | vx,vy,vz i16 ×10
  */
@@ -38,11 +38,11 @@ export interface WireSnapshot {
   v: [number, number, number, number] | null;
 }
 
-const PLANE_BYTES = 41;
+const PLANE_BYTES = 42;
 const PELLET_BYTES = 25;
 const TEAMS: TeamId[] = ['none', 'red', 'blue'];
 const POWERUP_IDS = Object.keys(POWERUPS) as PowerUpId[];
-const FLAG_KEYS = ['overheated', 'alive', 'invuln', 'shielded', 'turboActive', 'glued', 'magnetActive'] as const;
+const FLAG_KEYS = ['overheated', 'alive', 'invuln', 'shielded', 'turboActive', 'glued', 'magnetActive', 'powerActive'] as const;
 
 const teamIndex = (t: TeamId) => Math.max(0, TEAMS.indexOf(t));
 const clampU = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(v)));
@@ -80,6 +80,7 @@ export function encodeSnapshot(s: SnapshotPayload): WireSnapshot {
     });
     pv.setUint8(o + 39, flags);
     pv.setUint8(o + 40, pl.secondaryPowerUp ? POWERUP_IDS.indexOf(pl.secondaryPowerUp) + 1 : 0);
+    pv.setUint8(o + 41, clampU((pl.power ?? 0) * 255, 255));
   });
 
   const b = new ArrayBuffer(s.projectiles.length * PELLET_BYTES);
@@ -158,6 +159,7 @@ export function decodeSnapshot(w: WireSnapshot): SnapshotPayload {
       lastAckSeq: pv.getUint32(o + 32, true),
       objective: pv.getUint16(o + 36, true) / 10,
       secondaryPowerUp: pu > 0 ? (POWERUP_IDS[pu - 1] ?? null) : null,
+      power: Math.round((pv.getUint8(o + 41) / 255) * 100) / 100,
     } as SnapshotPlane;
     FLAG_KEYS.forEach((k, bit) => {
       plane[k] = (flags & (1 << bit)) !== 0;

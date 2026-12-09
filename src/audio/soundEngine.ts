@@ -1,4 +1,5 @@
 import type { PlaneId, PowerUpId } from '../../shared/types';
+import type { PlanePowerId } from '../../shared/planePowers';
 import type { MapDefinition } from '../../shared/maps/types';
 import { RoomSoundscape } from './roomSoundscape';
 import { EARSHOT, spatialModel } from './spatialMix';
@@ -671,6 +672,33 @@ class SoundEngine {
         break;
       default: // the bugs of « Survie » just buzz
         this.blip('sawtooth', 220, 180, 0.06, 0.3, pos);
+    }
+  }
+
+  /** The plane's own power, used (heard by its pilot). */
+  public playPowerUse(id: PlanePowerId): void {
+    switch (id) {
+      case 'rafale': // quick rising arpeggio
+        [523, 659, 784, 1047].forEach((f, i) => this.blip('sawtooth', f, f * 1.02, 0.06, 0.09, undefined, i * 0.05));
+        break;
+      case 'rewind': // the key ratchets, then a ding
+        for (let i = 0; i < 5; i++) window.setTimeout(() => this.noiseBurst('highpass', 3200, 2600, 0.08, 0.03), i * 60);
+        this.blip('sine', 1568, 1568, 0.09, 0.5, undefined, 0.32);
+        break;
+      case 'ghost': // spooky wobble going down
+        this.blip('sine', 880, 330, 0.08, 0.7);
+        this.blip('triangle', 660, 250, 0.04, 0.7, undefined, 0.05);
+        break;
+      case 'heavy_bomb': // falling whistle
+        this.blip('sine', 1800, 480, 0.07, 0.65);
+        break;
+      case 'rotor_shield': // rotor whirring up, then the bubble
+        this.blip('triangle', 180, 720, 0.07, 0.35);
+        this.playShieldBoing();
+        break;
+      case 'tailwind': // gust rising
+        this.noiseBurst('bandpass', 500, 2400, 0.14, 0.55, undefined, 1.4);
+        break;
     }
   }
 

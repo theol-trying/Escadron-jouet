@@ -9,6 +9,7 @@ import {
 } from '../../shared/planes';
 import type { PlayerCosmetics } from '../../shared/types';
 import { MARBLE_TOTAL } from '../goldenMarbles';
+import { planePower } from '../../shared/planePowers';
 import { FR } from '../i18n/fr';
 import {
   PAINT_UNLOCKS,
@@ -46,6 +47,7 @@ function StatBar({ label, value }: { label: string; value: number }) {
 
 export function HangarModal({ cosmetics, progress, onChange, onClose }: HangarModalProps) {
   const activeArch = PLANE_ARCHETYPES[cosmetics.planeId];
+  const activePower = planePower(cosmetics.planeId);
 
   return (
     <div
@@ -106,6 +108,14 @@ export function HangarModal({ cosmetics, progress, onChange, onClose }: HangarMo
             </span>
           </div>
           <p className="mt-1 text-xs text-slate-700">{activeArch.taglineFr}</p>
+          {activePower && (
+            <p data-testid="hangar-power" className="mt-1.5 text-xs text-slate-800">
+              <span className="font-extrabold">
+                {FR.powerHud.hangar} {FR.powers[activePower.id].icon} {FR.powers[activePower.id].name}
+              </span>{' '}
+              — {FR.powers[activePower.id].desc} ({activePower.cooldown} s)
+            </p>
+          )}
           <div className="mt-3 space-y-1.5">
             <StatBar label={FR.hangar.stats.speed} value={activeArch.statsDisplay.speed} />
             <StatBar label={FR.hangar.stats.agility} value={activeArch.statsDisplay.agility} />

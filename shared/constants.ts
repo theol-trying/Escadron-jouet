@@ -34,8 +34,9 @@ export const PLANE_SPEED_SCALE = 0.72;
  * 20 = host tools (room:transferHost, room:kick, room:kicked) and the « Maître du jeu » (mj:auth, mj:action, mj:announce).
  * 21 = « Règles du jour » (RoomSettings.dayRule, RoomState.dayRule).
  * 22 = 8th room « Le salon » (MapId 'living_room') and the toy horns (chat:honk).
+ * 23 = plane powers (PlayerInputState.usePower, plane record + 1 byte, powerActive flag, heavy_bomb item kind).
  */
-export const PROTOCOL_VERSION = 22;
+export const PROTOCOL_VERSION = 23;
 
 export const REMOTE_INTERP_DELAY_MS = 95;
 export const MAX_LAG_COMPENSATION_MS = 250;

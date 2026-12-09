@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { quatFromYaw, stepPlanePhysics } from '../shared/flightPhysics';
-import { PLANE_ARCHETYPES } from '../shared/planes';
-import type { KillFeedEntry, PlayerInputState } from '../shared/types';
+import { PLANE_ARCHETYPES, PLANE_ORDER } from '../shared/planes';
+import { planePower, powerCooldownRatio, powersAllowed } from '../shared/planePowers';
+import type { KillFeedEntry, PlaneId, PlayerInputState } from '../shared/types';
 import { MAPS } from '../shared/maps/index';
 import { KING_CONTESTED_RATE, getKingZone, getRaceCourse } from '../shared/objectives';
 import { ITEM_RAIN_MAX, MISSILES_REFILL_SECONDS, MISSILES_START } from '../shared/dayRules';
@@ -622,4 +623,74 @@ test('règles du jour: glass hulls, missiles only (fire launches them, they relo
   for (let i = 0; i < 30 * 30; i++) stepItemRain(r3, MAPS.desk, 1 / 30);
   assert.ok(r3.powerUps.filter((p) => p.rainTtl !== undefined).length <= ITEM_RAIN_MAX);
   for (const p of r3.powerUps) if (p.rainTtl !== undefined) assert.ok(p.y >= (p.rainRestY ?? 0) - 0.01);
+});
+
+test('plane powers: each hangar plane has one, used once then on cooldown, with its effect', () => {
+  for (const id of PLANE_ORDER) assert.ok(planePower(id), `${id} has a power`);
+  assert.equal(planePower('fly'), null, 'the bugs have none');
+  assert.ok(!powersAllowed('ring_race') && !powersAllowed('tutorial') && powersAllowed('last_plane_ffa'));
+  assert.equal(powerCooldownRatio('plastic_jet', 9), 0.5);
+  const cb = makeCallbacks();
+  const withPlane = (id: string, planeId: PlaneId, x = 0) => {
+    const p = makePlayer(id, { sim: { ...makePlayer(id).sim, x } });
+    p.cosmetics = { ...p.cosmetics, planeId };
+    return p;
+  };
+
+  // « Rafale »: fires faster with no heat; the key does nothing more until the cooldown is over
+  const jet = withPlane('jet', 'plastic_jet');
+  const far = withPlane('far', 'plastic_jet', 300);
+  const room = makeRoom([jet, far]);
+  jet.inputQueue.push(makeInput(1, 1 / 30, { usePower: true }));
+  stepRoomTick(room, 1 / 30, cb);
+  assert.ok((jet.powerCooldown ?? 0) > 17 && (jet.powerTimer ?? 0) > 3.5);
+  jet.inputQueue.push(makeInput(2, 1 / 30, { fire: true }));
+  stepRoomTick(room, 1 / 30, cb);
+  assert.equal(jet.sim.heat, 0, 'no heat during the rafale');
+  assert.ok(jet.sim.fireCooldown < 1 / PLANE_ARCHETYPES.plastic_jet.fireRate - 0.02, 'faster fire');
+  const cooldown = jet.powerCooldown!;
+  jet.inputQueue.push(makeInput(3, 1 / 30, { usePower: true }));
+  stepRoomTick(room, 1 / 30, cb);
+  assert.ok(jet.powerCooldown! < cooldown, 'not used again while charging');
+
+  // « Mousse fantôme »: nothing touches the glider while it lasts
+  const glider = withPlane('glider', 'foam_glider');
+  const shooter = withPlane('shooter', 'plastic_jet', 100);
+  const r2 = makeRoom([glider, shooter]);
+  glider.sim.invulnTimer = 0;
+  glider.inputQueue.push(makeInput(1, 1 / 30, { usePower: true }));
+  stepRoomTick(r2, 1 / 30, cb);
+  const hp = glider.sim.hp;
+  applyCombatDamage(r2, glider, shooter, 30, 0, 0, 0, 'gun', undefined, cb);
+  assert.equal(glider.sim.hp, hp, 'ghost: no damage');
+  glider.powerTimer = 0;
+  applyCombatDamage(r2, glider, shooter, 30, 0, 0, 0, 'gun', undefined, cb);
+  assert.equal(glider.sim.hp, hp - 30);
+
+  // « Bombe lourde »: a heavy bomb leaves the bomber; « Vent arrière » and « Rotor bouclier »
+  const bomber = withPlane('bomber', 'diecast_bomber');
+  const paper = withPlane('paper', 'paper_plane', 120);
+  const heli = withPlane('heli', 'toy_helicopter', -120);
+  const r3 = makeRoom([bomber, paper, heli]);
+  for (const p of [bomber, paper, heli]) p.inputQueue.push(makeInput(1, 1 / 30, { usePower: true }));
+  stepRoomTick(r3, 1 / 30, cb);
+  assert.equal(r3.secondaryProjectiles.filter((s) => s.kind === 'heavy_bomb' && s.ownerId === 'bomber').length, 1);
+  assert.ok(paper.sim.turboTimer > 3, 'tail wind');
+  assert.ok(heli.sim.shieldTimer > 3 && heli.sim.shieldHp >= 35, 'rotor shield');
+
+  // « Remontoir »: gun cooled, turbo full, a little hull back
+  const biplane = withPlane('biplane', 'windup_biplane');
+  const r4 = makeRoom([biplane, withPlane('x', 'plastic_jet', 300)]);
+  Object.assign(biplane.sim, { heat: 100, overheated: true, boost: 10, hp: 50 });
+  biplane.inputQueue.push(makeInput(1, 1 / 30, { usePower: true }));
+  stepRoomTick(r4, 1 / 30, cb);
+  assert.ok(biplane.sim.heat < 1 && !biplane.sim.overheated && biplane.sim.boost > 95 && biplane.sim.hp === 65);
+
+  // No power in the race
+  const racer = withPlane('racer', 'paper_plane');
+  const r5 = makeRoom([racer, withPlane('y', 'plastic_jet', 300)]);
+  r5.settings = { ...r5.settings, mode: 'ring_race' };
+  racer.inputQueue.push(makeInput(1, 1 / 30, { usePower: true }));
+  stepRoomTick(r5, 1 / 30, cb);
+  assert.equal(racer.powerCooldown ?? 0, 0);
 });

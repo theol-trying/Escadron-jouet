@@ -193,6 +193,17 @@ export function animatePlaneVisual(
     rig.magnetRingMesh.rotation.y += dt * 4.5;
   }
   rig.glueBlobMesh.visible = latest.glued;
+  // « Mousse fantôme » (the glider's power): the plane turns half see-through, flickering
+  const ghost = !!latest.powerActive && pv.cosmeticsKey.startsWith('foam_glider_');
+  if (ghost || pv.ghostShown) {
+    pv.ghostShown = ghost;
+    const opacity = ghost ? 0.3 + 0.12 * Math.sin(elapsedTime * 14) : 1;
+    for (const m of rig.hitFlashMaterials) {
+      m.transparent = ghost;
+      m.opacity = opacity;
+      m.depthWrite = !ghost;
+    }
+  }
 
   // Hit flash feedback
   if (pv.hitFlashTimer > 0) {

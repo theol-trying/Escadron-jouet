@@ -11,6 +11,8 @@ import type {
 } from '../../shared/types';
 import type { ServerRoom } from '../types';
 import { round2, round3 } from './geometry';
+import { powerActive } from './planePower';
+import { powerCooldownRatio } from '../../shared/planePowers';
 
 /** The state sent to the room ~20 times a second (encoded in binary by shared/snapshotCodec.ts). */
 export function buildCompactSnapshot(room: ServerRoom): SnapshotPayload {
@@ -58,6 +60,8 @@ export function buildCompactSnapshot(room: ServerRoom): SnapshotPayload {
       magnetActive: p.sim.magnetTimer > 0,
       lastAckSeq: p.lastProcessedSeq,
       objective: Math.round(p.objective * 10) / 10,
+      power: Math.round(powerCooldownRatio(p.cosmetics.planeId, p.powerCooldown ?? 0) * 100) / 100,
+      powerActive: powerActive(p),
     });
   }
 

@@ -5,6 +5,8 @@ import type { PowerUpId } from '../../shared/types';
 import type { ServerPlayer, ServerRoom } from '../types';
 import type { LoopCallbacks } from './callbacks';
 import { round2 } from './geometry';
+import { isGhost } from './planePower';
+import type { PlanePowerId } from '../../shared/planePowers';
 
 /** Damage to props and planes: hits, kills, crashes, kill feed. */
 export function damageDestructible(
@@ -60,8 +62,11 @@ export function applyCombatDamage(
   hz: number,
   reason: 'gun' | 'secondary',
   powerUpId: PowerUpId | undefined,
-  callbacks: LoopCallbacks
+  callbacks: LoopCallbacks,
+  powerId?: PlanePowerId
 ): void {
+  // « Mousse fantôme »: nothing touches the glider for a moment
+  if (isGhost(target)) return;
   const now = Date.now();
   // Spawn protection absorbs the hit entirely: report 0 damage so clients show a light
   // "deflected" spark instead of a full hit (sound + camera shake) that did nothing.
@@ -106,6 +111,7 @@ export function applyCombatDamage(
       victimTeam: target.team,
       reason,
       powerUpId,
+      ...(powerId ? { powerId } : {}),
       timestamp: now,
     });
     callbacks.emitRoomState(room);

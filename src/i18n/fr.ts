@@ -1,5 +1,6 @@
 import type { TextSize } from '../settings/accessibility';
 import type { DayRuleId } from '../../shared/dayRules';
+import type { PlanePowerId } from '../../shared/planePowers';
 import type { ChallengeDef } from '../flightLog';
 import type { GameModeId, KickReason, RoomPhase } from '../../shared/types';
 
@@ -170,6 +171,7 @@ export const FR = {
       fire: 'Tirer (attention à la surchauffe !)',
       boost: 'Turbo (jauge rechargeable)',
       special: 'Missile, bombe ou objet ramassé',
+      power: 'Pouvoir de son avion',
       rollLeft: 'Tonneau d’esquive à gauche',
       rollRight: 'Tonneau d’esquive à droite',
       camera: 'Vue poursuite ou cockpit',
@@ -514,6 +516,22 @@ export const FR = {
   },
 
   /** « Règles du jour »: variants of the match chosen by the host (shared/dayRules.ts) */
+  // The power of each plane (shared/planePowers.ts)
+  powers: {
+    rafale: { name: 'Rafale', icon: '🔥', desc: '4 s de tir plus rapide, sans surchauffe.' },
+    rewind: { name: 'Remontoir', icon: '🔑', desc: 'Canon refroidi, turbo plein et +15 de coque d’un coup.' },
+    ghost: { name: 'Mousse fantôme', icon: '👻', desc: '2,5 s pendant lesquelles les tirs le traversent.' },
+    heavy_bomb: { name: 'Bombe lourde', icon: '💣', desc: 'Lâche une grosse bombe qui explose autour d’elle.' },
+    rotor_shield: { name: 'Rotor bouclier', icon: '🌀', desc: 'Bouclier de 35 points pendant 4 s.' },
+    tailwind: { name: 'Vent arrière', icon: '🌬️', desc: '3,5 s à pleine vitesse sans vider le turbo.' },
+  } satisfies Record<PlanePowerId, { name: string; icon: string; desc: string }>,
+  powerHud: {
+    label: 'Pouvoir',
+    ready: 'Prêt',
+    active: 'En cours',
+    hangar: 'Pouvoir',
+  },
+
   dayRules: {
     name: {
       none: 'Normale',
@@ -629,7 +647,7 @@ export const FR = {
     speedUnit: 'cm/s',
     pingUnit: 'ms',
     secondaryEmpty: 'Aucun objet',
-    secondaryHint: 'E / Clic droit',
+    secondaryHint: (key: string) => `${key} / Clic droit`,
     shieldActive: 'Bouclier actif',
     turboActive: 'Pile turbo !',
     gluedWarning: 'Englué !',

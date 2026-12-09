@@ -12,6 +12,7 @@ import type { MapCollider, MapDefinition } from '../shared/maps/types';
 import { PLANE_ARCHETYPES, PAINT_ORDER, PLANE_ORDER, STICKER_ORDER } from '../shared/planes';
 import { RING_RADIUS, getKingZone, getRaceCourse } from '../shared/objectives';
 import { canDamageTarget } from '../shared/rules';
+import { planePower, powersAllowed } from '../shared/planePowers';
 import type { BotDifficulty, PlayerCosmetics, PlayerInputState, RoomSettings } from '../shared/types';
 import type { BotPersonality, ServerPlayer } from './types';
 
@@ -504,6 +505,17 @@ export function computeBotInput(
     }
   }
 
+  // The plane's own power (shared/planePowers.ts), when it helps
+  let wantsPower = false;
+  const power = planePower(bot.cosmetics.planeId);
+  if (power && !bot.enemyKind && powersAllowed(settings.mode) && elapsedTime > 4 && (bot.powerCooldown ?? 0) <= 0 && nearestEnemy) {
+    if (power.id === 'rafale') wantsPower = enemyDist < skill.fireRange && shotDot > 0.9 && !obstacleAhead;
+    else if (power.id === 'rewind') wantsPower = sim.overheated || sim.heat > 75 || sim.hp < sim.maxHp * 0.6;
+    else if (power.id === 'ghost' || power.id === 'rotor_shield') wantsPower = sim.hp < sim.maxHp * 0.65 && enemyDist < 130;
+    else if (power.id === 'heavy_bomb') wantsPower = enemyDist < 110 && shotDot > 0.8 && nearestEnemy.sim.y < sim.y + 10;
+    else if (power.id === 'tailwind') wantsPower = enemyDist > 160 || sim.hp < sim.maxHp * 0.35;
+  }
+
   if (settings.mode === 'ring_race' || bot.enemyKind === 'fly') {
     // No shooting in the race; flies have no gun
     wantsFire = false;
@@ -537,5 +549,6 @@ export function computeBotInput(
     fire: wantsFire,
     useSecondary: wantsSecondary,
     barrelRollDir,
+    usePower: wantsPower,
   };
 }

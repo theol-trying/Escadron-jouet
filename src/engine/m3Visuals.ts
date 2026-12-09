@@ -35,6 +35,7 @@ interface SecondaryProjVisual {
   waterSphere: THREE.Mesh;
   firecrackerBody: THREE.Mesh;
   glueMineBody: THREE.Mesh;
+  heavyBombBody: THREE.Mesh;
 }
 
 /** Effects the special items and pickups draw with (shared with the rest of the match). */
@@ -126,6 +127,10 @@ export class MatchExtrasRenderer {
     const firecrackerGeo = new THREE.CylinderGeometry(0.95, 0.95, 5.0, 10);
     firecrackerGeo.rotateX(Math.PI / 2);
     const mineGeo = new THREE.DodecahedronGeometry(3.1, 0);
+    // The bomber's heavy bomb: a dark egg with tail fins
+    const bombGeo = new THREE.SphereGeometry(3, 14, 10);
+    bombGeo.scale(1, 1, 1.45);
+    const finGeo = new THREE.BoxGeometry(5.4, 0.35, 2);
 
     const missileMat = createCelMaterial(0xef4444);
     const waterMat = new THREE.MeshStandardMaterial({
@@ -136,12 +141,18 @@ export class MatchExtrasRenderer {
     });
     const firecrackerMat = createCelMaterial(0xf97316);
     const mineMat = createCelMaterial(0xeab308);
+    const bombMat = createCelMaterial(0x374151);
+    const finMat = createCelMaterial(0xdc2626);
 
     this.disposables.push(
       missileGeo,
       waterGeo,
       firecrackerGeo,
       mineGeo,
+      bombGeo,
+      finGeo,
+      bombMat,
+      finMat,
       missileMat,
       waterMat,
       firecrackerMat,
@@ -161,7 +172,16 @@ export class MatchExtrasRenderer {
       const glueMineBody = new THREE.Mesh(mineGeo, mineMat);
       addCartoonOutline(glueMineBody, 1.08, undefined, 'toy');
 
-      group.add(missileBody, waterSphere, firecrackerBody, glueMineBody);
+      const heavyBombBody = new THREE.Mesh(bombGeo, bombMat);
+      addCartoonOutline(heavyBombBody, 1.08, undefined, 'toy');
+      for (const rot of [0, Math.PI / 2]) {
+        const fin = new THREE.Mesh(finGeo, finMat);
+        fin.position.z = -4;
+        fin.rotation.z = rot;
+        heavyBombBody.add(fin);
+      }
+
+      group.add(missileBody, waterSphere, firecrackerBody, glueMineBody, heavyBombBody);
       scene.add(group);
       this.secProjs.push({
         group,
@@ -169,6 +189,7 @@ export class MatchExtrasRenderer {
         waterSphere,
         firecrackerBody,
         glueMineBody,
+        heavyBombBody,
       });
     }
 
@@ -338,6 +359,7 @@ export class MatchExtrasRenderer {
       slot.waterSphere.visible = sp.kind === 'water_bomb';
       slot.firecrackerBody.visible = sp.kind === 'firecracker';
       slot.glueMineBody.visible = sp.kind === 'glue_mine';
+      slot.heavyBombBody.visible = sp.kind === 'heavy_bomb';
       slot.waterSphere.scale.set(1, 1, 1);
       slot.glueMineBody.scale.setScalar(1);
       if (sp.kind === 'glue_mine') {
@@ -400,6 +422,10 @@ export class MatchExtrasRenderer {
       } else if (sp.kind === 'water_bomb') {
         fx.pool.spawnBurst(pos.x, pos.y - 2, pos.z, 1, [0x7dd3fc, 0xe0f2fe], 6, 0.6, 90, 0.5);
         wait += 0.07 / rate;
+      } else if (sp.kind === 'heavy_bomb') {
+        // A thin trail of smoke behind the falling bomb
+        fx.smoke.puff(pos.x, pos.y, pos.z, 0.1, 1.6, 0.5);
+        wait += 0.06 / rate;
       } else {
         // Glue drips slowly off the mine
         fx.pool.spawnBurst(pos.x, pos.y - 2.8, pos.z, 1, [0xeab308, 0xfef08a], 3, 0.9, 60, 0.7);
@@ -429,6 +455,15 @@ export class MatchExtrasRenderer {
       fx.smoke.puff(x, y, z, 0.35, 6, 1);
       soundEngine.playPopExplosion(pos);
       soundEngine.playConfetti(pos);
+    } else if (sp.kind === 'heavy_bomb') {
+      // Big blast: flash, wide shockwave, sparks and a cloud of smoke
+      fx.glow.flash(x, y, z, 30, 0xffb347, 0.4, 0.9);
+      fx.glow.flash(x, y, z, 12, 0xffffff, 0.18, 1.4);
+      fx.glow.shockwave(x, y, z, 50, 0xfdba74, 0.5);
+      fx.pool.spawnBurst(x, y, z, n(12, 18), [0xf97316, 0xfde047, 0x374151], 85, 1.4, 40, 0.5);
+      fx.smoke.puff(x, y, z, 0.5, 9, 1.3);
+      soundEngine.playPopExplosion(pos);
+      soundEngine.playPopExplosion(pos);
     } else if (sp.kind === 'glue_mine') {
       fx.glow.flash(x, y, z, 9, 0xfde047, 0.25, 0.7);
       fx.pool.spawnBurst(x, y, z, n(8, 10), [0xeab308, 0xfef9c3, 0xfacc15], 30, 1.4, 70, 0.6);

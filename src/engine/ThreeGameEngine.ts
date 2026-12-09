@@ -45,6 +45,7 @@ import type {
 } from './engineTypes';
 import { flightAttitude } from './flightAttitude';
 import { projectPlaneLabels, screenEdgeMarker } from './hudProjection';
+import { planePower, powersAllowed } from '../../shared/planePowers';
 import { SNAP_DISTANCE, reconcileLocalSim, simFromSnapshot } from './localPrediction';
 import { MatchExtrasRenderer } from './m3Visuals';
 import { buildDeskScene } from './maps/buildDeskScene';
@@ -266,6 +267,8 @@ export class ThreeGameEngine {
   /** « Signaler un ennemi »: opponents pointed at by the team, until when (performance.now) */
   private readonly signals = new Map<string, number>();
   private readonly honks = new Map<string, number>();
+  /** The local plane's power, from the server: share of the cooldown left (0 = ready), effect on */
+  private localPower = { cooldown: 0, active: false };
   private spectatorIndex = 0;
   /** Out of the round: the « réalisateur » picks the pilot and the angle, or we choose (← →) */
   private spectatorMode: 'director' | 'follow' = 'director';
@@ -290,6 +293,7 @@ export class ThreeGameEngine {
     boost: false,
     fire: false,
     useSecondaryQueued: false,
+    usePowerQueued: false,
     barrelRollQueued: 0 as -1 | 0 | 1,
     paused: false,
   };
@@ -1272,6 +1276,7 @@ export class ThreeGameEngine {
   }
 
   private reconcileLocal(auth: SnapshotPlane): void {
+    this.localPower = { cooldown: auth.power ?? 0, active: auth.powerActive ?? false };
     const meta = this.roomPlayersMeta.get(auth.id);
     if (meta) {
       this.localCosmetics = {
@@ -1413,6 +1418,8 @@ export class ThreeGameEngine {
 
     const useSecondary = canControl ? this.inputState.useSecondaryQueued : false;
     this.inputState.useSecondaryQueued = false;
+    const usePower = canControl ? this.inputState.usePowerQueued : false;
+    this.inputState.usePowerQueued = false;
 
     let aimX = canControl ? this.inputState.aimX : 0;
     let aimY = canControl ? this.inputState.aimY : 0;
@@ -1441,7 +1448,15 @@ export class ThreeGameEngine {
       fire: canControl ? this.inputState.fire : false,
       useSecondary,
       barrelRollDir,
+      ...(usePower ? { usePower } : {}),
     };
+
+    // The plane's power: heard at once if it is ready (the server confirms with the next update)
+    const power = planePower(this.localCosmetics.planeId);
+    if (usePower && power && this.localPower.cooldown <= 0 && powersAllowed(this.gameMode)) {
+      soundEngine.playPowerUse(power.id);
+      this.localPower = { cooldown: 1, active: power.duration > 0 };
+    }
 
     if (
       useSecondary &&
@@ -2030,6 +2045,10 @@ export class ThreeGameEngine {
       roundTimer: this.latestSnapshot?.roundTimer ?? 240,
       secondaryPowerUp: sim?.secondaryPowerUp ?? null,
       secondaryUses: sim?.secondaryUses ?? 0,
+      power: ((): HudFrameData['power'] => {
+        const p = planePower(this.localCosmetics.planeId);
+        return p && powersAllowed(this.gameMode) ? { id: p.id, charge: 1 - this.localPower.cooldown, active: this.localPower.active } : null;
+      })(),
       shielded: (sim?.shieldTimer ?? 0) > 0,
       turboActive: (sim?.turboTimer ?? 0) > 0,
       glued: (sim?.glueTimer ?? 0) > 0,

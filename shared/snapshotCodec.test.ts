@@ -35,6 +35,9 @@ function plane(i: number, o: Partial<SnapshotPlane> = {}): SnapshotPlane {
     magnetActive: false,
     lastAckSeq: 12345 + i,
     objective: i === 1 ? 12.3 : 0,
+    // The plane's power: half charged on one, working on another
+    power: i === 4 ? 0.5 : 0,
+    powerActive: i === 2,
     ...o,
   };
 }

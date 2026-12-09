@@ -8,6 +8,8 @@ import { round2, segmentHitsCollider, segmentIntersectsSphere } from './geometry
 import { colliderGone, getMoverColliders } from '../../shared/maps/movers';
 import { getEventColliders } from '../../shared/roomEvents';
 import { SPLASH_TARGET } from '../../shared/types';
+import { HEAVY_BOMB } from '../../shared/planePowers';
+import { isGhost } from './planePower';
 
 /**
  * Special items in flight: rubber missile (homes gently), water bomb (falls, splashes around),
@@ -71,6 +73,8 @@ export function stepSecondaryProjectiles(
       }
     } else if (sp.kind === 'water_bomb') {
       sp.vy -= 85 * dt;
+    } else if (sp.kind === 'heavy_bomb') {
+      sp.vy -= HEAVY_BOMB.gravity * dt;
     } else if (sp.kind === 'glue_mine') {
       sp.vx *= 0.94;
       sp.vy *= 0.94;
@@ -114,7 +118,7 @@ export function stepSecondaryProjectiles(
     const mineArmed = sp.kind !== 'glue_mine' || sp.maxTtl - sp.ttl > 0.35;
     if (mineArmed) {
       for (const target of allPlayers) {
-        if (!target.sim.alive) continue;
+        if (!target.sim.alive || isGhost(target)) continue;
         if (
           !canDamageTarget(
             room.settings.mode,
@@ -148,8 +152,9 @@ export function stepSecondaryProjectiles(
       }
     }
 
+    const bomb = sp.kind === 'water_bomb' || sp.kind === 'heavy_bomb';
     const shouldDetonate =
-      sp.kind === 'water_bomb'
+      bomb
         ? sp.ttl <= 0 || hitWallOrFloor || hitProp || directTarget !== null
         : sp.kind === 'glue_mine'
           ? sp.ttl <= 0 || directTarget !== null
@@ -157,8 +162,9 @@ export function stepSecondaryProjectiles(
 
     if (!shouldDetonate) continue;
 
-    if (sp.kind === 'water_bomb' && (sp.ttl <= 0 || hitWallOrFloor || hitProp || directTarget)) {
-      const splashRadius = 42;
+    if (bomb && (sp.ttl <= 0 || hitWallOrFloor || hitProp || directTarget)) {
+      const heavy = sp.kind === 'heavy_bomb';
+      const splashRadius = heavy ? HEAVY_BOMB.splashRadius : 42;
       for (const target of allPlayers) {
         if (!target.sim.alive) continue;
         if (
@@ -185,13 +191,14 @@ export function stepSecondaryProjectiles(
             sp.y,
             sp.z,
             'secondary',
-            'water_bomb',
-            callbacks
+            heavy ? undefined : 'water_bomb',
+            callbacks,
+            heavy ? 'heavy_bomb' : undefined
           );
         }
       }
-      // Splash burst visual
-      callbacks.emitHit(room, {
+      // Splash burst visual (the heavy bomb's blast is drawn by the clients when it disappears)
+      if (!heavy) callbacks.emitHit(room, {
         targetId: SPLASH_TARGET,
         attackerId: sp.ownerId,
         damage: sp.damage,
@@ -213,7 +220,7 @@ export function stepSecondaryProjectiles(
         sp.y,
         sp.z,
         'secondary',
-        sp.kind,
+        sp.kind === 'heavy_bomb' ? undefined : sp.kind,
         callbacks
       );
     }

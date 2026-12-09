@@ -5,6 +5,7 @@ import { canDamageTarget } from '../../shared/rules';
 import type { RewindFrame, ServerPlayer, ServerRoom } from '../types';
 import type { LoopCallbacks } from './callbacks';
 import { applyCombatDamage, damageDestructible } from './damage';
+import { isGhost } from './planePower';
 import { segmentHitsCollider, segmentIntersectsSphere } from './geometry';
 import { colliderGone, getMoverColliders } from '../../shared/maps/movers';
 import { getEventColliders } from '../../shared/roomEvents';
@@ -119,7 +120,8 @@ export function stepProjectiles(
 
     let hitPlayer: ServerPlayer | null = null;
     for (const target of allPlayers) {
-      if (!target.sim.alive) continue;
+      // « Mousse fantôme »: the pellets fly through the glider
+      if (!target.sim.alive || isGhost(target)) continue;
       if (
         !canDamageTarget(
           room.settings.mode,

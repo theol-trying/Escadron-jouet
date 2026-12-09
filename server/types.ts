@@ -103,6 +103,9 @@ export interface ServerPlayer {
   lastSignalAt?: number;
   /** Time of the last toy horn (anti-spam) */
   lastHonkAt?: number;
+  /** The plane's power (shared/planePowers.ts): seconds before it is ready, seconds its effect still lasts */
+  powerCooldown?: number;
+  powerTimer?: number;
   /** « Survie »: a fly, a drone or the boss of the waves (always a bot, team red) */
   enemyKind?: 'fly' | 'drone' | 'boss';
   /** « Que des missiles » (règle du jour): seconds toward the next missile reloaded */

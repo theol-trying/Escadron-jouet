@@ -1,4 +1,5 @@
 import type { ActiveDayRule, DayRuleId } from './dayRules';
+import type { PlanePowerId } from './planePowers';
 import type { WireSnapshot } from './snapshotCodec';
 import type { UpgradeId } from './survivalUpgrades';
 
@@ -42,7 +43,9 @@ export type SecondaryProjectileKind =
   | 'rubber_missile'
   | 'water_bomb'
   | 'firecracker'
-  | 'glue_mine';
+  | 'glue_mine'
+  // The die-cast bomber's power (shared/planePowers.ts)
+  | 'heavy_bomb';
 
 /** tutorial = « Premier vol » (guided first flight, solo, never ends on its own) */
 export type GameModeId =
@@ -210,6 +213,8 @@ export interface PlayerInputState {
   fire: boolean;
   useSecondary: boolean;
   barrelRollDir: -1 | 0 | 1;
+  /** The plane's own power (shared/planePowers.ts) */
+  usePower?: boolean;
 }
 
 export interface Vec3 {
@@ -289,6 +294,10 @@ export interface SnapshotPlane {
   lastAckSeq: number;
   /** Objective modes: rings passed (race) or seconds held (king of the sky) */
   objective: number;
+  /** The plane's power: share of its cooldown still to wait (0 = ready) */
+  power?: number;
+  /** Its power is working right now (rafale, ghost…) */
+  powerActive?: boolean;
 }
 
 export interface SnapshotProjectile {
@@ -363,6 +372,8 @@ export interface KillFeedEntry {
   victimTeam: TeamId;
   reason: 'gun' | 'crash' | 'oob' | 'secondary' | 'vacuum' | 'hazard';
   powerUpId?: PowerUpId;
+  /** Shot down by a plane's power (the bomber's heavy bomb) */
+  powerId?: PlanePowerId;
   hazardNameFr?: string;
   timestamp: number;
 }

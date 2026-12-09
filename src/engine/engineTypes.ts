@@ -1,4 +1,5 @@
 import type { RoomEventKind } from '../../shared/roomEvents';
+import type { PlanePowerId } from '../../shared/planePowers';
 import type * as THREE from 'three';
 import type {
   PaintId,
@@ -61,6 +62,8 @@ export interface HudFrameData {
   roundTimer: number;
   secondaryPowerUp: PowerUpId | null;
   secondaryUses: number;
+  /** The plane's own power: how charged it is (1 = ready) and whether it works right now */
+  power: { id: PlanePowerId; charge: number; active: boolean } | null;
   shielded: boolean;
   turboActive: boolean;
   glued: boolean;
@@ -142,6 +145,8 @@ export interface ActivePlaneVisual {
   id: string;
   rig: BuiltPlaneRig;
   cosmeticsKey: string;
+  /** « Mousse fantôme » drawn last frame (to restore the materials after) */
+  ghostShown?: boolean;
   team: TeamId;
   buffer: RemoteBufferEntry[];
   interpPos: THREE.Vector3;

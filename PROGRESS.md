@@ -203,10 +203,11 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
   RoomState.dayRule), accessibilité (src/settings/accessibility.ts : daltoniens bleu/orange + formes, taille du
   texte en rem, réduire les effets), 8e pièce « Le salon » (shared/maps/livingRoom.ts +
   src/engine/maps/buildLivingRoomScene.ts : cheminée, télé, ventilateur de plafond ; musique « Au coin du feu »,
-  3 billes) et klaxons de jouets (touche H, chat:honk, un son par avion) faits. Suite : pouvoir propre à chaque
-  avion + nouveaux objets + primes de série / d'aide au coéquipier.
+  3 billes) et klaxons de jouets (touche H, chat:honk, un son par avion), pouvoir propre à chaque avion
+  (shared/planePowers.ts + server/loop/planePower.ts, touche G / Y manette, jauge HUD, hangar) faits.
+  Suite : nouveaux objets + primes de série / d'aide au coéquipier.
   Le message final doit redonner la manip Render (variable MAITRE_DU_JEU_TOKEN).
-  8 pièces, 6 avions, 5 modes + Premier vol ; 218 tests ; PROTOCOL 22.
+  8 pièces, 6 avions, 5 modes + Premier vol ; 219 tests ; PROTOCOL 23.
   Ensuite (demandé le 9/12, dans cet ordre) : décor de Noël (jusqu'au 6/1), « Règles du jour », accessibilité
   (daltoniens, texte plus grand, moins d'effets), 8e pièce « le salon » + klaxons, pouvoir propre à chaque avion
   + nouveaux objets + primes de série / d'aide, modes « Contagion » et « Vole la chaussette ».

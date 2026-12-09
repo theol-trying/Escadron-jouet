@@ -41,6 +41,9 @@ interface HudOverlayProps {
   replayKeyLabel: string;
   /** Camera key name (out of the round: « réalisateur » ↔ chosen pilot) */
   cameraKeyLabel: string;
+  /** Keys of the plane's power and of the special item, as set by the player */
+  powerKeyLabel: string;
+  specialKeyLabel: string;
   onToggleReplay: () => void;
   /** « Survie »: the improvement card chosen between two waves */
   onPickUpgrade: (index: number) => void;
@@ -66,6 +69,8 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
     onSpectatorCycle,
     replayKeyLabel,
     cameraKeyLabel,
+    powerKeyLabel,
+    specialKeyLabel,
     onToggleReplay,
     onPickUpgrade,
   },
@@ -105,6 +110,14 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
   const secondaryNameRef = useRef<HTMLDivElement>(null);
   const secondaryUsesRef = useRef<HTMLSpanElement>(null);
   const secondaryIconRef = useRef<HTMLImageElement>(null);
+  const powerSlotRef = useRef<HTMLDivElement>(null);
+  const powerIconRef = useRef<HTMLSpanElement>(null);
+  const powerNameRef = useRef<HTMLDivElement>(null);
+  const powerBarRef = useRef<HTMLDivElement>(null);
+  const powerStateRef = useRef<HTMLSpanElement>(null);
+  // Read by the per-frame update (props of the last render)
+  const keyLabelsRef = useRef({ power: powerKeyLabel, special: specialKeyLabel });
+  keyLabelsRef.current = { power: powerKeyLabel, special: specialKeyLabel };
   const touchSecondaryBtnRef = useRef<HTMLButtonElement>(null);
   const touchSecondaryLabelRef = useRef<HTMLSpanElement>(null);
   const statusBadgesRef = useRef<HTMLDivElement>(null);
@@ -355,7 +368,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
           secondaryNameRef.current.textContent = def.nameFr;
           secondaryNameRef.current.style.color = def.accentHex;
           secondaryUsesRef.current.style.display = 'inline-flex';
-          secondaryUsesRef.current.textContent = `x${data.secondaryUses} · ${FR.hud.secondaryHint}`;
+          secondaryUsesRef.current.textContent = `x${data.secondaryUses} · ${FR.hud.secondaryHint(keyLabelsRef.current.special)}`;
           const icon = secondaryIconRef.current;
           if (icon && icon.dataset.id !== data.secondaryPowerUp) {
             icon.dataset.id = data.secondaryPowerUp;
@@ -370,6 +383,30 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
           secondaryNameRef.current.textContent = FR.hud.secondaryEmpty;
           secondaryNameRef.current.style.color = '#94A3B8';
           secondaryUsesRef.current.style.display = 'none';
+        }
+      }
+
+      // The plane's own power: icon, name, charge bar, « Prêt · G » when it can be used
+      if (powerSlotRef.current) {
+        const pw = data.power;
+        powerSlotRef.current.style.display = pw && data.alive ? 'flex' : 'none';
+        if (pw && powerIconRef.current && powerNameRef.current && powerBarRef.current && powerStateRef.current) {
+          const txt = FR.powers[pw.id];
+          if (powerSlotRef.current.dataset.id !== pw.id) {
+            powerSlotRef.current.dataset.id = pw.id;
+            powerIconRef.current.textContent = txt.icon;
+            powerNameRef.current.textContent = txt.name;
+          }
+          const ready = pw.charge >= 0.999;
+          powerBarRef.current.style.width = `${Math.round(Math.max(0, Math.min(1, pw.charge)) * 100)}%`;
+          powerBarRef.current.style.backgroundColor = pw.active ? '#f472b6' : ready ? '#facc15' : '#64748b';
+          powerSlotRef.current.style.borderColor = ready ? '#facc15' : '#475569';
+          powerSlotRef.current.dataset.ready = ready ? '1' : '0';
+          powerStateRef.current.textContent = pw.active
+            ? FR.powerHud.active
+            : ready
+              ? `${FR.powerHud.ready} · ${keyLabelsRef.current.power}`
+              : `${Math.round(pw.charge * 100)} %`;
         }
       }
 
@@ -790,6 +827,21 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
       >
         <div ref={statusBadgesRef} className="flex flex-wrap justify-end gap-1.5" />
         <div className="toy-panel-dark flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-white">
+          <div
+            ref={powerSlotRef}
+            data-testid="hud-power"
+            className="hidden min-w-28 flex-col gap-1 rounded-xl border-2 border-slate-600 bg-slate-800/80 px-2.5 py-1.5"
+            title={FR.powerHud.label}
+          >
+            <div className="flex items-center gap-1.5">
+              <span ref={powerIconRef} className="text-lg leading-none" />
+              <div ref={powerNameRef} className="text-xs font-extrabold text-amber-200" />
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-900">
+              <div ref={powerBarRef} className="h-full rounded-full" style={{ width: '100%' }} />
+            </div>
+            <span ref={powerStateRef} className="text-[0.625rem] font-bold uppercase tracking-wide text-slate-300" />
+          </div>
           <div
             ref={secondarySlotRef}
             data-testid="hud-secondary-slot"

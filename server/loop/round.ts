@@ -123,6 +123,9 @@ export function spawnPlayerAtIndex(
   };
   player.sim = sim;
   player.missileRefill = 0;
+  // Every life starts with the plane's power ready
+  player.powerCooldown = 0;
+  player.powerTimer = 0;
   player.inputQueue.length = 0;
   player.lastInput = null;
   player.idleRepeatTime = 0;
