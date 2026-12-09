@@ -20,7 +20,7 @@ const PROBE_TIMES = [0.7, 2.3, 4.1, 6.9, 11.3, 17.7, 23.9, 31.1, 42.5, 58.3, 77.
 
 const MAIN_ATTRS = ['position', 'normal', 'uv'] as const;
 
-interface Piece {
+export interface Piece {
   mesh: THREE.Mesh;
   outlines: THREE.Mesh[];
 }
@@ -94,6 +94,94 @@ function bakedGeometry(src: THREE.BufferGeometry, matrix: THREE.Matrix4, attrs: 
   return g;
 }
 
+export interface MergeResult {
+  /** Geometries made by the merge (to dispose with the owner) */
+  made: THREE.BufferGeometry[];
+  removed: number;
+  added: number;
+}
+
+/**
+ * Merges pieces (children of `parent`) by material, then the outlines of the merged pieces by
+ * outline material. A piece alone with its material stays as it is. The originals leave `parent`
+ * (with their world matrix up to date).
+ */
+export function mergePieces(parent: THREE.Object3D, pieces: Piece[]): MergeResult {
+  // Groups: same material, same shadows, same attributes (and both indexed or not)
+  const groups = new Map<string, Piece[]>();
+  for (const p of pieces) {
+    p.mesh.updateMatrix();
+    if (p.mesh.matrix.determinant() <= 0) continue; // mirrored: its faces would turn inside out
+    const g = p.mesh.geometry;
+    const attrs = MAIN_ATTRS.filter((a) => g.getAttribute(a)).join(',');
+    const key = [(p.mesh.material as THREE.Material).uuid, p.mesh.castShadow, p.mesh.receiveShadow, attrs, !!g.index].join('|');
+    const list = groups.get(key);
+    if (list) list.push(p);
+    else groups.set(key, [p]);
+  }
+
+  const result: MergeResult = { made: [], removed: 0, added: 0 };
+  const outlineGroups = new Map<string, { material: THREE.Material; parts: { geo: THREE.BufferGeometry; matrix: THREE.Matrix4 }[] }>();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const first = group[0].mesh;
+    const attrs = MAIN_ATTRS.filter((a) => first.geometry.getAttribute(a));
+    const parts = group.map((p) => bakedGeometry(p.mesh.geometry, p.mesh.matrix, attrs, false));
+    const merged = mergeGeometries(parts, false);
+    parts.forEach((g) => g.dispose());
+    if (!merged) continue;
+    result.made.push(merged);
+    const mesh = new THREE.Mesh(merged, first.material);
+    mesh.castShadow = first.castShadow;
+    mesh.receiveShadow = first.receiveShadow;
+    mesh.userData.merged = true;
+    parent.add(mesh);
+    result.added++;
+
+    for (const p of group) {
+      for (const o of p.outlines) {
+        const src = o.geometry;
+        if (!src.getAttribute('outlineNormal')) continue;
+        const om = o.material as THREE.Material;
+        const key = `${om.uuid}|${!!src.index}`;
+        const entry = outlineGroups.get(key) ?? { material: om, parts: [] };
+        o.updateMatrix();
+        entry.parts.push({ geo: src, matrix: p.mesh.matrix.clone().multiply(o.matrix) });
+        outlineGroups.set(key, entry);
+      }
+      // The original leaves (a room keeps it as a camera collider, frozen in place)
+      p.mesh.updateMatrixWorld(true);
+      parent.remove(p.mesh);
+      result.removed++;
+    }
+  }
+
+  // The outlines of all merged pieces, by outline material (room outlines still follow the quality setting)
+  for (const { material, parts } of outlineGroups.values()) {
+    const oparts = parts.map((x) => bakedGeometry(x.geo, x.matrix, ['position'], true));
+    const omerged = mergeGeometries(oparts, false);
+    oparts.forEach((g) => g.dispose());
+    if (!omerged) continue;
+    result.made.push(omerged);
+    const outline = new THREE.Mesh(omerged, material);
+    outline.castShadow = false;
+    outline.receiveShadow = false;
+    outline.userData.isOutline = true;
+    parent.add(outline);
+    result.added++;
+  }
+  return result;
+}
+
+/** Merges the fixed meshes among the children of `parent` (all but those in `keep`). */
+export function mergeFixedChildren(parent: THREE.Object3D, keep: Set<THREE.Object3D>): MergeResult {
+  const pieces: Piece[] = [];
+  for (const child of parent.children) {
+    if (isMergeableMesh(child, keep)) pieces.push({ mesh: child, outlines: child.children as THREE.Mesh[] });
+  }
+  return pieces.length < 2 ? { made: [], removed: 0, added: 0 } : mergePieces(parent, pieces);
+}
+
 /** Merges the fixed pieces of a built room. Returns how many meshes were replaced, and by how many. */
 export function mergeStaticRoom(handles: MapSceneHandles): { removed: number; added: number } {
   const root = handles.root;
@@ -106,80 +194,7 @@ export function mergeStaticRoom(handles: MapSceneHandles): { removed: number; ad
   }
   if (candidates.length < 2) return { removed: 0, added: 0 };
   const moving = findMoving(root, handles, candidates);
-
-  // Groups: same material, same shadows, same attributes (and both indexed or not)
-  const groups = new Map<string, Piece[]>();
-  for (const p of candidates) {
-    if (moving.has(p.mesh)) continue;
-    p.mesh.updateMatrix();
-    if (p.mesh.matrix.determinant() <= 0) continue; // mirrored: its faces would turn inside out
-    const g = p.mesh.geometry;
-    const attrs = MAIN_ATTRS.filter((a) => g.getAttribute(a)).join(',');
-    const key = [(p.mesh.material as THREE.Material).uuid, p.mesh.castShadow, p.mesh.receiveShadow, attrs, !!g.index].join('|');
-    const list = groups.get(key);
-    if (list) list.push(p);
-    else groups.set(key, [p]);
-  }
-
-  const made: THREE.BufferGeometry[] = [];
-  let removed = 0;
-  let added = 0;
-  for (const pieces of groups.values()) {
-    if (pieces.length < 2) continue;
-    const first = pieces[0].mesh;
-    const attrs = MAIN_ATTRS.filter((a) => first.geometry.getAttribute(a));
-    const parts = pieces.map((p) => bakedGeometry(p.mesh.geometry, p.mesh.matrix, attrs, false));
-    const merged = mergeGeometries(parts, false);
-    parts.forEach((g) => g.dispose());
-    if (!merged) continue;
-    made.push(merged);
-    const mesh = new THREE.Mesh(merged, first.material);
-    mesh.castShadow = first.castShadow;
-    mesh.receiveShadow = first.receiveShadow;
-    mesh.userData.mergedRoom = true;
-    root.add(mesh);
-    added++;
-
-    // Their outlines, merged by outline material (the room outlines still follow the quality setting)
-    const outlineGroups = new Map<THREE.Material, { geo: THREE.BufferGeometry; matrix: THREE.Matrix4 }[]>();
-    for (const p of pieces) {
-      for (const o of p.outlines) {
-        const om = o.material as THREE.Material;
-        const src = o.geometry;
-        if (!src.getAttribute('outlineNormal')) continue;
-        const list = outlineGroups.get(om) ?? [];
-        o.updateMatrix();
-        list.push({ geo: src, matrix: p.mesh.matrix.clone().multiply(o.matrix) });
-        outlineGroups.set(om, list);
-      }
-    }
-    for (const [om, list] of outlineGroups) {
-      const indexed = list.filter((x) => !!x.geo.index);
-      const plain = list.filter((x) => !x.geo.index);
-      for (const set of [indexed, plain]) {
-        if (set.length === 0) continue;
-        const oparts = set.map((x) => bakedGeometry(x.geo, x.matrix, ['position'], true));
-        const omerged = mergeGeometries(oparts, false);
-        oparts.forEach((g) => g.dispose());
-        if (!omerged) continue;
-        made.push(omerged);
-        const outline = new THREE.Mesh(omerged, om);
-        outline.castShadow = false;
-        outline.receiveShadow = false;
-        outline.userData.isOutline = true;
-        root.add(outline);
-        added++;
-      }
-    }
-
-    // The originals leave the scene (still camera colliders, frozen in place)
-    for (const p of pieces) {
-      p.mesh.updateMatrixWorld(true);
-      root.remove(p.mesh);
-      removed++;
-    }
-  }
-
+  const { made, removed, added } = mergePieces(root, candidates.filter((p) => !moving.has(p.mesh)));
   if (made.length > 0) {
     const dispose = handles.dispose;
     handles.dispose = () => {

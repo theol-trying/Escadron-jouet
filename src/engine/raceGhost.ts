@@ -106,6 +106,7 @@ export class RaceGhostRunner {
     }
     if (!ghost) return;
     const rig = buildToyPlane(ghost.planeId, ghost.paintId, 'star');
+    const ghostMaterials: THREE.Material[] = [];
     // See-through, no shadow, no sticker: clearly a ghost
     rig.stickerMesh.visible = false;
     rig.root.traverse((o) => {
@@ -117,13 +118,22 @@ export class RaceGhostRunner {
         return;
       }
       mesh.castShadow = false;
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      for (const m of mats) {
-        m.transparent = true;
-        m.opacity = Math.min(m.opacity, 0.36);
-        m.depthWrite = false;
-      }
+      // Its own copies: some materials are shared by every plane (canopy, trims, stickers)
+      const own = (m: THREE.Material) => {
+        const c = m.clone();
+        c.transparent = true;
+        c.opacity = Math.min(c.opacity, 0.36);
+        c.depthWrite = false;
+        ghostMaterials.push(c);
+        return c;
+      };
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
     });
+    const dispose = rig.dispose;
+    rig.dispose = () => {
+      dispose();
+      for (const m of ghostMaterials) m.dispose();
+    };
     rig.root.visible = false;
     this.scene.add(rig.root);
     this.rig = rig;

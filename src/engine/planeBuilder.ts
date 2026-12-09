@@ -1,6 +1,7 @@
 import { teamPaint } from '../settings/accessibility';
 import { festive } from '../season';
 import { buildSantaHat } from './christmasDecor';
+import { mergeFixedChildren } from './maps/mergeStatic';
 import * as THREE from 'three';
 import { PAINT_PALETTES } from '../../shared/planes';
 import type { PaintId, PlaneId, StickerId, TeamId } from '../../shared/types';
@@ -69,6 +70,50 @@ function createExtrudedWing(
 /** « Survie » boss: scale of its model (its hitbox is shared/planes.ts bumblebee) */
 export const BUMBLEBEE_SCALE = 3.1;
 
+let planeMaterials: { canopyMat: THREE.MeshStandardMaterial; darkTrimMat: THREE.MeshStandardMaterial; brassMat: THREE.MeshStandardMaterial } | null = null;
+
+/** Materials every plane shares (never disposed with a plane; a see-through ghost clones them). */
+function sharedPlaneMaterials() {
+  planeMaterials ??= {
+    canopyMat: new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      roughness: 0.12,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.85,
+    }),
+    darkTrimMat: new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      roughness: 0.45,
+      metalness: 0.5,
+    }),
+    brassMat: new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      metalness: 0.85,
+      roughness: 0.2,
+    }),
+  };
+  return planeMaterials;
+}
+
+const stickerMaterials = new Map<StickerId, THREE.MeshBasicMaterial>();
+
+/** One sticker texture and material per sticker, whatever the number of planes wearing it. */
+function sharedStickerMaterial(stickerId: StickerId): THREE.MeshBasicMaterial {
+  let m = stickerMaterials.get(stickerId);
+  if (!m) {
+    m = new THREE.MeshBasicMaterial({
+      map: createStickerTexture(stickerId),
+      transparent: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    stickerMaterials.set(stickerId, m);
+  }
+  return m;
+}
+
 export function buildToyPlane(
   planeId: PlaneId,
   paintId: PaintId,
@@ -106,32 +151,9 @@ export function buildToyPlane(
     : createCelMaterial(secondaryColor);
 
   const accentMat = createCelMaterial(accentColor);
-  const canopyMat = new THREE.MeshStandardMaterial({
-    color: 0x38bdf8,
-    roughness: 0.12,
-    metalness: 0.15,
-    transparent: true,
-    opacity: 0.85,
-  });
-  const darkTrimMat = new THREE.MeshStandardMaterial({
-    color: 0x1e293b,
-    roughness: 0.45,
-    metalness: 0.5,
-  });
-  const brassMat = new THREE.MeshStandardMaterial({
-    color: 0xfbbf24,
-    metalness: 0.85,
-    roughness: 0.2,
-  });
-
-  const stickerTex = createStickerTexture(stickerId);
-  const stickerMat = new THREE.MeshBasicMaterial({
-    map: stickerTex,
-    transparent: true,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-  });
+  // Canopy, trims, brass and the sticker are the same on every plane: made once, shared by all
+  const { canopyMat, darkTrimMat, brassMat } = sharedPlaneMaterials();
+  const stickerMat = sharedStickerMaterial(stickerId);
 
   const propellers: THREE.Object3D[] = [];
   // Parts hidden in cockpit view (they would block the pilot's eye: canopy bubble, visor)
@@ -146,11 +168,6 @@ export function buildToyPlane(
     hullMat,
     secondaryMat,
     accentMat,
-    canopyMat,
-    darkTrimMat,
-    brassMat,
-    stickerTex,
-    stickerMat,
   ];
 
   const addPart = (
@@ -716,6 +733,19 @@ export function buildToyPlane(
   if (planeId === 'bumblebee') {
     for (const obj of [bodyGroup, shieldMesh, spawnShieldMesh, magnetRingMesh, glueBlobMesh]) obj.scale.setScalar(BUMBLEBEE_SCALE);
   }
+
+  // The fixed parts merged by material: a plane in a few draw calls instead of 16 to 37 (outlines
+  // included, and again in the shadow map). Moving, falling and hidden parts stay apart.
+  const keep = new Set<THREE.Object3D>([
+    ...propellers,
+    ...cockpitHidden,
+    ...detachables,
+    stickerMesh,
+    ...flappers.map((f) => f.obj),
+    ...controlSurfaces.map((c) => c.obj),
+  ]);
+  if (windupKey) keep.add(windupKey);
+  disposables.push(...mergeFixedChildren(bodyGroup, keep).made);
 
   return {
     root,
