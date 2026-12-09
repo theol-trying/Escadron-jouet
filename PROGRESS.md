@@ -212,10 +212,10 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
   server/sockSteal.ts + src/engine/sockVisuals.ts : bases = getSockBases, prise, capture, chute, retour ; RoomState.socks)
   branchés par server/modes.ts ; isTeamMode (shared/rules.ts) remplace les tests « last_plane_teams » : faits.
   Toute la liste du 9/12 est faite. Le message final doit redonner la manip Render (variable MAITRE_DU_JEU_TOKEN).
-  10/12 : repasse fluidité / robustesse faite (005fce9 : tonneau en ligne, plafond de salons, fermeture propre,
+  9/12 (soir) : repasse fluidité / robustesse faite (005fce9 : tonneau en ligne, plafond de salons, fermeture propre,
   second onglet ; f82d654 : avions distants sur l'heure du serveur, détail des avions lointains, HUD allégé,
   ombres et lampes de nuit, Three.js hors du premier chargement). 229 tests, PROTOCOL 26. Propositions et
-  optimisations restantes : « Pistes (10/12) » ci-dessous ; attendre le choix de l'utilisateur.
+  optimisations restantes : « Pistes (9/12 soir) » ci-dessous ; attendre le choix de l'utilisateur.
   8 pièces, 6 avions, 10 objets, 7 modes + Premier vol ; 229 tests ; PROTOCOL 26.
   Ensuite (demandé le 9/12, dans cet ordre) : décor de Noël (jusqu'au 6/1), « Règles du jour », accessibilité
   (daltoniens, texte plus grand, moins d'effets), 8e pièce « le salon » + klaxons, pouvoir propre à chaque avion
@@ -223,7 +223,7 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
   Pas encore essayé à plusieurs sur le site : vérifier le vol (plus de diagonale), la difficulté, la caméra
   qui penche. Hors chantier : décor de Noël (1/12 → 6/1), « Règles du jour » (mutateurs).
 
-Pistes (10/12, repasse par 2 agents : fluidité / robustesse, puis propositions) — rien n'est lancé :
+Pistes (9/12 soir, repasse par 2 agents : fluidité / robustesse, puis propositions) — rien n'est lancé :
   Optimisations restantes (mesurées, non faites) :
   - RoomState complet (~8 Ko) renvoyé à chaque abattage (6 à 8,6 Ko/s par joueur, re-rendu de toute l'App) :
     un petit message « room:score » (scores seulement) et React.memo sur le HUD.
