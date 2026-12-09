@@ -4,7 +4,8 @@ import { quatFromYaw } from '../../shared/flightPhysics';
 import { MAPS } from '../../shared/maps/index';
 import { PLANE_ARCHETYPES } from '../../shared/planes';
 import type { PlayerInputState, SnapshotPlane } from '../../shared/types';
-import { reconcileLocalSim, simFromSnapshot } from './localPrediction';
+import { reconcileLocalSim, simFromSnapshot, timersOf, type InputTimers } from './localPrediction';
+import { stepPlanePhysics } from '../../shared/flightPhysics';
 
 const arch = PLANE_ARCHETYPES.plastic_jet;
 const map = MAPS.desk;
@@ -102,4 +103,38 @@ test('prediction: status comes from the server, with the sounds to play', () => 
   assert.deepEqual(heard, { pickedUp: true, shieldPopped: true });
   heard = reconcileLocalSim(sim, auth({ hp: 30, secondaryPowerUp: 'turbo_battery', secondaryUses: 1 }), [], arch, map, 0, new Set());
   assert.deepEqual(heard, { pickedUp: false, shieldPopped: false }, 'nothing new: nothing to hear');
+});
+
+test('prediction: a barrel roll in progress is replayed from the timers it had, so it does not jump at each update', () => {
+  // The server plays each input 4 inputs later (~130 ms) and sends 2 updates out of 3, rounded like the snapshots
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const r3 = (n: number) => Math.round(n * 1000) / 1000;
+  const server = simFromSnapshot(auth(), arch);
+  const client = simFromSnapshot(auth(), arch);
+  const pending: PlayerInputState[] = [];
+  const times: number[] = [];
+  const timers: InputTimers[] = [];
+  const sent: PlayerInputState[] = [];
+  let worst = 0;
+  for (let seq = 1; seq <= 60; seq++) {
+    const inp = { ...input(seq), aimX: 0.15, barrelRollDir: seq === 12 ? 1 : 0 } as PlayerInputState;
+    timers.push(timersOf(client));
+    stepPlanePhysics(client, inp, arch, map, 0, new Set());
+    pending.push(inp);
+    times.push(0);
+    sent.push(inp);
+    const k = seq - 4;
+    if (k < 1) continue;
+    stepPlanePhysics(server, sent[k - 1], arch, map, 0, new Set());
+    if (seq % 3 === 0) continue;
+    const before = { x: client.x, y: client.y, z: client.z };
+    const snap = auth({
+      x: r2(server.x), y: r2(server.y), z: r2(server.z),
+      qx: r3(server.qx), qy: r3(server.qy), qz: r3(server.qz), qw: r3(server.qw),
+      speed: r2(server.speed), barrelRoll: r2(server.barrelRollTimer), lastAckSeq: k,
+    });
+    reconcileLocalSim(client, snap, pending, arch, map, 0, new Set(), times, timers);
+    worst = Math.max(worst, Math.hypot(client.x - before.x, client.y - before.y, client.z - before.z));
+  }
+  assert.ok(worst < 0.2, `largest correction ${worst.toFixed(3)} (several units before the fix)`);
 });

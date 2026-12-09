@@ -78,6 +78,8 @@ async function bootstrap() {
       return callback('Origine non autorisée', false);
     },
     transports: ['websocket', 'polling'],
+    // Legitimate messages weigh a few hundred bytes: a bigger frame is refused before being parsed
+    maxHttpBufferSize: 16 * 1024,
     // A dead connection is noticed in ~15 s instead of ~45 s (Wi-Fi drop, closed laptop)
     pingInterval: 8000,
     pingTimeout: 7000,

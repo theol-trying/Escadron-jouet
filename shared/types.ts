@@ -499,7 +499,7 @@ export interface GameMasterResult {
 }
 
 /** Why a pilot was sent back to the menu */
-export type KickReason = 'host' | 'mj' | 'banned' | 'closed';
+export type KickReason = 'host' | 'mj' | 'banned' | 'closed' | 'incident' | 'elsewhere';
 
 export interface ServerToClientEvents {
   'room:state': (state: RoomState) => void;

@@ -37,8 +37,9 @@ export const PLANE_SPEED_SCALE = 0.72;
  * 23 = plane powers (PlayerInputState.usePower, plane record + 1 byte, powerActive flag, heavy_bomb item kind).
  * 24 = items dart / spinning_top, bonuses (game:bonus, kill feed reason 'bonus', scoreboard assists).
  * 25 = modes « Contagion » and « Vole la chaussette » (RoomState.socks, kill feed reason 'sock', infection).
+ * 26 = kick reasons 'incident' and 'elsewhere' (room closed after errors, seat taken from another tab).
  */
-export const PROTOCOL_VERSION = 25;
+export const PROTOCOL_VERSION = 26;
 
 export const REMOTE_INTERP_DELAY_MS = 95;
 export const MAX_LAG_COMPENSATION_MS = 250;

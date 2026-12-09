@@ -47,7 +47,7 @@ import type {
 import { flightAttitude } from './flightAttitude';
 import { projectPlaneLabels, screenEdgeMarker } from './hudProjection';
 import { planePower, powersAllowed } from '../../shared/planePowers';
-import { SNAP_DISTANCE, reconcileLocalSim, simFromSnapshot } from './localPrediction';
+import { SNAP_DISTANCE, reconcileLocalSim, simFromSnapshot, timersOf, type InputTimers } from './localPrediction';
 import { MatchExtrasRenderer } from './m3Visuals';
 import { buildDeskScene } from './maps/buildDeskScene';
 import type { MapSceneHandles } from './maps/types';
@@ -218,6 +218,8 @@ export class ThreeGameEngine {
   private pendingInputs: PlayerInputState[] = [];
   /** Room time each pending input was predicted at (replayed under the same wind and moving pieces) */
   private pendingTimes: number[] = [];
+  /** Local barrel roll / bump timers just before each pending input (same order) */
+  private pendingTimers: InputTimers[] = [];
   /** Our plane drawn between its 30 Hz prediction steps (smooth on fast screens) */
   private readonly predPrevPos = new THREE.Vector3();
   private readonly predPrevQuat = new THREE.Quaternion();
@@ -792,6 +794,7 @@ export class ThreeGameEngine {
       this.localSim = null;
       this.pendingInputs.length = 0;
       this.pendingTimes.length = 0;
+      this.pendingTimers.length = 0;
     }
   }
 
@@ -843,6 +846,7 @@ export class ThreeGameEngine {
     this.localSim = null;
     this.pendingInputs.length = 0;
     this.pendingTimes.length = 0;
+    this.pendingTimers.length = 0;
     this.latestSnapshot = null;
     this.roomClockReady = false;
     this.destroyedColliderIds.clear();
@@ -1299,6 +1303,7 @@ export class ThreeGameEngine {
       this.localSim = simFromSnapshot(auth, arch);
       this.pendingInputs.length = 0;
       this.pendingTimes.length = 0;
+      this.pendingTimers.length = 0;
       this.corrPos.set(0, 0, 0);
       this.corrQuat.identity();
       this.predPrevPos.set(auth.x, auth.y, auth.z);
@@ -1318,7 +1323,8 @@ export class ThreeGameEngine {
       this.currentMap,
       this.predictionTime(),
       this.destroyedColliderIds,
-      this.pendingTimes
+      this.pendingTimes,
+      this.pendingTimers
     );
     // « Survie »: the hull grows with the « coque renforcée » cards
     const ownMaxHp = this.localPlayerId ? this.roomPlayersMeta.get(this.localPlayerId)?.maxHp : undefined;
@@ -1478,6 +1484,7 @@ export class ThreeGameEngine {
     const arch = PLANE_ARCHETYPES[this.localCosmetics.planeId];
     // The server will play this input about half a round trip from now: same room time here
     const inputTime = this.predictionTime();
+    const timersBefore = timersOf(this.localSim);
     const res = stepPlanePhysics(this.localSim, inp, arch, this.currentMap, inputTime, this.destroyedColliderIds);
     // Interpolation endpoints for drawing between steps
     this.predPrevPos.copy(this.predCurrPos);
@@ -1521,9 +1528,11 @@ export class ThreeGameEngine {
 
     this.pendingInputs.push(inp);
     this.pendingTimes.push(inputTime);
+    this.pendingTimers.push(timersBefore);
     if (this.pendingInputs.length > 60) {
       this.pendingInputs.shift();
       this.pendingTimes.shift();
+      this.pendingTimers.shift();
     }
     emitInput(inp);
   }

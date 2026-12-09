@@ -49,6 +49,28 @@ export function simFromSnapshot(auth: SnapshotPlane, arch: PlaneArchetype): Plan
   };
 }
 
+/**
+ * Local timers of the plane just before an input was predicted (barrel roll, bump). The server
+ * state does not carry them all: when it is taken back, the inputs still to replay start from the
+ * timers they had at the time, not from those of the present (else a barrel roll in progress is
+ * replayed already advanced, and the plane jumps by several units at each correction).
+ */
+export interface InputTimers {
+  barrelRollTimer: number;
+  barrelRollCooldown: number;
+  barrelRollDir: -1 | 0 | 1;
+  collideCooldown: number;
+}
+
+export function timersOf(sim: PlaneSimState): InputTimers {
+  return {
+    barrelRollTimer: sim.barrelRollTimer,
+    barrelRollCooldown: sim.barrelRollCooldown,
+    barrelRollDir: sim.barrelRollDir,
+    collideCooldown: sim.collideCooldown,
+  };
+}
+
 /** Above this gap the correction is shown at once (respawn, teleport); below, it glides visually. */
 export const SNAP_DISTANCE = 60;
 
@@ -65,7 +87,9 @@ export function reconcileLocalSim(
   eventTime: number,
   destroyedColliderIds: ReadonlySet<string>,
   /** Room time each pending input was predicted at (same order), to replay it under the same wind */
-  inputTimes: number[] = []
+  inputTimes: number[] = [],
+  /** Local timers just before each pending input (same order), see InputTimers */
+  inputTimers: InputTimers[] = []
 ): { pickedUp: boolean; shieldPopped: boolean } {
   const prevPu = sim.secondaryPowerUp;
   const prevUses = sim.secondaryUses;
@@ -94,6 +118,7 @@ export function reconcileLocalSim(
   while (pendingInputs.length > 0 && pendingInputs[0].seq <= auth.lastAckSeq) {
     pendingInputs.shift();
     inputTimes.shift();
+    inputTimers.shift();
   }
 
   // Replay unacknowledged inputs from authoritative state
@@ -108,6 +133,10 @@ export function reconcileLocalSim(
     qw: auth.qw,
     speed: auth.speed,
   };
+  // The barrel roll as it was at the first input still to replay (or as the server has it now)
+  const from = pendingInputs.length > 0 ? inputTimers[0] : undefined;
+  if (from) Object.assign(replaySim, from);
+  else replaySim.barrelRollTimer = auth.barrelRoll;
   pendingInputs.forEach((inp, i) => {
     stepPlanePhysics(replaySim, inp, arch, map, inputTimes[i] ?? eventTime, destroyedColliderIds);
   });
@@ -122,6 +151,8 @@ export function reconcileLocalSim(
   sim.qw = replaySim.qw;
   sim.speed = replaySim.speed;
   sim.barrelRollTimer = replaySim.barrelRollTimer;
+  sim.barrelRollCooldown = replaySim.barrelRollCooldown;
   sim.barrelRollDir = replaySim.barrelRollDir;
+  sim.collideCooldown = replaySim.collideCooldown;
   return { pickedUp, shieldPopped };
 }

@@ -753,6 +753,8 @@ export const FR = {
       mj: 'Le Maître du jeu t’a retiré du salon.',
       banned: 'Le Maître du jeu t’a écarté du jeu pour un moment.',
       closed: 'Le Maître du jeu a fermé ce salon.',
+      incident: 'Un incident a fermé ce salon. Désolé ! Recréez-en un depuis le menu.',
+      elsewhere: 'Tu as rejoint ce salon depuis un autre onglet : celui-ci est déconnecté.',
     } satisfies Record<KickReason, string>,
   },
 } as const;

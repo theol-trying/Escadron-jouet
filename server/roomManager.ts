@@ -66,6 +66,10 @@ import { castMapVote, publicRoomState, stepPublicRoom } from './publicRoom';
 
 /** A host who drops (reload, short network loss) keeps the role this long (ms) */
 export const HOST_DROP_GRACE_MS = 12000;
+/** Rooms the server runs at most (each one ticks 30 times a second) */
+export const MAX_ROOMS = 40;
+/** Rooms one address may create per minute (a restored room after a restart does not count) */
+export const ROOM_CREATIONS_PER_MINUTE = 5;
 import { pickUpgrade, removeEnemies, resetSurvival, survivalState } from './survival';
 
 type TypedIO = Server<ClientToServerEvents, ServerToClientEvents>;
@@ -102,6 +106,8 @@ export class RoomManager {
   private readonly bans = new BanList();
   /** Pilots removed by a room's host: « room:sessionToken » → until when they cannot come back */
   private readonly hostKicks = new Map<string, number>();
+  /** When each address created its last rooms (key of the address, never the raw one) */
+  private readonly roomCreations = new Map<string, number[]>();
   private lastAnnounceAt = 0;
   /** The shared public room quick play sends everyone to */
   private mainRoomCode: string | null = null;
@@ -244,8 +250,7 @@ export class RoomManager {
       this.io.to(room.code).emit('room:error', 'Un incident a interrompu la partie : retour au salon, vous pouvez relancer.');
     } catch (again) {
       this.reportError(`fermeture du salon ${room.code}`, again);
-      this.io.to(room.code).emit('room:error', 'Un incident a fermé ce salon. Désolé ! Recréez-en un depuis le menu.');
-      this.deleteRoom(room.code);
+      this.closeRoom(room, 'incident');
     }
   }
 
@@ -694,16 +699,7 @@ export class RoomManager {
       case 'close': {
         const room = roomOf(a.roomCode);
         if (!room) return { ok: false, error: 'Salon introuvable.' };
-        for (const p of Array.from(room.players.values())) {
-          if (p.isBot || !p.socketId) continue;
-          this.socketToRoom.delete(p.socketId);
-          const sock = this.io.sockets?.sockets?.get(p.socketId);
-          if (sock) {
-            sock.emit('room:kicked', 'closed');
-            sock.leave(room.code);
-          }
-        }
-        this.deleteRoom(room.code);
+        this.closeRoom(room, 'closed');
         return { ok: true, ...this.gameMasterOverview(now) };
       }
       case 'announce': {
@@ -787,6 +783,11 @@ export class RoomManager {
       if (!room && isPlainObject(payload.restore)) {
         // The server restarted (new version): the room comes back with the same code and settings
         const restore = payload.restore as Partial<RoomSettings>;
+        const refusal = this.roomCreationRefusal(socket, Date.now(), true);
+        if (refusal) {
+          respond({ ok: false, error: refusal });
+          return;
+        }
         room = this.createRoom(restore.isPrivate !== false, code);
         this.applySettings(room, restore);
         if (!room.settings.isPrivate && !(this.mainRoomCode && this.rooms.has(this.mainRoomCode))) {
@@ -806,10 +807,20 @@ export class RoomManager {
       if (main && humans < main.settings.maxPlayers) {
         room = main;
       } else {
+        const refusal = this.roomCreationRefusal(socket, Date.now(), false);
+        if (refusal) {
+          respond({ ok: false, error: refusal });
+          return;
+        }
         room = this.createRoom(false);
         if (!main) this.mainRoomCode = room.code;
       }
     } else {
+      const refusal = this.roomCreationRefusal(socket, Date.now(), false);
+      if (refusal) {
+        respond({ ok: false, error: refusal });
+        return;
+      }
       room = this.createRoom(true);
     }
 
@@ -834,7 +845,17 @@ export class RoomManager {
       if (!existing.isBot && existing.sessionToken === sessionToken) {
         if (existing.socketId && existing.socketId !== socket.id) {
           this.socketToRoom.delete(existing.socketId);
+          // The other tab (still open) stops receiving this room: this one takes the seat
+          const old = this.io.sockets?.sockets?.get(existing.socketId);
+          if (old) {
+            old.emit('room:kicked', 'elsewhere');
+            old.leave(room.code);
+          }
         }
+        // A reloaded page counts its inputs from 0 again
+        existing.inputQueue.length = 0;
+        existing.lastProcessedSeq = 0;
+        existing.extrapolated = 0;
         existing.connected = true;
         existing.socketId = socket.id;
         existing.disconnectedAt = null;
@@ -988,6 +1009,40 @@ export class RoomManager {
   private deleteRoom(code: string): void {
     this.rooms.delete(code);
     if (this.mainRoomCode === code) this.mainRoomCode = null;
+    this.roomErrors.delete(code);
+    for (const key of this.hostKicks.keys()) {
+      if (key.startsWith(`${code}:`)) this.hostKicks.delete(key);
+    }
+  }
+
+  /** Sends everyone back to the menu (with the reason) and deletes the room. */
+  private closeRoom(room: ServerRoom, reason: KickReason): void {
+    for (const p of Array.from(room.players.values())) {
+      if (p.isBot || !p.socketId) continue;
+      this.socketToRoom.delete(p.socketId);
+      const sock = this.io.sockets?.sockets?.get(p.socketId);
+      if (sock) {
+        sock.emit('room:kicked', reason);
+        sock.leave(room.code);
+      }
+    }
+    this.deleteRoom(room.code);
+  }
+
+  /** Why a new room cannot be created now (server full, too many from this address), or null. */
+  private roomCreationRefusal(socket: TypedSocket, now: number, restoring: boolean): string | null {
+    if (this.rooms.size >= MAX_ROOMS) return 'Le serveur est plein pour le moment : réessaie dans un instant.';
+    if (restoring) return null;
+    const key = this.addressKeyOf(socket);
+    const recent = (this.roomCreations.get(key) ?? []).filter((t) => now - t < 60000);
+    if (recent.length >= ROOM_CREATIONS_PER_MINUTE) return 'Trop de salons créés d’un coup : réessaie dans une minute.';
+    recent.push(now);
+    this.roomCreations.set(key, recent);
+    // (keep the map small)
+    if (this.roomCreations.size > 2000) {
+      for (const [k, times] of this.roomCreations) if (times.every((t) => now - t >= 60000)) this.roomCreations.delete(k);
+    }
+    return null;
   }
 
   private reassignHostIfNeeded(room: ServerRoom, now = Date.now()): void {

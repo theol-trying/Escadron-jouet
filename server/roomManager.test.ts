@@ -8,7 +8,7 @@ import type {
   RoomState,
   ServerToClientEvents,
 } from '../shared/types';
-import { HOST_DROP_GRACE_MS, RoomManager, resolveNight } from './roomManager';
+import { HOST_DROP_GRACE_MS, ROOM_CREATIONS_PER_MINUTE, RoomManager, resolveNight } from './roomManager';
 
 class FakeSocket extends EventEmitter {
   public id: string;
@@ -826,6 +826,38 @@ test('maître du jeu: off without token, wrong tokens limited, then kick / ban /
     guesser.trigger('mj:auth', TOKEN, (r: typeof res) => (res = r));
     assert.equal(res.ok, false);
     assert.match(res.error ?? '', /essais/);
+  } finally {
+    rm.dispose();
+  }
+});
+
+test('robustness: one address cannot create rooms without limit', () => {
+  const { rm, connect } = createHarness();
+  try {
+    const sock = connect('spam');
+    for (let i = 0; i < ROOM_CREATIONS_PER_MINUTE; i++) {
+      assert.equal(joinVia(sock, { mode: 'create', nickname: 'Pilote', sessionToken: 'tok_spam' }).ok, true);
+    }
+    const refused = joinVia(sock, { mode: 'create', nickname: 'Pilote', sessionToken: 'tok_spam' });
+    assert.equal(refused.ok, false);
+    assert.match(refused.error ?? '', /réessaie/);
+    // Someone else still can
+    assert.equal(joinVia(connect('other'), { mode: 'create', nickname: 'Autre', sessionToken: 'tok_o' }).ok, true);
+  } finally {
+    rm.dispose();
+  }
+});
+
+test('robustness: the same pilot opening the room in a second tab takes the seat, the first tab is told', () => {
+  const { rm, connect } = createHarness();
+  try {
+    const tab1 = connect('tab1');
+    const created = joinVia(tab1, { mode: 'create', nickname: 'Pilote', sessionToken: 'tok_same' });
+    const tab2 = connect('tab2');
+    const again = joinVia(tab2, { mode: 'join', roomCode: created.room!.code, nickname: 'Pilote', sessionToken: 'tok_same' });
+    assert.equal(again.ok, true);
+    assert.equal(again.playerId, created.playerId, 'same seat');
+    assert.ok(tab1.emittedToSocket.some((e) => e.event === 'room:kicked' && e.args[0] === 'elsewhere'));
   } finally {
     rm.dispose();
   }
