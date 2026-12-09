@@ -7,7 +7,7 @@ import { MARBLE_TOTAL, isMarbleId } from './goldenMarbles';
  * Items without a requirement are available from the start.
  */
 export interface UnlockRequirement {
-  kind: 'matches' | 'wins' | 'kills' | 'marbles';
+  kind: 'matches' | 'wins' | 'kills' | 'marbles' | 'challenges';
   count: number;
 }
 
@@ -24,6 +24,8 @@ export const STICKER_UNLOCKS: Partial<Record<StickerId, UnlockRequirement>> = {
   heart: { kind: 'matches', count: 3 },
   flame: { kind: 'kills', count: 15 },
   crown: { kind: 'wins', count: 2 },
+  // « Défis du jour » of the flight log (src/flightLog.ts)
+  compass: { kind: 'challenges', count: 6 },
 };
 
 export interface PlayerProgress {
@@ -32,6 +34,8 @@ export interface PlayerProgress {
   kills: number;
   /** Golden marbles found (ids « room:index », src/goldenMarbles.ts) */
   marbles: string[];
+  /** Daily challenges done (src/flightLog.ts) */
+  challenges: number;
   /** Items kept unlocked regardless of stats (what the player already used before progression) */
   kept: string[];
 }
@@ -54,6 +58,7 @@ export function loadProgress(current: PlayerCosmetics): PlayerProgress {
         matches: n(p.matches),
         wins: n(p.wins),
         kills: n(p.kills),
+        challenges: n(p.challenges),
         marbles: Array.isArray(p.marbles) ? [...new Set(p.marbles.filter(isMarbleId))] : [],
         kept: Array.isArray(p.kept) ? p.kept.filter((k): k is string => typeof k === 'string') : [],
       };
@@ -67,6 +72,7 @@ export function loadProgress(current: PlayerCosmetics): PlayerProgress {
     wins: 0,
     kills: 0,
     marbles: [],
+    challenges: 0,
     kept: [`paint:${current.paintId}`, `sticker:${current.stickerId}`],
   };
   saveProgress(fresh);
@@ -97,13 +103,14 @@ export function isStickerUnlocked(p: PlayerProgress, id: StickerId): boolean {
 /** Adds a finished match; returns the new progress and the items it just unlocked. */
 export function recordMatch(
   p: PlayerProgress,
-  result: { kills: number; won: boolean }
+  result: { kills: number; won: boolean; challenges?: number }
 ): { progress: PlayerProgress; unlocked: UnlockedItem[] } {
   const next: PlayerProgress = {
     ...p,
     matches: p.matches + 1,
     wins: p.wins + (result.won ? 1 : 0),
     kills: p.kills + Math.max(0, Math.floor(result.kills)),
+    challenges: p.challenges + Math.max(0, Math.floor(result.challenges ?? 0)),
   };
   const unlocked: UnlockedItem[] = [];
   for (const [id, req] of Object.entries(PAINT_UNLOCKS) as Array<[PaintId, UnlockRequirement]>) {
@@ -142,6 +149,8 @@ export function requirementLabel(p: PlayerProgress, req: UnlockRequirement): str
         ? req.count > 1 ? 'victoires' : 'victoire'
         : req.kind === 'marbles'
           ? 'billes dorées trouvées'
+          : req.kind === 'challenges'
+            ? req.count > 1 ? 'défis du jour réussis' : 'défi du jour réussi'
           : req.count > 1 ? 'avions abattus' : 'avion abattu';
   return `${got} / ${req.count} ${noun}`;
 }

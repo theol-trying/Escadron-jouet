@@ -27,7 +27,9 @@ export type BindableAction =
   | 'team3'
   | 'team4'
   | 'signal'
-  | 'replay';
+  | 'replay'
+  | 'photo'
+  | 'clip';
 
 export type KeyBindings = Record<BindableAction, string[]>;
 
@@ -57,6 +59,8 @@ export const BINDING_ORDER: BindableAction[] = [
   'team4',
   'signal',
   'replay',
+  'photo',
+  'clip',
 ];
 
 export const DEFAULT_BINDINGS: KeyBindings = {
@@ -88,6 +92,9 @@ export const DEFAULT_BINDINGS: KeyBindings = {
   // « Signaler un ennemi »: the opponent under the crosshair
   signal: ['KeyF'],
   replay: ['KeyR'],
+  // Photo and clip of the 3D view, downloaded (src/capture/)
+  photo: ['KeyC'],
+  clip: ['KeyX'],
 };
 
 /** Actions whose keys must not trigger the browser (scrolling, focused button, Ctrl shortcuts) in flight. */

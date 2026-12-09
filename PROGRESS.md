@@ -183,14 +183,18 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
               coque basse ; tenu 4 s à 14 s, coupe vers le vainqueur si le pilote tombe, angle changé toutes les
               4,5 s : poursuite / côté / haut / face via cameraRig.directorShot) ; V ou ← → pour choisir soi-même,
               V pour rendre la main ; vote du podium remonté au-dessus du détail
-        - [ ] carnet de vol + défis du jour, photo / clip à télécharger
+        - [x] carnet de vol (src/flightLog.ts, testé ; bouton « Carnet » du menu, FlightLogModal) : 3 défis du jour
+              tirés d'après la date (jamais deux du même genre), série de jours, totaux, 20 dernières parties ;
+              défis réussis annoncés au podium ; autocollant « Boussole » à 6 défis (PROTOCOL 19)
+        - [x] photo (C, PNG de la vue 3D copiée juste après le rendu + légende pièce / date) et clip (X, MediaRecorder
+              sur canvas.captureStream + le son du jeu, 15 s max, WebM / MP4) : src/capture/, aussi au menu pause
         - [ ] outils de l'hôte (passer la main, retirer) + « Maître du jeu » (jeton Render MAITRE_DU_JEU_TOKEN)
 
 ➜ REPRENDRE ICI (8/12) : chantier 23 repris, points 4 (nuit, musiques, jingles), 5 (coup de grâce) et 6 (cartes
   et boss de la Survie), 7 (messages partout, équipe, signaler), 8 (F5, victoires de la soirée), 9 (salon public
-  autonome + vote) faits. Suite : spectateur réalisateur, carnet de vol + défis, photo/clip, puis la suite ; le point « Maître du jeu » doit finir par l'explication de la manip Render
-  (variable MAITRE_DU_JEU_TOKEN).
-  7 pièces, 6 avions, 5 modes + Premier vol ; 198 tests ; PROTOCOL 18.
+  autonome + vote), 10 (réalisateur, carnet de vol + défis du jour, photo / clip) faits. Suite : outils de l'hôte
+  + « Maître du jeu », qui doit finir par l'explication de la manip Render (variable MAITRE_DU_JEU_TOKEN).
+  7 pièces, 6 avions, 5 modes + Premier vol ; 205 tests ; PROTOCOL 19.
   Ensuite (demandé le 9/12, dans cet ordre) : décor de Noël (jusqu'au 6/1), « Règles du jour », accessibilité
   (daltoniens, texte plus grand, moins d'effets), 8e pièce « le salon » + klaxons, pouvoir propre à chaque avion
   + nouveaux objets + primes de série / d'aide, modes « Contagion » et « Vole la chaussette ».

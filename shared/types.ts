@@ -25,7 +25,7 @@ export type PaintId =
   | 'gold'
   | 'marble';
 
-export type StickerId = 'star' | 'lightning' | 'target' | 'flame' | 'heart' | 'crown';
+export type StickerId = 'star' | 'lightning' | 'target' | 'flame' | 'heart' | 'crown' | 'compass';
 
 export type PowerUpId =
   | 'rubber_missile'

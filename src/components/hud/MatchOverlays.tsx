@@ -1,4 +1,5 @@
-import type { Ref } from 'react';
+import { useSyncExternalStore, type Ref } from 'react';
+import { capture } from '../../capture/captureController';
 import type { RoomState } from '../../../shared/types';
 import { FR } from '../../i18n/fr';
 
@@ -91,6 +92,7 @@ export function ScoreboardModal({ room, localPlayerId }: { room: RoomState; loca
 }
 
 export function PauseModal({ onResume, onQuitToMenu }: { onResume: () => void; onQuitToMenu: () => void }) {
+  const { recording } = useSyncExternalStore(capture.subscribe, capture.getState);
   return (
     <div
       className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-slate-950/65 p-4"
@@ -108,6 +110,26 @@ export function PauseModal({ onResume, onQuitToMenu }: { onResume: () => void; o
           >
             {FR.hud.resume}
           </button>
+          {/* Photo of the scene behind the menu; the clip starts and the flight resumes */}
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => void capture.takePhoto()}
+              className="toy-btn rounded-xl bg-sky-300 px-3 py-2.5 text-sm font-extrabold text-slate-950"
+            >
+              {FR.capture.photoButton}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (recording) capture.stopClip();
+                else if (capture.startClip()) onResume();
+              }}
+              className="toy-btn rounded-xl bg-amber-300 px-3 py-2.5 text-sm font-extrabold text-slate-950"
+            >
+              {recording ? FR.capture.clipStop : FR.capture.clipButton}
+            </button>
+          </div>
           <button
             type="button"
             onClick={onQuitToMenu}

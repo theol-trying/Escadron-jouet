@@ -104,6 +104,21 @@ class SoundEngine {
   }
 
   /** Audio context and music bus, for the music player (null until the first user gesture). */
+  /** Copy of everything heard (effects, ambience, music), for the clips; null before the sound starts. */
+  private recordingDest: MediaStreamAudioDestinationNode | null = null;
+  public getRecordingStream(): MediaStream | null {
+    if (!this.ctx || !this.masterGain) return null;
+    if (!this.recordingDest) {
+      try {
+        this.recordingDest = this.ctx.createMediaStreamDestination();
+        this.masterGain.connect(this.recordingDest);
+      } catch {
+        return null;
+      }
+    }
+    return this.recordingDest.stream;
+  }
+
   public getContext(): AudioContext | null {
     return this.ctx;
   }

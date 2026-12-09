@@ -377,6 +377,7 @@ export const STICKERS: Record<StickerId, StickerDefinition> = {
   flame: { id: 'flame', nameFr: 'Flamme' },
   heart: { id: 'heart', nameFr: 'Cœur' },
   crown: { id: 'crown', nameFr: 'Couronne' },
+  compass: { id: 'compass', nameFr: 'Boussole' },
 };
 
-export const STICKER_ORDER: StickerId[] = ['star', 'lightning', 'target', 'flame', 'heart', 'crown'];
+export const STICKER_ORDER: StickerId[] = ['star', 'lightning', 'target', 'flame', 'heart', 'crown', 'compass'];

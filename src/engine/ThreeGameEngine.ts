@@ -1469,6 +1469,38 @@ export class ThreeGameEngine {
     emitInput(inp);
   }
 
+  /** Photo requests: answered with a copy of the next drawn frame */
+  private frameGrabs: Array<(c: HTMLCanvasElement | null) => void> = [];
+
+  /** The next drawn frame, copied right after the render (the WebGL buffer is cleared afterwards). */
+  public grabFrame(): Promise<HTMLCanvasElement | null> {
+    if (this.disposed) return Promise.resolve(null);
+    return new Promise((resolve) => this.frameGrabs.push(resolve));
+  }
+
+  /** The canvas of the 3D view (clip recording). */
+  public getCanvas(): HTMLCanvasElement {
+    return this.renderer.domElement;
+  }
+
+  private answerFrameGrabs(): void {
+    const waiting = this.frameGrabs;
+    this.frameGrabs = [];
+    const src = this.renderer.domElement;
+    let copy: HTMLCanvasElement | null = null;
+    try {
+      copy = document.createElement('canvas');
+      copy.width = src.width;
+      copy.height = src.height;
+      const ctx = copy.getContext('2d');
+      if (ctx) ctx.drawImage(src, 0, 0);
+      else copy = null;
+    } catch {
+      copy = null;
+    }
+    for (const resolve of waiting) resolve(copy);
+  }
+
   private startLoop(): void {
     const tick = () => {
       if (this.disposed) return;
@@ -1481,6 +1513,7 @@ export class ThreeGameEngine {
       this.updateScene(dt, now);
       setOutlinePixelScale(this.camera.fov, this.container.clientHeight || 600);
       this.measureForAuto(frameMs, () => this.renderer.render(this.scene, this.camera));
+      if (this.frameGrabs.length > 0) this.answerFrameGrabs();
 
       if (this.isSoftwareGl) {
         this.afterDraw(tick);

@@ -1,3 +1,4 @@
+import { capture } from '../capture/captureController';
 import { useEffect, useRef, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react';
 import type { RoomState } from '../../shared/types';
 import { soundEngine, type AudioSettings } from '../audio/soundEngine';
@@ -118,6 +119,14 @@ export function useFlightInput(deps: FlightInputDeps): void {
       }
 
       const activePhase = roomRef.current?.phase;
+      // Photo / clip of the 3D view, anywhere in a room
+      if (roomRef.current && (keys.photo.includes(e.code) || keys.clip.includes(e.code))) {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (keys.photo.includes(e.code)) void capture.takePhoto();
+        else capture.toggleClip();
+        return;
+      }
       // « Revoir l'action » once shot down (also between two rounds)
       if (keys.replay.includes(e.code) && (activePhase === 'playing' || activePhase === 'round_end')) {
         e.preventDefault();

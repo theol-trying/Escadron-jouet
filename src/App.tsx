@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { KillFeedEntry, PlayerCosmetics, RoomSettings, RoomState, TeamId } from '../shared/types';
 import { DEFAULT_AUDIO_SETTINGS, soundEngine, type AudioSettings } from './audio/soundEngine';
 import { ControlsModal } from './components/ControlsModal';
+import { FlightLogModal } from './components/FlightLogModal';
+import type { ChallengeDef } from './flightLog';
 import { HangarModal } from './components/HangarModal';
 import { HudOverlay, type HudHandle } from './components/HudOverlay';
 import { LobbyView } from './components/LobbyView';
@@ -19,6 +21,9 @@ import { useTutorial } from './hooks/useTutorial';
 import { keysLabel } from './input/keyLabels';
 import { TutorialPanel } from './components/TutorialPanel';
 import { FR } from './i18n/fr';
+import { MAPS } from '../shared/maps';
+import { capture } from './capture/captureController';
+import { CaptureIndicator } from './components/hud/CaptureIndicator';
 import { getSocket } from './net/socketClient';
 import { QuickChatDock } from './components/hud/QuickChat';
 import { MARBLE_TOTAL } from './goldenMarbles';
@@ -63,6 +68,8 @@ export default function App() {
   const progressRef = useRef(progress);
   progressRef.current = progress;
   const [newUnlocks, setNewUnlocks] = useState<UnlockedItem[]>([]);
+  const [newChallenges, setNewChallenges] = useState<ChallengeDef[]>([]);
+  const [showFlightLog, setShowFlightLog] = useState(false);
   // « Bille dorée trouvée ! » shown a few seconds in flight
   const [marbleNotice, setMarbleNotice] = useState<string | null>(null);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(() =>
@@ -187,10 +194,23 @@ export default function App() {
     progressRef,
     setProgress,
     setNewUnlocks,
+    setNewChallenges,
   });
 
   // The 3D engine, created once
   useGameEngine({ canvasMountRef, engineRef, hudRef, gameplayRef, roomRef, localPlayerIdRef, setEngineReady });
+
+  // Photo / clip: the 3D view of the engine, a caption with the room and the date
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    capture.attach(engine, () => {
+      const mapId = roomRef.current?.settings.mapId;
+      const room = mapId && Object.hasOwn(MAPS, mapId) ? MAPS[mapId].nameFr : FR.appSubtitle;
+      return FR.capture.caption(room, new Date());
+    });
+    return () => capture.attach(null, () => FR.appTitle);
+  }, [engineReady]);
 
   // Golden marbles: the engine spots the pickup, the progress (this device) keeps it
   useEffect(() => {
@@ -343,6 +363,7 @@ export default function App() {
             soundEngine.playUiClick();
             setShowHangar(true);
           }}
+          onOpenFlightLog={() => setShowFlightLog(true)}
           onOpenControls={() => {
             soundEngine.playUiClick();
             setShowControls(true);
@@ -450,6 +471,7 @@ export default function App() {
           room={room}
           localPlayerId={localPlayerId}
           newUnlocks={newUnlocks}
+          newChallenges={newChallenges}
           onPlayAgain={handlePlayAgain}
           onBackToLobby={handleBackToLobby}
           onVoteMap={(mapId) => {
@@ -477,6 +499,9 @@ export default function App() {
       )}
 
       <ServerWakeBanner connected={connected} restarting={serverRestarting} />
+      <CaptureIndicator clipKeyLabel={keysLabel(gameplaySettings.keyBindings.clip.slice(0, 1))} />
+
+      {showFlightLog && <FlightLogModal progress={progress} onClose={() => setShowFlightLog(false)} />}
 
       {showControls && (
         <ControlsModal

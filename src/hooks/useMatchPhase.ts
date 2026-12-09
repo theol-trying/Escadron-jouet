@@ -5,6 +5,7 @@ import { matchJingle, roundJingle, survivalJingle } from '../audio/jingleScores'
 import { soundEngine } from '../audio/soundEngine';
 import type { ThreeGameEngine } from '../engine/ThreeGameEngine';
 import { recordMatch, saveProgress, type PlayerProgress, type UnlockedItem } from '../progression';
+import { loadFlightLog, recordMatchInLog, saveFlightLog, type ChallengeDef } from '../flightLog';
 
 export interface MatchPhaseDeps {
   engineRef: MutableRefObject<ThreeGameEngine | null>;
@@ -17,6 +18,8 @@ export interface MatchPhaseDeps {
   progressRef: MutableRefObject<PlayerProgress>;
   setProgress: Dispatch<SetStateAction<PlayerProgress>>;
   setNewUnlocks: Dispatch<SetStateAction<UnlockedItem[]>>;
+  /** Daily challenges of the flight log done by this match (shown on the podium) */
+  setNewChallenges: Dispatch<SetStateAction<ChallengeDef[]>>;
 }
 
 /**
@@ -36,6 +39,7 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
     progressRef,
     setProgress,
     setNewUnlocks,
+    setNewChallenges,
   } = deps;
   const lastPhaseRef = useRef<string>('title');
   /** « Survie »: last wave seen (to play the wave / wave beaten jingles once) */
@@ -53,7 +57,10 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
     const prevPhase = lastPhaseRef.current;
     const phaseChanged = prevPhase !== phase;
     lastPhaseRef.current = phase;
-    if (phaseChanged && phase !== 'match_end') setNewUnlocks([]);
+    if (phaseChanged && phase !== 'match_end') {
+      setNewUnlocks([]);
+      setNewChallenges([]);
+    }
 
     // Jingles of the match moments
     if (room && phaseChanged && !paused) {
@@ -108,7 +115,33 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
               ? (me.team === 'red' && wins.red > wins.blue) || (me.team === 'blue' && wins.blue > wins.red)
               : room.scoreboard[0]?.playerId === me.playerId;
           wonMatch = won;
-          const result = recordMatch(progressRef.current, { kills: me.kills, won });
+          // Flight log (this device): history, totals and the daily challenges (not the tutorial)
+          let challengesDone = 0;
+          if (room.settings.mode !== 'tutorial') {
+            const now = new Date();
+            const logged = recordMatchInLog(
+              loadFlightLog(now),
+              {
+                mode: room.settings.mode,
+                mapId: room.settings.mapId,
+                kills: me.kills,
+                deaths: me.deaths,
+                crashes: me.crashes,
+                pickups: me.pickups,
+                propsBroken: me.propsBroken,
+                roundWins: me.roundWins,
+                score: me.score,
+                won,
+                rank: room.scoreboard.indexOf(me) + 1,
+                pilots: room.scoreboard.length,
+              },
+              now
+            );
+            saveFlightLog(logged.log);
+            setNewChallenges(logged.completed);
+            challengesDone = logged.completed.length;
+          }
+          const result = recordMatch(progressRef.current, { kills: me.kills, won, challenges: challengesDone });
           saveProgress(result.progress);
           setProgress(result.progress);
           setNewUnlocks(result.unlocked);

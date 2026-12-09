@@ -4,12 +4,15 @@ import type { MapId, RoomState } from '../../shared/types';
 import { MapVotePanel, useSecondsLeft } from './hud/MapVote';
 import { FR } from '../i18n/fr';
 import type { UnlockedItem } from '../progression';
+import type { ChallengeDef } from '../flightLog';
 
 interface MatchEndModalProps {
   room: RoomState;
   localPlayerId: string;
   /** Paints / stickers this match just unlocked */
   newUnlocks?: UnlockedItem[];
+  /** Daily challenges of the flight log this match completed */
+  newChallenges?: ChallengeDef[];
   onPlayAgain: () => void;
   /** Host: back to the lobby (change room, mode, bots, planes) */
   onBackToLobby: () => void;
@@ -30,6 +33,7 @@ export function MatchEndModal({
   room,
   localPlayerId,
   newUnlocks = [],
+  newChallenges = [],
   onPlayAgain,
   onBackToLobby,
   onLeaveToMenu,
@@ -105,6 +109,12 @@ export function MatchEndModal({
         {publicVote && onVoteMap && (
           <div className="mt-4">
             <MapVotePanel vote={publicVote} localPlayerId={localPlayerId} onVote={onVoteMap} compact />
+          </div>
+        )}
+
+        {newChallenges.length > 0 && (
+          <div className="mt-4 rounded-xl border-2 border-rose-700 bg-rose-100 px-4 py-2.5 text-center text-sm font-bold text-rose-900">
+            📒 {FR.flightLog.podium(newChallenges.map((c) => FR.flightLog.challenge(c)))}
           </div>
         )}
 

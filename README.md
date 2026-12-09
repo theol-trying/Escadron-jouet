@@ -155,6 +155,16 @@ affiche ce qu’il reste à faire pour chaque objet) :
 | Autocollant Couronne | 2 matchs gagnés |
 | Peinture Or Trophée | 3 matchs gagnés |
 | Peinture Bille d’Or | les 21 billes dorées cachées dans les pièces ([`src/goldenMarbles.ts`](src/goldenMarbles.ts)) |
+| Autocollant Boussole | 6 défis du jour réussis |
+
+**Carnet de vol** (bouton « Carnet » du menu) : trois **défis du jour** (les mêmes pour tout le monde, tirés d’après
+la date et renouvelés à minuit : abattre 5 avions, jouer 3 parties, finir sur le podium, une partie de Survie…), la
+série de jours avec au moins un défi réussi, les totaux et les 20 dernières parties. Tout reste dans le navigateur
+([`src/flightLog.ts`](src/flightLog.ts)) ; un défi réussi s’affiche sur le podium.
+
+**Photo et clip** : **C** télécharge une photo de la vue 3D (PNG, avec la pièce et la date dans un coin), **X**
+démarre puis arrête un clip vidéo avec le son du jeu (15 secondes au plus, WebM ; MP4 sur Safari). Aussi depuis le
+menu pause. L’interface (scores, jauges) n’apparaît pas sur les images.
 
 En fin de match : podium 3D et titres (As du jour, Kamikaze, Ramasse-tout, Démolisseur, Increvable).
 Les seuils se règlent dans [`src/progression.ts`](src/progression.ts).
@@ -181,6 +191,8 @@ Le **mode de contrôle** se choisit dans *Paramètres* ou dans la fenêtre *Comm
 | Messages rapides (à tous / à l’équipe) | **1 à 4** / **5 à 8** | **1 à 4** / **5 à 8** |
 | Signaler l’ennemi visé | **F** | **F** |
 | Revoir l’action (une fois abattu) | **R** | **R** |
+| Photo à télécharger | **C** | **C** |
+| Clip vidéo de 15 s (démarrer / arrêter) | **X** | **X** |
 | Spectateur : réalisateur ou pilote choisi | **V** | **V** |
 
 **Toutes les touches se changent** dans la fenêtre *Commandes* : clic sur une action puis sur la nouvelle touche (une

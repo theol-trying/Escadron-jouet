@@ -332,6 +332,43 @@ export function createStickerTexture(stickerId: string): THREE.CanvasTexture {
     ctx.beginPath();
     ctx.arc(-18, -14, 7, 0, Math.PI * 2);
     ctx.fill();
+  } else if (stickerId === 'compass') {
+    // « Boussole » (daily challenges of the flight log): dial, red north needle, white south
+    ctx.fillStyle = '#FEF3C7';
+    ctx.beginPath();
+    ctx.arc(0, 0, 48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const r0 = i % 2 === 0 ? 34 : 39;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+      ctx.lineTo(Math.cos(a) * 44, Math.sin(a) * 44);
+      ctx.stroke();
+    }
+    ctx.lineWidth = 4;
+    ctx.fillStyle = '#EF4444';
+    ctx.beginPath();
+    ctx.moveTo(0, -36);
+    ctx.lineTo(10, 0);
+    ctx.lineTo(-10, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.moveTo(0, 36);
+    ctx.lineTo(10, 0);
+    ctx.lineTo(-10, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#18181B';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
   } else if (stickerId === 'crown') {
     ctx.fillStyle = '#FACC15';
     ctx.beginPath();

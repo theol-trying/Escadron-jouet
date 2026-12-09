@@ -1,3 +1,17 @@
+import type { ChallengeDef } from '../flightLog';
+import type { GameModeId } from '../../shared/types';
+
+const MODE_SHORT: Record<GameModeId, string> = {
+  last_plane_ffa: 'Chacun pour soi',
+  last_plane_teams: 'Équipes',
+  ring_race: 'Course d’anneaux',
+  king_of_sky: 'Roi du ciel',
+  tutorial: 'Entraînement',
+  survival: 'Survie',
+};
+
+const plural = (n: number, one: string, many: string) => (n > 1 ? `${n} ${many}` : `${n} ${one}`);
+
 export const FR = {
   appTitle: 'Escadrille Jouet',
   appSubtitle: 'Bataille d’avions miniatures en 3D',
@@ -168,6 +182,8 @@ export const FR = {
       team4: 'À l’équipe : « Attention derrière ! »',
       signal: 'Signaler l’ennemi visé à l’équipe',
       replay: 'Revoir l’action (une fois abattu)',
+      photo: 'Photo à télécharger',
+      clip: 'Clip vidéo (15 s) : démarrer / arrêter',
     },
   },
 
@@ -350,6 +366,74 @@ export const FR = {
     },
     overheated: 'SURCHAUFFE',
     noItem: 'vide',
+  },
+
+  capture: {
+    photoSaved: '📸 Photo enregistrée dans tes téléchargements',
+    clipSaved: '🎬 Clip enregistré dans tes téléchargements',
+    failed: 'La capture n’a pas marché, réessaie.',
+    clipUnsupported: 'Ce navigateur ne sait pas enregistrer de clip.',
+    recording: (s: number, key: string) => `Enregistrement — ${s} s · ${key} pour arrêter`,
+    photoButton: '📸 Photo',
+    clipButton: '🎬 Clip de 15 s',
+    clipStop: '⏹ Arrêter le clip',
+    caption: (room: string, date: Date) =>
+      `Escadrille Jouet · ${room} · ${date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}`,
+  },
+
+  flightLog: {
+    menu: 'Carnet',
+    title: 'Carnet de vol',
+    subtitle: 'Tes défis du jour et tes dernières parties, gardés sur cet appareil.',
+    todayTitle: 'Défis du jour',
+    todayHint: 'Les mêmes pour tout le monde, renouvelés chaque jour à minuit.',
+    streak: (n: number) =>
+      n > 1 ? `🔥 ${n} jours de suite avec un défi réussi` : n === 1 ? '🔥 Série lancée : 1 jour' : 'Réussis un défi pour lancer une série de jours',
+    challenge: (c: ChallengeDef): string => {
+      const t = c.target;
+      switch (c.kind) {
+        case 'kills':
+          return `Abattre ${plural(t, 'avion', 'avions')}`;
+        case 'wins':
+          return t > 1 ? `Gagner ${t} parties` : 'Gagner une partie';
+        case 'matches':
+          return `Jouer ${plural(t, 'partie', 'parties')}`;
+        case 'roundWins':
+          return `Gagner ${plural(t, 'manche', 'manches')}`;
+        case 'pickups':
+          return `Ramasser ${plural(t, 'objet', 'objets')}`;
+        case 'props':
+          return `Casser ${plural(t, 'objet de la pièce', 'objets de la pièce')}`;
+        case 'cleanMatch':
+          return 'Finir une partie sans te crasher';
+        case 'podiums':
+          return t > 1 ? `Finir ${t} fois sur le podium` : 'Finir sur le podium';
+        case 'modeMatch':
+          return `Jouer une partie en ${MODE_SHORT[c.mode ?? 'last_plane_ffa']}`;
+      }
+    },
+    done: 'Réussi',
+    reward: (n: number, need: number) =>
+      n >= need ? 'Autocollant « Boussole » débloqué' : `Autocollant « Boussole » : ${n} / ${need} défis réussis`,
+    totalsTitle: 'Au total',
+    totals: {
+      matches: 'Parties',
+      wins: 'Victoires',
+      kills: 'Avions abattus',
+      pickups: 'Objets ramassés',
+      props: 'Objets cassés',
+      challenges: 'Défis réussis',
+      bestScore: 'Meilleur score',
+    },
+    historyTitle: 'Dernières parties',
+    empty: 'Aucune partie pour l’instant : décolle !',
+    mode: (m: GameModeId) => MODE_SHORT[m],
+    rank: (rank: number, pilots: number) => `${rank === 1 ? '1er' : `${rank}e`} / ${pilots}`,
+    won: 'Gagné',
+    kills: (n: number) => plural(n, 'avion abattu', 'avions abattus'),
+    points: (n: number) => `${n} pts`,
+    podium: (labels: string[]) =>
+      labels.length > 1 ? `Défis du jour réussis : ${labels.join(' · ')}` : `Défi du jour réussi : ${labels[0]}`,
   },
 
   marbles: {

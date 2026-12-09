@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Gamepad2, GraduationCap, Plane, Play, Settings, Users } from 'lucide-react';
+import { BookOpen, Gamepad2, GraduationCap, Plane, Play, Settings, Users } from 'lucide-react';
 import { PLANE_ARCHETYPES } from '../../shared/planes';
 import type { PlayerCosmetics } from '../../shared/types';
 import { FR } from '../i18n/fr';
@@ -17,6 +17,7 @@ interface TitleScreenProps {
   onJoinPrivateRoom: (code: string) => void;
   onOpenHangar: () => void;
   onOpenControls: () => void;
+  onOpenFlightLog: () => void;
   onOpenSettings: () => void;
   /** « Premier vol » already completed on this device (the button is then more discreet) */
   tutorialDone: boolean;
@@ -35,6 +36,7 @@ export function TitleScreen({
   onJoinPrivateRoom,
   onOpenHangar,
   onOpenControls,
+  onOpenFlightLog,
   onOpenSettings,
   tutorialDone,
   onStartTutorial,
@@ -231,7 +233,7 @@ export function TitleScreen({
           )}
 
           {/* Secondary Utility Actions */}
-          <div className="mt-4 grid grid-cols-3 gap-2 border-t-2 border-slate-200 pt-3.5">
+          <div className="mt-4 grid grid-cols-4 gap-2 border-t-2 border-slate-200 pt-3.5">
             <button
               type="button"
               onClick={onOpenHangar}
@@ -239,6 +241,14 @@ export function TitleScreen({
             >
               <Plane className="h-4 w-4 text-sky-600" />
               <span className="whitespace-nowrap">{FR.menu.hangar}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenFlightLog}
+              className="toy-btn flex flex-col items-center justify-center gap-1 rounded-xl bg-white px-2 py-2.5 text-xs font-bold text-slate-900"
+            >
+              <BookOpen className="h-4 w-4 text-rose-600" />
+              <span className="whitespace-nowrap">{FR.flightLog.menu}</span>
             </button>
             <button
               type="button"

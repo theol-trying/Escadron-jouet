@@ -4,7 +4,7 @@ import { GOLDEN_MARBLES, MARBLE_TOTAL, marbleId } from './goldenMarbles';
 import { isPaintUnlocked, isStickerUnlocked, recordMarble, recordMatch, requirementLabel, type PlayerProgress } from './progression';
 import type { MapId } from '../shared/types';
 
-const fresh = (kept: string[] = []): PlayerProgress => ({ matches: 0, wins: 0, kills: 0, marbles: [], kept });
+const fresh = (kept: string[] = []): PlayerProgress => ({ matches: 0, wins: 0, kills: 0, marbles: [], challenges: 0, kept });
 
 test('progression: base items open, others unlock by matches, kills and wins', () => {
   const p0 = fresh();
@@ -27,6 +27,13 @@ test('progression: base items open, others unlock by matches, kills and wins', (
   const r3 = recordMatch(r2.progress, { kills: 0, won: false });
   assert.ok(!r3.unlocked.some((u) => ['purple', 'orange', 'white'].includes(u.id)));
   assert.ok(r3.unlocked.some((u) => u.id === 'heart'), 'heart at 3 matches');
+});
+
+test('progression: the « Boussole » sticker after six daily challenges', () => {
+  const r = recordMatch({ ...fresh(), challenges: 4 }, { kills: 0, won: false, challenges: 2 });
+  assert.equal(r.progress.challenges, 6);
+  assert.ok(r.unlocked.some((u) => u.id === 'compass'));
+  assert.equal(requirementLabel(fresh(), { kind: 'challenges', count: 6 }), '0 / 6 défis du jour réussis');
 });
 
 test('progression: items already used before progression stay available', () => {
