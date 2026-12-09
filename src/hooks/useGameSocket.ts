@@ -1,4 +1,5 @@
 import { resumeGameMaster, showAnnouncement } from '../net/gameMaster';
+import { applyScores, type ScoresUpdate } from '../../shared/scores';
 import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { PROTOCOL_VERSION } from '../../shared/constants';
 import { MAP_ORDER } from '../../shared/maps/index';
@@ -267,6 +268,16 @@ export function useGameSocket(deps: GameSocketDeps) {
       }
     };
 
+    // Scores only (a plane went down): merged into the room state we have
+    const onScores = (update: ScoresUpdate) => {
+      setRoom((prev) => {
+        if (!prev) return prev;
+        const next = applyScores(prev, update);
+        roomRef.current = next;
+        return next;
+      });
+    };
+
     const onSnapshot = (wire: WireSnapshot) => {
       lastSnapshotAt = performance.now();
       // Compact binary updates (shared/snapshotCodec.ts) back to the full snapshot
@@ -360,6 +371,7 @@ export function useGameSocket(deps: GameSocketDeps) {
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('room:state', onRoomState);
+    socket.on('room:scores', onScores);
     socket.on('game:snapshot', onSnapshot);
     socket.on('game:hit', onHit);
     socket.on('game:killfeed', onKillFeed);
@@ -409,6 +421,7 @@ export function useGameSocket(deps: GameSocketDeps) {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('room:state', onRoomState);
+      socket.off('room:scores', onScores);
       socket.off('game:snapshot', onSnapshot);
       socket.off('game:hit', onHit);
       socket.off('game:killfeed', onKillFeed);

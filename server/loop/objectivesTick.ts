@@ -1,7 +1,7 @@
 import type { MapDefinition } from '../../shared/maps/types';
 import { KING_TARGET, RACE_LAPS, RING_RADIUS, getKingZone, getRaceCourse, getZoneControl } from '../../shared/objectives';
 import type { ServerPlayer, ServerRoom } from '../types';
-import type { LoopCallbacks } from './callbacks';
+import { emitScores, type LoopCallbacks } from './callbacks';
 
 /** Objective modes: rings passed (race), time in the zone (king of the sky). */
 export function scoreObjectives(
@@ -25,7 +25,7 @@ export function scoreObjectives(
           p.finishTime = roundElapsed;
           p.score += room.raceFirstFinishAt === null ? 150 : 75;
           if (room.raceFirstFinishAt === null) room.raceFirstFinishAt = roundElapsed;
-          callbacks.emitRoomState(room);
+          emitScores(room, callbacks);
         }
       }
     }

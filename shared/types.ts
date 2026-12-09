@@ -1,4 +1,5 @@
 import type { ActiveDayRule, DayRuleId } from './dayRules';
+import type { ScoresUpdate } from './scores';
 import type { MatchBonus } from './bounties';
 import type { SockRoomState } from './sockSteal';
 import type { PlanePowerId } from './planePowers';
@@ -503,6 +504,8 @@ export type KickReason = 'host' | 'mj' | 'banned' | 'closed' | 'incident' | 'els
 
 export interface ServerToClientEvents {
   'room:state': (state: RoomState) => void;
+  /** Scores only, after a plane went down (merged into the room state: shared/scores.ts) */
+  'room:scores': (update: ScoresUpdate) => void;
   'game:snapshot': (snapshot: WireSnapshot) => void;
   'game:hit': (event: HitFeedbackEvent) => void;
   'game:killfeed': (entry: KillFeedEntry) => void;

@@ -1,4 +1,5 @@
 import type { Server, Socket } from 'socket.io';
+import { scoreRow, type ScoreRow, type ScoresUpdate } from '../shared/scores';
 import { MAPS } from '../shared/maps/index';
 import { PAINT_PALETTES, PLANE_ARCHETYPES, PLANE_ORDER, STICKERS } from '../shared/planes';
 import {
@@ -196,8 +197,17 @@ export class RoomManager {
 
     if (room.phase === 'countdown' || room.phase === 'playing' || room.phase === 'round_end') {
       const wasPlaying = room.phase === 'playing';
+      // Scores changed this tick: one light update at the end of the tick (none when a whole state
+      // left after the last change, it already carries them)
+      let scoresDirty = false;
       stepRoomTick(room, dt, {
-        emitRoomState: (r) => this.broadcastRoomState(r),
+        emitRoomState: (r) => {
+          scoresDirty = false;
+          this.broadcastRoomState(r);
+        },
+        emitScores: () => {
+          scoresDirty = true;
+        },
         emitSnapshot: (r, snap) => this.io.to(r.code).emit('game:snapshot', encodeSnapshot(snap)),
         emitHit: (r, ev) => this.io.to(r.code).emit('game:hit', ev),
         emitKillFeed: (r, kf) => this.io.to(r.code).emit('game:killfeed', kf),
@@ -206,6 +216,8 @@ export class RoomManager {
           if (p && !p.isBot && p.connected && p.socketId) this.io.to(p.socketId).emit('game:bonus', bonus);
         },
       });
+
+      if (scoresDirty) this.broadcastScores(room);
 
       // The tick that ends a round still sends its update (the last plane shot down is shown down)
       const roundJustEnded = wasPlaying && room.phase === 'round_end';
@@ -1474,6 +1486,35 @@ export class RoomManager {
   private broadcastRoomState(room: ServerRoom): void {
     this.io.to(room.code).emit('room:state', this.serializeRoomState(room));
   }
+
+  /** Scores only (~1 KB instead of ~8 KB), merged by the pages into the room state they have. */
+  private broadcastScores(room: ServerRoom): void {
+    this.io.to(room.code).emit('room:scores', scoresUpdate(room));
+  }
+}
+
+/** The light scores update of a room (pilots only, as the scoreboard). */
+export function scoresUpdate(room: ServerRoom): ScoresUpdate {
+  const rows: ScoreRow[] = [];
+  for (const p of room.players.values()) {
+    if (p.enemyKind) continue;
+    rows.push(
+      scoreRow({
+        playerId: p.id,
+        kills: p.kills,
+        assists: p.assists ?? 0,
+        deaths: p.deaths,
+        crashes: p.crashes,
+        pickups: p.pickups,
+        propsBroken: p.propsBroken,
+        roundWins: p.roundWins,
+        score: p.score,
+        alive: p.sim.alive,
+        livesRemaining: p.sim.lives,
+      })
+    );
+  }
+  return room.settings.mode === 'survival' ? { rows, survival: survivalState(room) } : { rows };
 }
 
 /** Night or day for a new match: the guided first flight is always by day, « random » is drawn. */

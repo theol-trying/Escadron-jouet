@@ -3,7 +3,7 @@ import { applyDamageToSim } from '../../shared/rules';
 import { upgradeStats } from '../../shared/survivalUpgrades';
 import type { PowerUpId } from '../../shared/types';
 import type { ServerPlayer, ServerRoom } from '../types';
-import type { LoopCallbacks } from './callbacks';
+import { emitScores, type LoopCallbacks } from './callbacks';
 import { round2 } from './geometry';
 import { isGhost } from './planePower';
 import { awardKillBonuses, noteDamage } from './bounties';
@@ -124,7 +124,7 @@ export function applyCombatDamage(
       timestamp: now,
     });
     awardKillBonuses(room, killer, target, now, callbacks);
-    callbacks.emitRoomState(room);
+    emitScores(room, callbacks);
   }
 }
 
@@ -177,6 +177,6 @@ export function handlePlaneCrashDamage(
       timestamp: now,
     });
     awardKillBonuses(room, recentAttacker && recentAttacker.id !== player.id ? recentAttacker : null, player, now, callbacks);
-    callbacks.emitRoomState(room);
+    emitScores(room, callbacks);
   }
 }
