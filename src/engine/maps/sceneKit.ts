@@ -138,6 +138,7 @@ export function createRoomKit(scene: THREE.Scene) {
     animate: (elapsedTime: number, dt: number) => void,
     setPower?: (level: number) => void
   ): MapSceneHandles => ({
+    root: rootGroup,
     roomLights,
     setPower,
     cameraColliders,

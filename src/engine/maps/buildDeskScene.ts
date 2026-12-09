@@ -582,6 +582,7 @@ export function buildDeskScene(scene: THREE.Scene, maxAniso: number, opts: Scene
   disposables.push(...roomFx);
 
   return {
+    root: rootGroup,
     cameraColliders,
     destructibleGroups,
     powerUpZoneRings,

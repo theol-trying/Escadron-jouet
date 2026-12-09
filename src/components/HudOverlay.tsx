@@ -630,7 +630,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
       </svg>
       <div
         ref={captureHintRef}
-        className="pointer-events-none fixed left-1/2 top-[19%] -translate-x-1/2 rounded-full bg-slate-900/75 px-4 py-1.5 text-sm font-extrabold text-white"
+        className="pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-slate-900/75 px-4 py-1.5 text-sm font-extrabold text-white"
         style={{ display: 'none' }}
       >
         {FR.hud.mouseCaptureHint}

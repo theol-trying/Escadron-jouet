@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeStaticRoom } from './maps/mergeStatic';
 import { ARENA_SCALE, REMOTE_INTERP_DELAY_MS } from '../../shared/constants';
 import { getHingeDoorAngleAtTime, getPlaneForward, stepPlanePhysics } from '../../shared/flightPhysics';
 import { DARK_RULE_LIGHT, mapForDayRule, type ActiveDayRule } from '../../shared/dayRules';
@@ -133,6 +134,8 @@ export class ThreeGameEngine {
   /** « Règles du jour »: the rule in force (RoomState.dayRule) */
   private dayRule: ActiveDayRule | null = null;
   private mapHandles: MapSceneHandles;
+  /** Pieces of the room merged at its last build (for checks in the console) */
+  private roomMerge = { removed: 0, added: 0 };
   private pool: ParticleAndProjectilePool;
   private trails: WingTrails;
   private debris: DebrisField;
@@ -457,7 +460,10 @@ export class ThreeGameEngine {
   }
 
   private buildMapScene(mapId: MapId): MapSceneHandles {
-    return (this.sceneBuilders.get(mapId) ?? buildDeskScene)(this.scene, this.maxAniso, { profile: this.profile });
+    const handles = (this.sceneBuilders.get(mapId) ?? buildDeskScene)(this.scene, this.maxAniso, { profile: this.profile });
+    // The fixed furniture in a few draw calls (by material) instead of one per piece
+    this.roomMerge = mergeStaticRoom(handles);
+    return handles;
   }
 
   /**

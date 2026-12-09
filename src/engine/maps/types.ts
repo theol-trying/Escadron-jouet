@@ -10,4 +10,6 @@ export interface MapSceneHandles {
   /** Glowing lamp parts follow the power (1 = on, 0 = blackout) */
   setPower?: (level: number) => void;
   dispose: () => void;
+  /** The room's root group: its fixed pieces are merged after the build (mergeStatic.ts) */
+  root?: THREE.Group;
 }

@@ -450,6 +450,7 @@ export function buildGardenScene(scene: THREE.Scene, maxAniso: number, opts: Sce
   disposables.push(...roomFx);
 
   return {
+    root: rootGroup,
     cameraColliders,
     destructibleGroups,
     powerUpZoneRings,

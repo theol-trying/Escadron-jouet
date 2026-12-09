@@ -265,6 +265,7 @@ export function buildAtticScene(scene: THREE.Scene, maxAniso: number, opts: Scen
   disposables.push(...roomFx);
 
   return {
+    root: rootGroup,
     cameraColliders,
     destructibleGroups,
     powerUpZoneRings,

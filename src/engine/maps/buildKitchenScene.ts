@@ -486,6 +486,7 @@ export function buildKitchenScene(scene: THREE.Scene, maxAniso: number, opts: Sc
   disposables.push(...roomFx);
 
   return {
+    root: rootGroup,
     cameraColliders,
     destructibleGroups,
     powerUpZoneRings,
