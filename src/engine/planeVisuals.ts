@@ -47,8 +47,28 @@ export function createPlaneVisual(
 const _q1 = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 
-/** Another pilot's plane, shown slightly in the past (renderTime) between the two updates around it. */
+/** Past the last update, a plane keeps going this long at its last speed (a late update) */
+export const MAX_EXTRAPOLATION_MS = 80;
+
+/**
+ * Another pilot's plane, shown slightly in the past (renderTime, on the updates' server clock)
+ * between the two updates around it, or carried a little past the last one when the next is late.
+ */
 export function interpolateRemote(pv: ActivePlaneVisual, renderTime: number): void {
+  const last = pv.buffer[pv.buffer.length - 1];
+  const prev = pv.buffer[pv.buffer.length - 2];
+  if (last && prev && renderTime > last.time) {
+    const ahead = Math.min(renderTime - last.time, MAX_EXTRAPOLATION_MS);
+    const span = Math.max(1, last.time - prev.time);
+    const dx = last.data.x - prev.data.x;
+    const dy = last.data.y - prev.data.y;
+    const dz = last.data.z - prev.data.z;
+    // (not across a respawn or a teleport)
+    const k = last.data.alive && prev.data.alive && dx * dx + dy * dy + dz * dz < 60 * 60 ? ahead / span : 0;
+    pv.interpPos.set(last.data.x + dx * k, last.data.y + dy * k, last.data.z + dz * k);
+    pv.interpQuat.set(last.data.qx, last.data.qy, last.data.qz, last.data.qw);
+    return;
+  }
   let a = pv.buffer[0];
   let b = pv.buffer[pv.buffer.length - 1];
   for (let i = 0; i < pv.buffer.length - 1; i++) {

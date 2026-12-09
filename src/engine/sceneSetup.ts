@@ -79,10 +79,13 @@ export function applyShadowProfile(
   scene: THREE.Scene,
   sun: THREE.DirectionalLight,
   profile: GraphicsProfile,
-  softwareGl: boolean
+  softwareGl: boolean,
+  /** In flight: only the map size and filter change now; switching shadows on or off (which
+   * recompiles every material, a visible hitch) waits for a quiet moment */
+  keepSwitch = false
 ): void {
-  const enabled = !softwareGl && profile.shadows !== 'off';
   const wasEnabled = renderer.shadowMap.enabled;
+  const enabled = keepSwitch ? wasEnabled : !softwareGl && profile.shadows !== 'off';
   renderer.shadowMap.enabled = enabled;
   sun.castShadow = enabled;
   if (sun.shadow.mapSize.width !== profile.shadowMapSize) {

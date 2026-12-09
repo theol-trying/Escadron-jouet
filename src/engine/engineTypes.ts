@@ -1,4 +1,5 @@
 import type { RoomEventKind } from '../../shared/roomEvents';
+import type { PlaneLodParts } from './planeLod';
 import type { PlanePowerId } from '../../shared/planePowers';
 import type * as THREE from 'three';
 import type {
@@ -175,6 +176,8 @@ export interface ActivePlaneVisual {
   detached: number;
   /** The special item it carries, hanging under its wings or belly */
   items: HeldItemRack;
+  /** Outlines and shadow casters, dropped when the plane is far (planeLod.ts) */
+  lod?: PlaneLodParts;
 }
 
 /** What the engine knows about each pilot of the room (from the lobby state). */

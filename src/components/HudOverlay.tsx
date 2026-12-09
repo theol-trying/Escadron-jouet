@@ -4,11 +4,11 @@ import { ChevronLeft, ChevronRight, Pause, Volume2, VolumeX } from 'lucide-react
 import { POWERUPS } from '../../shared/powerups';
 import type { KillFeedEntry, PlaneId, RoomState } from '../../shared/types';
 import type { HudFrameData } from '../engine/engineTypes';
-import { powerUpIconUrl } from '../engine/powerUpIcons';
+import { powerUpIconUrl } from '../engine/powerUpIconDraw';
 import { FR } from '../i18n/fr';
 import { CockpitDashboard, type CockpitHandle } from './CockpitDashboard';
 import { drawMinimap } from './hud/drawMinimap';
-import { contagionPanelText, formatTimer, objectivePanelText, planeLabelsHtml, statusBadgesHtml, survivalPanelText } from './hud/hudText';
+import { contagionPanelText, formatTimer, objectivePanelText, planeLabelPieces, statusBadgesHtml, survivalPanelText } from './hud/hudText';
 import { isTeamMode } from '../../shared/rules';
 import { KillFeedList } from './hud/KillFeedList';
 import { OwnedUpgrades, UpgradeCards } from './hud/UpgradeCards';
@@ -107,6 +107,9 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
   const spectatorHintRef = useRef<HTMLDivElement>(null);
   const minimapCanvasRef = useRef<HTMLCanvasElement>(null);
   const labelsContainerRef = useRef<HTMLDivElement>(null);
+  /** Name tags reused from frame to frame (content rewritten only when it changes) */
+  const labelPoolRef = useRef<Array<{ el: HTMLDivElement; html: string; transform: string; shown: boolean }>>([]);
+  const lastBadgesRef = useRef('');
   const secondarySlotRef = useRef<HTMLDivElement>(null);
   const secondaryNameRef = useRef<HTMLDivElement>(null);
   const secondaryUsesRef = useRef<HTMLSpanElement>(null);
@@ -437,11 +440,10 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
       }
 
       const badgesHtml = statusBadgesHtml(data);
-      if (statusBadgesRef.current) {
-        statusBadgesRef.current.innerHTML = badgesHtml;
-      }
-      if (mobileStatusBadgesRef.current) {
-        mobileStatusBadgesRef.current.innerHTML = badgesHtml;
+      if (badgesHtml !== lastBadgesRef.current) {
+        lastBadgesRef.current = badgesHtml;
+        if (statusBadgesRef.current) statusBadgesRef.current.innerHTML = badgesHtml;
+        if (mobileStatusBadgesRef.current) mobileStatusBadgesRef.current.innerHTML = badgesHtml;
       }
 
       if (vacuumBannerRef.current) {
@@ -454,7 +456,37 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
 
       // Projected name tags & off-screen arrows of the other pilots
       if (labelsContainerRef.current) {
-        labelsContainerRef.current.innerHTML = planeLabelsHtml(data.labels, window.innerWidth, window.innerHeight, localTeam);
+        const box = labelsContainerRef.current;
+        const pieces = planeLabelPieces(data.labels, window.innerWidth, window.innerHeight, localTeam);
+        const pool = labelPoolRef.current;
+        while (pool.length < pieces.length) {
+          const el = document.createElement('div');
+          el.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;text-align:center;will-change:transform;';
+          box.appendChild(el);
+          pool.push({ el, html: '', transform: '', shown: true });
+        }
+        pieces.forEach((p, i) => {
+          const slot = pool[i];
+          if (slot.html !== p.html) {
+            slot.el.innerHTML = p.html;
+            slot.html = p.html;
+          }
+          const transform = `translate3d(${p.x}px,${p.y}px,0) ${p.transform}`;
+          if (slot.transform !== transform) {
+            slot.el.style.transform = transform;
+            slot.transform = transform;
+          }
+          if (!slot.shown) {
+            slot.el.style.display = '';
+            slot.shown = true;
+          }
+        });
+        for (let i = pieces.length; i < pool.length; i++) {
+          if (pool[i].shown) {
+            pool[i].el.style.display = 'none';
+            pool[i].shown = false;
+          }
+        }
       }
     },
   }));

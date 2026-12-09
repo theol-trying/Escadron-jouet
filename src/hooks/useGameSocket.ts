@@ -244,13 +244,22 @@ export function useGameSocket(deps: GameSocketDeps) {
       setConnected(false);
     };
 
+    /** Phase of the last room state (a countdown starting resets the match visuals once) */
+    let phaseSeen: RoomState['phase'] | null = null;
+    let codeSeen = '';
+
     const onRoomState = (nextRoom: RoomState) => {
       rememberRoom(nextRoom);
       lastSnapshotAt = performance.now();
       setRoom(nextRoom);
       engineRef.current?.syncRoomPlayers(nextRoom.players);
       engineRef.current?.setSocks(nextRoom.socks ?? null);
-      if (nextRoom.phase === 'countdown') {
+      // Once per countdown (several room states arrive during it: rebuilding every plane each time
+      // cost tens of ms and new textures)
+      const countdownStarts = nextRoom.phase === 'countdown' && (phaseSeen !== 'countdown' || codeSeen !== nextRoom.code);
+      phaseSeen = nextRoom.phase;
+      codeSeen = nextRoom.code;
+      if (countdownStarts) {
         setPaused(false);
         setShowHangar(false);
         setKillFeed([]);

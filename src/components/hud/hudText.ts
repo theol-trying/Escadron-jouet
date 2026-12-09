@@ -169,6 +169,18 @@ export const LABEL_RANGE = 360;
  * Name tags of the other pilots (name + health bar above the plane) and, for planes off-screen or
  * too far, an arrow on a ring near the screen edge pointing toward them.
  */
+/**
+ * One name tag or edge arrow: its content (changes rarely: name, health, team) apart from where it
+ * goes (every frame), so the HUD moves the same elements instead of rebuilding them.
+ */
+export interface LabelPiece {
+  html: string;
+  x: number;
+  y: number;
+  /** Placement around the point (and rotation of an arrow) */
+  transform: string;
+}
+
 export function planeLabelsHtml(
   labels: readonly ProjectedLabel[],
   vw: number,
@@ -176,7 +188,22 @@ export function planeLabelsHtml(
   localTeam: TeamId | null = null,
   colorBlind = a11y.colorBlind
 ): string {
-  let html = '';
+  return planeLabelPieces(labels, vw, vh, localTeam, colorBlind)
+    .map(
+      (p) =>
+        `<div style="position:absolute;left:${p.x}px;top:${p.y}px;transform:${p.transform};pointer-events:none;text-align:center;">${p.html}</div>`
+    )
+    .join('');
+}
+
+export function planeLabelPieces(
+  labels: readonly ProjectedLabel[],
+  vw: number,
+  vh: number,
+  localTeam: TeamId | null = null,
+  colorBlind = a11y.colorBlind
+): LabelPiece[] {
+  const pieces: LabelPiece[] = [];
   for (const lbl of labels) {
     const badgeColor = markerColor(lbl.team, localTeam, colorBlind);
     // Colour-blind players: allies get a round marker, enemies the usual sharp one
@@ -188,13 +215,12 @@ export function planeLabelsHtml(
       const spotted = lbl.signaled
         ? `<div style="display:inline-block;margin-bottom:2px;padding:0 5px;border:2px solid #09090b;border-radius:6px;background:#facc15;color:#09090b;font-size:0.625rem;font-weight:900;">⚠ ${FR.chat.spotted}</div>`
         : '';
-      html += `<div style="position:absolute;left:${lx}px;top:${ly}px;transform:translate(-50%,-100%);pointer-events:none;text-align:center;">
-              ${spotted}
-              <div style="font-size:0.6875rem;font-weight:800;color:#fff;text-shadow:0 1px 0 #09090b,1px 0 0 #09090b,-1px 0 0 #09090b,0 -1px 0 #09090b;white-space:nowrap;">${lbl.honking ? '📯 ' : ''}${escapeHtml(lbl.nickname)}</div>
-              <div style="width:42px;height:4px;margin:2px auto 0;background:#18181b;border:1px solid #09090b;border-radius:2px;overflow:hidden;">
-                <div style="width:${Math.round(lbl.hpRatio * 100)}%;height:100%;background:${badgeColor};"></div>
-              </div>
-            </div>`;
+      pieces.push({
+        x: lx,
+        y: ly,
+        transform: 'translate(-50%,-100%)',
+        html: `${spotted}<div style="font-size:0.6875rem;font-weight:800;color:#fff;text-shadow:0 1px 0 #09090b,1px 0 0 #09090b,-1px 0 0 #09090b,0 -1px 0 #09090b;white-space:nowrap;">${lbl.honking ? '📯 ' : ''}${escapeHtml(lbl.nickname)}</div><div style="width:42px;height:4px;margin:2px auto 0;background:#18181b;border:1px solid #09090b;border-radius:2px;overflow:hidden;"><div style="width:${Math.round(lbl.hpRatio * 100)}%;height:100%;background:${badgeColor};"></div></div>`,
+      });
     } else {
       // Off-screen edge indicator
       const cx = vw * 0.5;
@@ -205,13 +231,21 @@ export function planeLabelsHtml(
       const deg = Math.round((lbl.angle * 180) / Math.PI + 90);
       const arrow = lbl.signaled ? { half: 10, len: 18, color: '#facc15' } : { half: 7, len: 13, color: badgeColor };
       if (allyShape && !lbl.signaled) {
-        html += `<div style="position:absolute;left:${ex}px;top:${ey}px;transform:translate(-50%,-50%);pointer-events:none;width:12px;height:12px;border-radius:50%;background:${arrow.color};border:2px solid #09090b;"></div>`;
+        pieces.push({
+          x: ex,
+          y: ey,
+          transform: 'translate(-50%,-50%)',
+          html: `<div style="width:12px;height:12px;border-radius:50%;background:${arrow.color};border:2px solid #09090b;"></div>`,
+        });
         continue;
       }
-      html += `<div style="position:absolute;left:${ex}px;top:${ey}px;transform:translate(-50%,-50%) rotate(${deg}deg);pointer-events:none;">
-              <div style="width:0;height:0;border-left:${arrow.half}px solid transparent;border-right:${arrow.half}px solid transparent;border-bottom:${arrow.len}px solid ${arrow.color};filter:drop-shadow(0 1px 0 #09090b);"></div>
-            </div>`;
+      pieces.push({
+        x: ex,
+        y: ey,
+        transform: `translate(-50%,-50%) rotate(${deg}deg)`,
+        html: `<div style="width:0;height:0;border-left:${arrow.half}px solid transparent;border-right:${arrow.half}px solid transparent;border-bottom:${arrow.len}px solid ${arrow.color};filter:drop-shadow(0 1px 0 #09090b);"></div>`,
+      });
     }
   }
-  return html;
+  return pieces;
 }

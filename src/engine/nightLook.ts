@@ -330,6 +330,7 @@ export class NightLook {
     const s = ARENA_SCALE;
     for (const l of nightLampsOf(mapId)) {
       const light = new THREE.PointLight(l.color, 0, 950, 1);
+      light.visible = false;
       light.position.set(l.x * s, l.y * s, l.z * s);
       this.scene.add(light);
       this.lamps.push({ light, power: l.power, halo: (l.halo ?? 0) * s, pos: light.position.clone() });
@@ -345,7 +346,9 @@ export class NightLook {
       this.applied = k;
     }
     for (const l of this.lamps) {
-      // Always in the scene (switching a light on or off would recompile every material)
+      // Out of the lighting by day: an unlit lamp still cost every lit pixel its lighting. Switching
+      // it recompiles the materials, but only when the night comes or goes (lobby, countdown)
+      l.light.visible = k > 0;
       l.light.intensity = l.power * k * lightLevel;
       if (glow && l.halo > 0 && k > 0.02) glow.add(l.pos.x, l.pos.y, l.pos.z, l.halo, l.light.color.getHex(), 0.5 * k * lightLevel);
     }

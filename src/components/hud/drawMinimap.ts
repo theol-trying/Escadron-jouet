@@ -7,6 +7,24 @@ import type { MinimapBlip } from '../../engine/engineTypes';
  * Minimap (seen from above): a few landmarks of the room and one blip per plane — our own as a
  * yellow arrow pointing where we fly, the others as dots in their team colour.
  */
+/** The room's backdrop (floor, furniture, paths, updrafts), drawn once per room and size. */
+const backdrops = new Map<string, HTMLCanvasElement>();
+
+function backdropFor(mapId: MapId, w: number, h: number): HTMLCanvasElement | null {
+  const key = `${mapId}:${w}x${h}`;
+  let canvas = backdrops.get(key);
+  if (!canvas) {
+    canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    paintBackdrop(ctx, mapId, w, h);
+    backdrops.set(key, canvas);
+  }
+  return canvas;
+}
+
 export function drawMinimap(
   canvas: HTMLCanvasElement,
   mapId: MapId,
@@ -19,6 +37,17 @@ export function drawMinimap(
   const h = canvas.height;
   const activeMap = MAPS[mapId] ?? MAPS.desk;
   ctx.clearRect(0, 0, w, h);
+  const backdrop = backdropFor(mapId, w, h);
+  if (backdrop) ctx.drawImage(backdrop, 0, 0);
+  else paintBackdrop(ctx, mapId, w, h);
+  const hb = activeMap.hardBounds;
+  const toMx = (wx: number) => ((wx - hb.minX) / (hb.maxX - hb.minX)) * w;
+  const toMy = (wz: number) => ((wz - hb.minZ) / (hb.maxZ - hb.minZ)) * h;
+  drawBlips(ctx, blips, localTeam, toMx, toMy);
+}
+
+function paintBackdrop(ctx: CanvasRenderingContext2D, mapId: MapId, w: number, h: number): void {
+  const activeMap = MAPS[mapId] ?? MAPS.desk;
 
   // Floor backdrop per map
   ctx.fillStyle = mapId === 'garden' ? '#14532D' : '#0F172A';
@@ -98,8 +127,15 @@ export function drawMinimap(
     ctx.lineWidth = 1;
     ctx.strokeRect(toMx(-195), toMy(-120), toMx(145) - toMx(-195), toMy(35) - toMy(-120));
   }
+}
 
-  // Blips
+function drawBlips(
+  ctx: CanvasRenderingContext2D,
+  blips: readonly MinimapBlip[],
+  localTeam: TeamId | null,
+  toMx: (wx: number) => number,
+  toMy: (wz: number) => number
+): void {
   for (const b of blips) {
     ctx.save();
     ctx.translate(toMx(b.x), toMy(b.z));

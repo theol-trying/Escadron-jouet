@@ -47,6 +47,8 @@ import type {
 import { flightAttitude } from './flightAttitude';
 import { projectPlaneLabels, screenEdgeMarker } from './hudProjection';
 import { planePower, powersAllowed } from '../../shared/planePowers';
+import { applyPlaneLod, collectLodParts } from './planeLod';
+import { SnapshotClock } from './snapshotClock';
 import { SNAP_DISTANCE, reconcileLocalSim, simFromSnapshot, timersOf, type InputTimers } from './localPrediction';
 import { MatchExtrasRenderer } from './m3Visuals';
 import { buildDeskScene } from './maps/buildDeskScene';
@@ -232,6 +234,8 @@ export class ThreeGameEngine {
   private readonly corrQuat = new THREE.Quaternion();
   /** Room clock, smoothed between server updates (moving pieces, wind, events, sounds) */
   private roomClock = 0;
+  /** Server clock of the updates, to draw the other planes (snapshotClock.ts) */
+  private readonly snapshotClock = new SnapshotClock();
   private roomClockReady = false;
   /** Round trip to the server (s), for the room clock and prediction timing */
   private rtt = 0.05;
@@ -467,7 +471,7 @@ export class ThreeGameEngine {
     this.profile = next;
     this.renderer.setPixelRatio(pixelRatioFor(next, this.isSoftwareGl));
     this.handleResize();
-    applyShadowProfile(this.renderer, this.scene, this.sun, next, this.isSoftwareGl);
+    applyShadowProfile(this.renderer, this.scene, this.sun, next, this.isSoftwareGl, deferRoom);
     setRoomOutlinesVisible(next.roomOutlines);
     if (deferRoom) this.roomQualityStale = true;
     else if (this.sceneBuilders.has(this.currentMapId)) this.applyMapScene(this.currentMapId);
@@ -732,6 +736,7 @@ export class ThreeGameEngine {
     // A level changed by Auto during play: the room's extras follow now (menus, podium, new match)
     if (this.roomQualityStale) {
       this.roomQualityStale = false;
+      applyShadowProfile(this.renderer, this.scene, this.sun, this.profile, this.isSoftwareGl);
       if (this.sceneBuilders.has(this.currentMapId)) this.applyMapScene(this.currentMapId);
     }
     this.objectives3d.setVisible(mode === 'playing' && (isObjectiveMode(this.gameMode) || isSockSteal(this.gameMode)));
@@ -849,6 +854,7 @@ export class ThreeGameEngine {
     this.pendingTimers.length = 0;
     this.latestSnapshot = null;
     this.roomClockReady = false;
+    this.snapshotClock.reset();
     this.destroyedColliderIds.clear();
     this.knownDestroyedProps.clear();
     this.wasSuddenDeath = false;
@@ -1072,6 +1078,7 @@ export class ThreeGameEngine {
     this.latestSnapshot = snapshot;
     this.latestSnapshotAt = performance.now();
     const now = performance.now();
+    this.snapshotClock.note(snapshot.serverTime, now);
     this.replayBuffer.push(now, snapshot);
 
     // Our crash is complete once a little of what followed has arrived: keep that clip
@@ -1100,7 +1107,8 @@ export class ThreeGameEngine {
         this.planeVisuals.set(pData.id, pv);
       }
 
-      pv.buffer.push({ time: now, data: pData });
+      // (on the server's clock: network jitter does not shake the planes)
+      pv.buffer.push({ time: snapshot.serverTime, data: pData });
       while (pv.buffer.length > 10) pv.buffer.shift();
 
       // Detect elimination transition for cartoon POP burst
@@ -1751,7 +1759,7 @@ export class ThreeGameEngine {
 
   /** In a match: every plane, the camera, objectives, room events, 3D sound and the HUD frame. */
   private updateMatch(dt: number, now: number): void {
-    const renderTime = now - REMOTE_INTERP_DELAY_MS;
+    const renderTime = this.snapshotClock.renderTime(now, REMOTE_INTERP_DELAY_MS);
     // « Revoir l'action »: time inside the replayed clip, or null when showing the live match
     let replayT: number | null = null;
     // (if our plane comes back meanwhile, it waits under its spawn protection: see isReplaying)
@@ -1833,6 +1841,11 @@ export class ThreeGameEngine {
       }
 
       if (pv.rig.root.visible && !replay) this.planeContactFx(pv, dt);
+      // Far planes: no outlines, no sun shadow (our own plane keeps everything)
+      if (pv.id !== this.localPlayerId) {
+        pv.lod ??= collectLodParts(pv.rig.root);
+        applyPlaneLod(pv.lod, pv.interpPos.distanceTo(this.camera.position));
+      }
 
       animatePlaneVisual(pv, shown, this.roomPlayersMeta.get(pv.id)?.maxHp ?? 100, dt, this.elapsedTime, {
         pool: this.pool,
