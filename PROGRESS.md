@@ -170,16 +170,23 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
         - [x] messages rapides partout (salon, podium : touches et boutons repliables), messages d'équipe
               (5 à 8, envoyés aux seuls sockets de l'équipe), touche F « signaler un ennemi » (chat:signal :
               adversaire en vol vérifié par le serveur, marqué « repéré » 5 s pour l'équipe) ; PROTOCOL 16
-        - [ ] reprise après F5 en pleine partie + tableau des victoires de la soirée dans le salon
+        - [x] reprise après F5 : l'hôte garde son rôle 12 s (HOST_DROP_GRACE_MS, passé ensuite par tickRoom),
+              l'avion d'un pilote déconnecté vole en pilote automatique (computeBotInput sans tir ni objet),
+              ⏳ sur son nom, « Reconnexion… » au salon ; tableau « Victoires de la soirée » (server/evening.ts,
+              matchWinnerIds dans shared/rules.ts, testés ; humains suivis par leur jeton de session, bots par
+              leur nom ; RoomState.evening ; panneau EveningBoard dans le salon) ; PROTOCOL 17
         - [ ] salon public autonome (lancement tout seul, vote de la pièce suivante)
         - [ ] spectateur réalisateur, carnet de vol + défis du jour, photo / clip à télécharger
         - [ ] outils de l'hôte (passer la main, retirer) + « Maître du jeu » (jeton Render MAITRE_DU_JEU_TOKEN)
 
 ➜ REPRENDRE ICI (8/12) : chantier 23 repris, points 4 (nuit, musiques, jingles), 5 (coup de grâce) et 6 (cartes
-  et boss de la Survie), 7 (messages partout, équipe, signaler) faits. Suite : reprise après F5 en partie et
-  tableau des victoires de la soirée, puis la suite de la liste ; le point « Maître du jeu » doit finir par l'explication de la manip Render
+  et boss de la Survie), 7 (messages partout, équipe, signaler), 8 (F5, victoires de la soirée) faits. Suite :
+  salon public autonome avec vote, puis la suite de la liste ; le point « Maître du jeu » doit finir par l'explication de la manip Render
   (variable MAITRE_DU_JEU_TOKEN).
-  7 pièces, 6 avions, 5 modes + Premier vol ; 190 tests ; PROTOCOL 16.
+  7 pièces, 6 avions, 5 modes + Premier vol ; 194 tests ; PROTOCOL 17.
+  Ensuite (demandé le 9/12, dans cet ordre) : décor de Noël (jusqu'au 6/1), « Règles du jour », accessibilité
+  (daltoniens, texte plus grand, moins d'effets), 8e pièce « le salon » + klaxons, pouvoir propre à chaque avion
+  + nouveaux objets + primes de série / d'aide, modes « Contagion » et « Vole la chaussette ».
   Pas encore essayé à plusieurs sur le site : vérifier le vol (plus de diagonale), la difficulté, la caméra
   qui penche. Hors chantier : décor de Noël (1/12 → 6/1), « Règles du jour » (mutateurs).
 

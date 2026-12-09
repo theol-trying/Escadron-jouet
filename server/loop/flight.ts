@@ -48,7 +48,10 @@ export function stepPlayerFlight(
   callbacks: LoopCallbacks
 ): PlayerInputState | null {
   let latestInput: PlayerInputState | null = null;
-  if (player.isBot) {
+  // A pilot who dropped (reload, network) flies on autopilot until it is back: steered like a bot so
+  // it does not hit the first wall, but it never shoots nor uses its item
+  const autopilot = !player.isBot && !player.connected && player.inputQueue.length === 0;
+  if (player.isBot || autopilot) {
     latestInput = computeBotInput(
       player,
       allPlayers,
@@ -60,12 +63,13 @@ export function stepPlayerFlight(
       roundDuration(room.settings.mode) - room.roundTimer,
       room.suddenDeath ? computeVacuumState(room.suddenDeathElapsed, map) : null
     );
-    player.lastProcessedSeq = latestInput.seq;
+    if (autopilot) latestInput = { ...latestInput, fire: false, useSecondary: false, barrelRollDir: 0 };
+    else player.lastProcessedSeq = latestInput.seq;
   } else {
     latestInput = stepHumanInputs(player, map, arch, dt, room, callbacks);
   }
 
-  if (player.isBot && latestInput) {
+  if ((player.isBot || autopilot) && latestInput) {
     const res = stepPlanePhysics(
       player.sim,
       latestInput,

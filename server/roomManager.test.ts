@@ -8,7 +8,7 @@ import type {
   RoomState,
   ServerToClientEvents,
 } from '../shared/types';
-import { RoomManager, resolveNight } from './roomManager';
+import { HOST_DROP_GRACE_MS, RoomManager, resolveNight } from './roomManager';
 
 class FakeSocket extends EventEmitter {
   public id: string;
@@ -398,6 +398,59 @@ test('quick messages: relayed to the room with the sender, invalid or too freque
     const outsider = connect('q2');
     outsider.trigger('chat:quick', 0);
     assert.equal(sent().length, 1, 'not in a room: nothing sent');
+  } finally {
+    rm.dispose();
+  }
+});
+
+test('a host who reloads (F5) keeps the role; one who does not come back hands it over', () => {
+  const { rm, connect } = createHarness();
+  try {
+    type Internals = {
+      rooms: Map<string, import('./types').ServerRoom>;
+      tickRoom: (room: import('./types').ServerRoom, now: number, dt: number, send: boolean) => void;
+    };
+    const join = (id: string, token: string, mode: 'create' | 'join', code = '') => {
+      const sock = connect(id);
+      let roomCode = code;
+      let playerId = '';
+      sock.trigger(
+        'room:join',
+        {
+          mode,
+          roomCode: code,
+          nickname: id,
+          cosmetics: { planeId: 'plastic_jet', paintId: 'red', stickerId: 'star' },
+          sessionToken: token,
+        },
+        (res: { ok: boolean; room?: RoomState; playerId?: string }) => {
+          roomCode = res.room?.code ?? roomCode;
+          playerId = res.playerId ?? '';
+        }
+      );
+      return { sock, code: roomCode, playerId };
+    };
+    const host = join('h1', 'tok_host', 'create');
+    const friend = join('f1', 'tok_friend', 'join', host.code);
+    const internals = rm as unknown as Internals;
+    const room = internals.rooms.get(host.code)!;
+    const hostPlayer = () => room.players.get(host.playerId)!;
+    assert.equal(hostPlayer().isHost, true);
+
+    // F5: the socket drops, a new one comes back with the same session
+    host.sock.trigger('disconnect');
+    assert.equal(hostPlayer().isHost, true, 'kept during the reload');
+    internals.tickRoom(room, Date.now() + 2000, 1 / 30, false);
+    assert.equal(hostPlayer().isHost, true);
+    const back = join('h2', 'tok_host', 'join', host.code);
+    assert.equal(back.playerId, host.playerId, 'same pilot');
+    assert.equal(hostPlayer().isHost && hostPlayer().connected, true);
+
+    // Gone for good: after the grace, the friend takes over
+    back.sock.trigger('disconnect');
+    internals.tickRoom(room, Date.now() + HOST_DROP_GRACE_MS + 500, 1 / 30, false);
+    assert.equal(hostPlayer().isHost, false);
+    assert.equal(room.players.get(friend.playerId)!.isHost, true);
   } finally {
     rm.dispose();
   }

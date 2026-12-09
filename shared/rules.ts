@@ -6,6 +6,27 @@ import type {
   TeamId,
 } from './types';
 
+/**
+ * Winners of a finished match (« Victoires de la soirée »): the whole winning team in teams, the pilots
+ * of « Survie » if they beat the last wave, otherwise the top pilot (round wins, then score, then
+ * kills) provided it scored at all. None on a draw or in the guided first flight.
+ */
+export function matchWinnerIds(
+  mode: GameModeId,
+  teamRoundWins: { red: number; blue: number },
+  pilots: { playerId: string; team: TeamId; roundWins: number; score: number; kills: number }[]
+): string[] {
+  if (mode === 'tutorial' || pilots.length === 0) return [];
+  if (mode === 'last_plane_teams' || mode === 'survival') {
+    const team: TeamId | null =
+      teamRoundWins.red > teamRoundWins.blue ? 'red' : teamRoundWins.blue > teamRoundWins.red ? 'blue' : null;
+    if (!team || (mode === 'survival' && team !== 'blue')) return [];
+    return pilots.filter((p) => p.team === team).map((p) => p.playerId);
+  }
+  const best = [...pilots].sort((a, b) => b.roundWins - a.roundWins || b.score - a.score || b.kills - a.kills)[0];
+  return best.roundWins > 0 || best.score > 0 ? [best.playerId] : [];
+}
+
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 export function generateRoomCode(rng: () => number = Math.random): string {

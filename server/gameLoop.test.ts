@@ -11,6 +11,7 @@ import { applyCombatDamage } from './loop/damage';
 import { ROUND_END_WITH_REPLAY } from './loop/round';
 import { getMoverColliders } from '../shared/maps/movers';
 import { DEFAULT_ROOM_SETTINGS, type ServerPlayer, type ServerRoom } from './types';
+import { eveningBoard } from './evening';
 
 function makePlayer(id: string, overrides: Partial<ServerPlayer> = {}): ServerPlayer {
   const [qx, qy, qz, qw] = quatFromYaw(0);
@@ -465,6 +466,68 @@ test('segment hit test: boxes, spheres and capsules along the whole way', () => 
   assert.ok(segmentHitsCollider(-5, 0, 0.3, 5, 0, 0.3, rod));
   assert.ok(!segmentHitsCollider(-5, 0, 1, 5, 0, 1, rod));
   assert.ok(!segmentHitsCollider(-5, 8, 0, 5, 8, 0, rod), 'beyond its end');
+});
+
+test('evening board: every finished match counts, the room keeps the wins of pilots who left', () => {
+  const a = makePlayer('a', { nickname: 'Zoé' });
+  const b = makePlayer('b', { nickname: 'Léo' });
+  const bot = makePlayer('bot1', { nickname: 'Moustique', isBot: true, sessionToken: '' });
+  const room = makeRoom([a, b, bot]);
+  const cb = makeCallbacks();
+  const finishMatch = (winner: ServerPlayer) => {
+    for (const p of room.players.values()) p.roundWins = 0;
+    winner.roundWins = 2;
+    room.roundNumber = room.maxRounds;
+    room.phase = 'round_end';
+    room.roundEndTimer = 0.01;
+    stepRoomTick(room, 1 / 30, cb);
+    assert.equal(room.phase, 'match_end');
+  };
+  assert.deepEqual(eveningBoard(room), [], 'no match yet: no board');
+  finishMatch(a);
+  finishMatch(bot);
+  finishMatch(a);
+  let board = eveningBoard(room);
+  assert.deepEqual(
+    board.map((e) => [e.name, e.wins, e.matches, e.playerId]),
+    [
+      ['Zoé', 2, 3, 'a'],
+      ['Moustique', 1, 3, 'bot1'],
+      ['Léo', 0, 3, 'b'],
+    ]
+  );
+  // Zoé leaves, then comes back with a new pilot id but the same session (a reload): same line
+  room.players.delete('a');
+  board = eveningBoard(room);
+  assert.equal(board[0].playerId, null, 'still on the board, marked as gone');
+  const back = makePlayer('a2', { nickname: 'Zoé', sessionToken: 'a' });
+  room.players.set(back.id, back);
+  finishMatch(back);
+  board = eveningBoard(room);
+  assert.deepEqual([board[0].name, board[0].wins, board[0].matches, board[0].playerId], ['Zoé', 3, 4, 'a2']);
+  assert.equal(board.length, 3);
+});
+
+test('a pilot who dropped mid-match flies on autopilot: it steers but never shoots', () => {
+  const dropped = makePlayer('dropped', { connected: false, socketId: null, disconnectedAt: Date.now() });
+  const foe = makePlayer('foe');
+  // The opponent right in front of it, an easy shot for a bot
+  foe.sim.x = dropped.sim.x;
+  foe.sim.y = dropped.sim.y;
+  foe.sim.z = dropped.sim.z - 60;
+  foe.sim.invulnTimer = 999;
+  dropped.sim.invulnTimer = 999;
+  const room = makeRoom([dropped, foe]);
+  const cb = makeCallbacks();
+  const start = { x: dropped.sim.x, y: dropped.sim.y, z: dropped.sim.z };
+  for (let i = 0; i < 90; i++) {
+    foe.inputQueue.push(makeInput(i + 1, 1 / 30));
+    stepRoomTick(room, 1 / 30, cb);
+    assert.ok(!room.projectiles.some((p) => p.ownerId === 'dropped'), 'no shot from the dropped pilot');
+  }
+  const moved = Math.hypot(dropped.sim.x - start.x, dropped.sim.y - start.y, dropped.sim.z - start.z);
+  assert.ok(moved > 20, `it keeps flying (${moved.toFixed(1)})`);
+  assert.equal(dropped.sim.secondaryUses, 0);
 });
 
 test('coup de grâce: the hit that ends a round is replayed, the break waits for it; not in a race', () => {

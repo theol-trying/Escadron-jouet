@@ -152,6 +152,18 @@ export interface RoomState {
   night: boolean;
   /** « Coup de grâce »: the elimination that ended the round, replayed in slow motion by every client */
   finalBlow?: FinalBlow | null;
+  /** « Victoires de la soirée »: matches won in this room since it opened, best pilots first */
+  evening?: EveningEntry[];
+}
+
+/** A line of the « Victoires de la soirée » board of a room. */
+export interface EveningEntry {
+  name: string;
+  isBot: boolean;
+  wins: number;
+  matches: number;
+  /** The pilot, if still in the room */
+  playerId: string | null;
 }
 
 export interface FinalBlow {

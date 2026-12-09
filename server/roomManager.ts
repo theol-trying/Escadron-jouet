@@ -41,6 +41,10 @@ import {
   stepRoomTick,
 } from './gameLoop';
 import { DEFAULT_ROOM_SETTINGS, type ServerPlayer, type ServerRoom } from './types';
+import { eveningBoard } from './evening';
+
+/** A host who drops (reload, short network loss) keeps the role this long (ms) */
+export const HOST_DROP_GRACE_MS = 12000;
 import { pickUpgrade, removeEnemies, resetSurvival, survivalState } from './survival';
 
 type TypedIO = Server<ClientToServerEvents, ServerToClientEvents>;
@@ -116,6 +120,19 @@ export class RoomManager {
       ) {
         this.removePlayerFromRoom(room, player.id);
       }
+    }
+
+    // The host dropped and did not come back in time: another connected pilot takes over
+    const host = Array.from(room.players.values()).find((p) => !p.isBot && p.isHost);
+    if (
+      host &&
+      !host.connected &&
+      host.disconnectedAt !== null &&
+      now - host.disconnectedAt >= HOST_DROP_GRACE_MS &&
+      Array.from(room.players.values()).some((p) => !p.isBot && p.connected)
+    ) {
+      this.reassignHostIfNeeded(room, now);
+      this.broadcastRoomState(room);
     }
 
     if (room.players.size === 0 || !Array.from(room.players.values()).some((p) => !p.isBot && p.connected)) {
@@ -694,11 +711,12 @@ export class RoomManager {
     if (this.mainRoomCode === code) this.mainRoomCode = null;
   }
 
-  private reassignHostIfNeeded(room: ServerRoom): void {
-    const hasActiveHost = Array.from(room.players.values()).some(
-      (p) => !p.isBot && p.isHost && p.connected
-    );
-    if (hasActiveHost) return;
+  private reassignHostIfNeeded(room: ServerRoom, now = Date.now()): void {
+    const host = Array.from(room.players.values()).find((p) => !p.isBot && p.isHost);
+    if (host?.connected) return;
+    // A reload (F5) or a short drop: the host keeps the role while it comes back (tickRoom hands it
+    // over once the grace is spent)
+    if (host && host.disconnectedAt !== null && now - host.disconnectedAt < HOST_DROP_GRACE_MS) return;
     for (const p of room.players.values()) {
       p.isHost = false;
     }
@@ -1097,6 +1115,7 @@ export class RoomManager {
       survival: survivalState(room),
       night: room.night,
       finalBlow: room.phase === 'round_end' ? (room.finalBlow ?? null) : null,
+      evening: eveningBoard(room),
     };
   }
 

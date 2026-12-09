@@ -1,5 +1,6 @@
 import { quatFromYaw } from '../../shared/flightPhysics';
 import { upgradeStats } from '../../shared/survivalUpgrades';
+import { recordEveningResult } from '../evening';
 import { MAPS } from '../../shared/maps/index';
 import type { MapDefinition } from '../../shared/maps/types';
 import {
@@ -139,6 +140,7 @@ export function stepRoundEnd(room: ServerRoom, dt: number, callbacks: LoopCallba
       matchOver || !isTeams || ensureBothTeams(Array.from(room.players.values()));
     if (matchOver || !teamsPlayable) {
       room.phase = 'match_end';
+      recordEveningResult(room);
     } else {
       room.roundNumber++;
       room.roundTimer = roundDuration(room.settings.mode);

@@ -168,4 +168,6 @@ export interface RoomPlayerMeta {
   paintId: PaintId;
   stickerId: StickerId;
   maxHp: number;
+  /** false while the pilot reloads or lost its connection (its plane is on autopilot) */
+  connected: boolean;
 }

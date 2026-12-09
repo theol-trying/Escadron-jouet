@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Check, Copy, Dices, LogOut, Moon, Plane, Play, Share2, Shield, Sun, Users } from 'lucide-react';
+import { EveningBoard } from './hud/EveningBoard';
 import { MAP_ORDER, MAPS } from '../../shared/maps/index';
 import { PAINT_PALETTES, PLANE_ARCHETYPES } from '../../shared/planes';
 import type { RoomSettings, RoomState, TeamId } from '../../shared/types';
@@ -231,15 +232,19 @@ export function LobbyView({
 
                     <span
                       className={`shrink-0 whitespace-nowrap text-xs font-extrabold ${
-                        p.ready ? 'text-emerald-700' : 'text-amber-700'
+                        !p.connected ? 'text-slate-500' : p.ready ? 'text-emerald-700' : 'text-amber-700'
                       }`}
                     >
-                      {p.ready ? FR.lobby.ready : FR.lobby.notReady}
+                      {!p.connected ? FR.lobby.reconnecting : p.ready ? FR.lobby.ready : FR.lobby.notReady}
                     </span>
                   </div>
                 );
               })}
             </div>
+
+            {room.evening && room.evening.length > 0 && (
+              <EveningBoard entries={room.evening} localPlayerId={localPlayer?.id ?? ''} />
+            )}
           </div>
 
           {/* Right: Host Settings */}

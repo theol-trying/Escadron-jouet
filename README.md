@@ -122,6 +122,13 @@ le départ, une manche gagnée ou perdue, la fin du match, les vagues de la Surv
   rejoindre directement.
 - **En fin de match**, l’hôte choisit **Rejouer** (mêmes réglages) ou **Retour au salon** : tout le monde y revient
   ensemble pour changer de pièce, de mode, de bots ou d’avion, sans recréer de salon.
+- **Victoires de la soirée** : le salon garde, tant qu’il est ouvert, les parties jouées et gagnées par chacun
+  (l’équipe gagnante entière en équipes, les pilotes s’ils battent la Survie, sinon le premier du classement) et
+  affiche le tableau dans le salon d’attente, médailles comprises ; un pilote qui recharge garde sa ligne.
+- **Rechargement (F5) ou coupure** : on revient tout seul dans son salon, et en pleine partie dans son avion, avec
+  ses vies et son score. Pendant la coupure, l’avion vole en **pilote automatique** (il évite les murs mais ne tire
+  pas), son nom porte un ⏳ et le salon affiche « Reconnexion… » ; l’hôte garde son rôle 12 secondes, le temps de
+  revenir. Au-delà de 30 secondes, le pilote quitte le salon.
 
 ### Progression
 

@@ -69,7 +69,8 @@ export function projectPlaneLabels(
     const meta = metaOf(pv.id);
     labels.push({
       id: pv.id,
-      nickname: meta?.nickname ?? 'Pilote',
+      // ⏳: the pilot is reloading, its plane flies on autopilot
+      nickname: (meta?.nickname ?? 'Pilote') + (meta && !meta.isBot && !meta.connected ? ' ⏳' : ''),
       team: data.team,
       hpRatio: Math.max(0, data.hp / Math.max(1, meta?.maxHp ?? 100)),
       screenX: (nx * 0.5 + 0.5) * width,

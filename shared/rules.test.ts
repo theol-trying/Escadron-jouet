@@ -14,11 +14,30 @@ import {
   ensureBothTeams,
   generateRoomCode,
   isMatchOver,
+  matchWinnerIds,
   pickBotToRemoveForBalance,
   rebalanceBotTeams,
   sanitizeNickname,
 } from './rules';
 import type { PlaneSimState, TeamId } from './types';
+
+test('evening board: the winners of a match (team, survival pilots, or the top pilot if it scored)', () => {
+  const pilots = [
+    { playerId: 'a', team: 'red' as TeamId, roundWins: 1, score: 300, kills: 2 },
+    { playerId: 'b', team: 'blue' as TeamId, roundWins: 2, score: 200, kills: 1 },
+    { playerId: 'c', team: 'blue' as TeamId, roundWins: 0, score: 500, kills: 4 },
+  ];
+  assert.deepEqual(matchWinnerIds('last_plane_teams', { red: 1, blue: 2 }, pilots), ['b', 'c']);
+  assert.deepEqual(matchWinnerIds('last_plane_teams', { red: 1, blue: 1 }, pilots), [], 'draw');
+  assert.deepEqual(matchWinnerIds('survival', { red: 0, blue: 1 }, pilots), ['b', 'c'], 'the pilots beat the boss');
+  assert.deepEqual(matchWinnerIds('survival', { red: 1, blue: 0 }, pilots), [], 'the flies won');
+  assert.deepEqual(matchWinnerIds('last_plane_ffa', { red: 0, blue: 0 }, pilots), ['b'], 'round wins first');
+  const tied = pilots.map((p) => ({ ...p, roundWins: 0 }));
+  assert.deepEqual(matchWinnerIds('king_of_sky', { red: 0, blue: 0 }, tied), ['c'], 'then the score');
+  const nobody = pilots.map((p) => ({ ...p, roundWins: 0, score: 0 }));
+  assert.deepEqual(matchWinnerIds('ring_race', { red: 0, blue: 0 }, nobody), [], 'nobody scored');
+  assert.deepEqual(matchWinnerIds('tutorial', { red: 0, blue: 0 }, pilots), []);
+});
 
 test('computeLagCompensationMs adds ping/2 and client interpolation delay capped at 250ms', () => {
   assert.equal(REMOTE_INTERP_DELAY_MS, 95);

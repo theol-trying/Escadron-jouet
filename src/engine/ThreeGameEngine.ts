@@ -771,6 +771,7 @@ export class ThreeGameEngine {
         stickerId: p.cosmetics.stickerId,
         // (« Survie »: improvement cards, the boss)
         maxHp: p.maxHp ?? arch.maxHp,
+        connected: p.connected,
       });
       if (p.id === this.localPlayerId) {
         this.localCosmetics = { ...p.cosmetics };

@@ -28,8 +28,9 @@ export const PLANE_SPEED_SCALE = 0.72;
  * 14 = « coup de grâce » replayed at the end of a round (RoomState.finalBlow).
  * 15 = « Survie » improvement cards (survival:pick, player upgrades) and the bumblebee boss.
  * 16 = quick messages everywhere, team-only messages (teamOnly) and enemy signals (chat:signal).
+ * 17 = « Victoires de la soirée » board in the room state (RoomState.evening).
  */
-export const PROTOCOL_VERSION = 16;
+export const PROTOCOL_VERSION = 17;
 
 export const REMOTE_INTERP_DELAY_MS = 95;
 export const MAX_LAG_COMPENSATION_MS = 250;
