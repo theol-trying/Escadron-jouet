@@ -7,14 +7,14 @@
  * Applied by the server (server/loop/bounties.ts); the pilot hears and sees their own.
  */
 
-export type BonusKind = 'streak' | 'shutdown' | 'assist' | 'rescue';
+export type BonusKind = 'streak' | 'shutdown' | 'assist' | 'rescue' | 'multi';
 
 /** Sent to the pilot who earned it (game:bonus) */
 export interface MatchBonus {
   playerId: string;
   kind: BonusKind;
   points: number;
-  /** streak: kills in a row; shutdown: length of the streak that was ended */
+  /** streak: kills in a row; shutdown: length of the streak that was ended; multi: 2 (doublé), 3 (triplé)… */
   count?: number;
   /** shutdown, assist: the plane shot down; rescue: the teammate saved */
   name?: string;
@@ -29,6 +29,15 @@ export const RESCUE_POINTS = 50;
 export const SHUTDOWN_POINTS = 75;
 /** Shortest streak whose end is rewarded */
 export const SHUTDOWN_MIN_STREAK = 3;
+
+/** Two planes shot down within this time make a « doublé » (three a « triplé »…) */
+export const MULTI_KILL_WINDOW_MS = 4000;
+
+/** « Doublé ! », « Triplé ! »: points for the `count`-th plane shot down in a quick row (null under 2). */
+export function multiKillBonus(count: number): number | null {
+  if (count < 2) return null;
+  return count === 2 ? 50 : count === 3 ? 100 : 150;
+}
 
 /** Reward for reaching `streak` kills in a row (without dying), or null. */
 export function streakBonus(streak: number): { points: number; repair: number } | null {

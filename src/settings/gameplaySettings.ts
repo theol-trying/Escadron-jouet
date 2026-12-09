@@ -25,6 +25,12 @@ export interface GameplaySettings {
   textSize: TextSize;
   /** …and fewer effects (no shake, few particles); off by default unless the OS asks for less motion */
   reduceEffects: boolean;
+  /** « PAF ! », « BOUM ! » comic words on impacts */
+  comicWords: boolean;
+  /** Damage numbers rising from the planes we hit */
+  damageNumbers: boolean;
+  /** Gamepad rumble */
+  rumble: boolean;
 }
 
 export const DEFAULT_GAMEPLAY: GameplaySettings = {
@@ -40,6 +46,9 @@ export const DEFAULT_GAMEPLAY: GameplaySettings = {
   colorBlind: false,
   textSize: 'normal',
   reduceEffects: false,
+  comicWords: true,
+  damageNumbers: false,
+  rumble: true,
 };
 
 const STORAGE_KEY = 'ej_gameplay';
@@ -62,6 +71,9 @@ export function parseGameplaySettings(value: unknown): GameplaySettings {
     colorBlind: raw.colorBlind === true,
     textSize: parseTextSize(raw.textSize),
     reduceEffects: typeof raw.reduceEffects === 'boolean' ? raw.reduceEffects : prefersReducedMotion(),
+    comicWords: raw.comicWords !== false,
+    damageNumbers: raw.damageNumbers === true,
+    rumble: raw.rumble !== false,
   };
 }
 

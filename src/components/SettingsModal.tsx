@@ -151,6 +151,47 @@ export function SettingsModal({
             </label>
           </div>
 
+          {/* Combat feedback: comic words, damage numbers, gamepad rumble */}
+          <div data-testid="settings-feedback">
+            <div className="mb-1.5 text-sm font-semibold">{FR.settings.feedback}</div>
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border-2 border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold">
+              <span>
+                {FR.settings.comicWords}
+                <span className="mt-0.5 block text-xs font-medium text-slate-500">{FR.settings.comicWordsHint}</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={gameplay.comicWords}
+                onChange={(e) => onChangeGameplay({ comicWords: e.target.checked })}
+                className="h-5 w-5 shrink-0 accent-sky-500"
+              />
+            </label>
+            <label className="mt-2 flex cursor-pointer items-center justify-between gap-3 rounded-xl border-2 border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold">
+              <span>
+                {FR.settings.damageNumbers}
+                <span className="mt-0.5 block text-xs font-medium text-slate-500">{FR.settings.damageNumbersHint}</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={gameplay.damageNumbers}
+                onChange={(e) => onChangeGameplay({ damageNumbers: e.target.checked })}
+                className="h-5 w-5 shrink-0 accent-sky-500"
+              />
+            </label>
+            <label className="mt-2 flex cursor-pointer items-center justify-between gap-3 rounded-xl border-2 border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold">
+              <span>
+                {FR.settings.rumble}
+                <span className="mt-0.5 block text-xs font-medium text-slate-500">{FR.settings.rumbleHint}</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={gameplay.rumble}
+                onChange={(e) => onChangeGameplay({ rumble: e.target.checked })}
+                className="h-5 w-5 shrink-0 accent-sky-500"
+              />
+            </label>
+          </div>
+
           {/* Accessibility: colours for colour-blind players, bigger text, fewer effects */}
           <div data-testid="settings-accessibility">
             <div className="mb-1.5 text-sm font-semibold">{FR.settings.accessibility}</div>

@@ -703,6 +703,30 @@ class SoundEngine {
     }
   }
 
+  /** « Alerte de verrouillage »: a short beep (higher when the missile is close) */
+  public playLockBeep(urgent: boolean): void {
+    this.blip('square', urgent ? 2100 : 1600, urgent ? 2100 : 1600, 0.05, 0.05);
+  }
+
+  /** « Départ en catapulte »: the rubber band snapping */
+  public playBoing(): void {
+    this.blip('sine', 110, 520, 0.16, 0.22);
+    this.blip('triangle', 220, 880, 0.06, 0.18, undefined, 0.03);
+  }
+
+  /** A wreck hitting the furniture */
+  public playWreckThud(pos?: SoundPos): void {
+    this.blip('sine', 160, 50, 0.2, 0.2, pos);
+    this.noiseBurst('lowpass', 900, 150, 0.12, 0.25, pos);
+  }
+
+  /** « Doublé ! », « Triplé ! »: a rising fanfare, one note higher per plane */
+  public playMultiKill(count: number): void {
+    const notes = [523, 659, 784, 1047, 1319].slice(0, Math.min(5, count + 2));
+    notes.forEach((f, i) => this.blip('square', f, f * 1.01, 0.07, 0.14, undefined, i * 0.08));
+    this.blip('triangle', notes[notes.length - 1] * 2, notes[notes.length - 1] * 2, 0.08, 0.35, undefined, notes.length * 0.08);
+  }
+
   /** A bonus earned (streak, end of a streak, assist, rescue): a bright little chime. */
   public playBonus(kind: BonusKind): void {
     const notes = kind === 'streak' ? [659, 784, 988, 1319] : kind === 'shutdown' ? [523, 659, 784, 1047] : [784, 1047];

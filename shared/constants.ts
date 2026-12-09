@@ -39,7 +39,7 @@ export const PLANE_SPEED_SCALE = 0.72;
  * 25 = modes « Contagion » and « Vole la chaussette » (RoomState.socks, kill feed reason 'sock', infection).
  * 26 = kick reasons 'incident' and 'elsewhere' (room closed after errors, seat taken from another tab).
  */
-export const PROTOCOL_VERSION = 27;
+export const PROTOCOL_VERSION = 28;
 
 export const REMOTE_INTERP_DELAY_MS = 95;
 export const MAX_LAG_COMPENSATION_MS = 250;

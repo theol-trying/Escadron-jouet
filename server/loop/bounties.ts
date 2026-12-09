@@ -1,6 +1,8 @@
 import {
   ASSIST_POINTS,
   ASSIST_WINDOW_MS,
+  MULTI_KILL_WINDOW_MS,
+  multiKillBonus,
   RESCUE_POINTS,
   RESCUE_WINDOW_MS,
   SHUTDOWN_MIN_STREAK,
@@ -58,6 +60,25 @@ export function awardKillBonuses(
       reason: 'bonus',
       bonusKind: 'streak',
       bonusCount: killer.streak,
+      timestamp: now,
+    });
+  }
+
+  // « Doublé ! », « Triplé ! »: planes shot down in a quick row, announced to the whole room
+  killer.multiKill = killer.lastKillAt !== undefined && now - killer.lastKillAt <= MULTI_KILL_WINDOW_MS ? (killer.multiKill ?? 1) + 1 : 1;
+  killer.lastKillAt = now;
+  const multi = multiKillBonus(killer.multiKill);
+  if (multi) {
+    give(killer, 'multi', multi, { count: killer.multiKill });
+    callbacks.emitKillFeed(room, {
+      id: feedId(now),
+      killerName: killer.nickname,
+      killerTeam: killer.team,
+      victimName: '',
+      victimTeam: 'none',
+      reason: 'bonus',
+      bonusKind: 'multi',
+      bonusCount: killer.multiKill,
       timestamp: now,
     });
   }

@@ -1,3 +1,4 @@
+import { rumbleSettings } from './input/rumble';
 import { applyAccessibility } from './settings/accessibility';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { KillFeedEntry, PlayerCosmetics, RoomSettings, RoomState, TeamId } from '../shared/types';
@@ -6,6 +7,7 @@ import { ControlsModal } from './components/ControlsModal';
 import { FlightLogModal } from './components/FlightLogModal';
 import { GameMasterModal } from './components/GameMasterModal';
 import { Announcement } from './components/hud/Announcement';
+import { MultiKillBanner } from './components/hud/MultiKillBanner';
 import { gameMasterStore } from './net/gameMaster';
 import type { ChallengeDef } from './flightLog';
 import { HangarModal } from './components/HangarModal';
@@ -148,6 +150,17 @@ export default function App() {
   useEffect(() => {
     engineRef.current?.setCameraTilt(gameplaySettings.cameraTilt);
   }, [gameplaySettings.cameraTilt]);
+  // Combat feedback: comic words, damage numbers, gamepad rumble
+  useEffect(() => {
+    engineRef.current?.setFeedback({ comicWords: gameplaySettings.comicWords, damageNumbers: gameplaySettings.damageNumbers });
+  }, [gameplaySettings.comicWords, gameplaySettings.damageNumbers, engineReady]);
+  useEffect(() => {
+    rumbleSettings.enabled = gameplaySettings.rumble;
+  }, [gameplaySettings.rumble]);
+  // Countdown slingshots, launched at « Partez ! »
+  useEffect(() => {
+    if (room) engineRef.current?.setRoomPhase(room.phase);
+  }, [room?.phase, engineReady]);
 
   // Measured round trip: times our plane's prediction and the room clock
   useEffect(() => {
@@ -545,6 +558,7 @@ export default function App() {
       {showFlightLog && <FlightLogModal progress={progress} onClose={() => setShowFlightLog(false)} />}
       {showGameMaster && <GameMasterModal currentRoomCode={room?.code ?? null} onClose={() => setShowGameMaster(false)} />}
       <Announcement />
+      <MultiKillBanner />
 
       {showControls && (
         <ControlsModal

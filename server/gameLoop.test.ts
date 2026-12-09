@@ -19,7 +19,7 @@ import { canDamageTarget } from '../shared/rules';
 import { MAP_ORDER } from '../shared/maps/index';
 import { segmentHitsCollider } from './loop/geometry';
 import { applyCombatDamage, handlePlaneCrashDamage } from './loop/damage';
-import { ASSIST_POINTS, RESCUE_POINTS, SHUTDOWN_POINTS, streakBonus, type MatchBonus } from '../shared/bounties';
+import { ASSIST_POINTS, RESCUE_POINTS, SHUTDOWN_POINTS, multiKillBonus, streakBonus, type MatchBonus } from '../shared/bounties';
 import { ROUND_END_WITH_REPLAY } from './loop/round';
 import { getMoverColliders } from '../shared/maps/movers';
 import { DEFAULT_ROOM_SETTINGS, type ServerPlayer, type ServerRoom } from './types';
@@ -741,6 +741,7 @@ test('bonuses: streaks with a little repair, end of a streak, assists, rescue of
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 12].map((n) => streakBonus(n)?.points ?? 0),
     [0, 0, 50, 0, 100, 0, 0, 150, 0, 150]
   );
+  assert.deepEqual([1, 2, 3, 4, 6].map((n) => multiKillBonus(n)), [null, 50, 100, 150, 150]);
   const feed: KillFeedEntry[] = [];
   const bonuses: MatchBonus[] = [];
   const cb: LoopCallbacks = { ...makeCallbacks(feed), emitBonus: (_r, b) => bonuses.push(b) };
@@ -763,7 +764,10 @@ test('bonuses: streaks with a little repair, end of a streak, assists, rescue of
   applyCombatDamage(room, victims[1], ace, 500, 0, 0, 0, 'gun', undefined, cb);
   applyCombatDamage(room, victims[2], ace, 500, 0, 0, 0, 'gun', undefined, cb);
   assert.equal(ace.streak, 3);
-  assert.equal(ace.score, 300 + 50);
+  // (three planes within 4 s: a « doublé » then a « triplé », announced to everyone)
+  assert.equal(ace.score, 300 + 50 + 50 + 100);
+  assert.ok(feed.some((e) => e.reason === 'bonus' && e.bonusKind === 'multi' && e.bonusCount === 2));
+  assert.ok(bonuses.some((b) => b.playerId === 'ace' && b.kind === 'multi' && b.count === 3 && b.points === 100));
   assert.equal(ace.sim.hp, 60);
   assert.ok(feed.some((e) => e.reason === 'bonus' && e.bonusKind === 'streak' && e.bonusCount === 3 && e.killerName === 'ace'));
 
@@ -785,6 +789,16 @@ test('bonuses: streaks with a little repair, end of a streak, assists, rescue of
   applyCombatDamage(r2, blue, red2, 999, 0, 0, 0, 'gun', undefined, cb);
   assert.equal(red2.score, 100 + RESCUE_POINTS);
   assert.ok(bonuses.some((b) => b.playerId === 'red2' && b.kind === 'rescue' && b.name === 'red1'));
+
+  // Too long after the previous one: no « doublé »
+  red2.lastKillAt = Date.now() - 5000;
+  const lone = makePlayer('lone', { team: 'blue', sim: { ...makePlayer('lone').sim, x: -80 } });
+  r2.players.set(lone.id, lone);
+  lone.sim.invulnTimer = 0;
+  const bonusesBefore = bonuses.length;
+  applyCombatDamage(r2, lone, red2, 999, 0, 0, 0, 'gun', undefined, cb);
+  assert.equal(bonuses.slice(bonusesBefore).filter((b) => b.kind === 'multi').length, 0);
+  assert.equal(red2.multiKill, 1);
 
   // Crashing ends a streak too (no killer, no bonus)
   red2.streak = 4;

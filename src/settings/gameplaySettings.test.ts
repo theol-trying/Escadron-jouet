@@ -17,6 +17,9 @@ test('gameplay settings: saved values are kept', () => {
     colorBlind: true,
     textSize: 'larger',
     reduceEffects: true,
+    comicWords: false,
+    damageNumbers: true,
+    rumble: false,
   };
   assert.deepEqual(parseGameplaySettings(saved), saved);
   // Unknown text size: normal

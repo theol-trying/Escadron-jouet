@@ -110,6 +110,9 @@ export interface ServerPlayer {
   powerTimer?: number;
   /** Bonuses (shared/bounties.ts): kills since the last death, assists this match, who hit it lately (id → ms) */
   streak?: number;
+  /** « Doublé / triplé »: when this pilot last shot a plane down, and how many in the quick row */
+  lastKillAt?: number;
+  multiKill?: number;
   assists?: number;
   recentDamagers?: Map<string, number>;
   /** « Survie »: a fly, a drone or the boss of the waves (always a bot, team red) */

@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import { HitWords, impactWord } from './hitWords';
+import { Wrecks } from './wrecks';
+import { Catapults } from './catapults';
+import { rumble } from '../input/rumble';
+import type { RoomPhase } from '../../shared/types';
 import { mergeStaticRoom } from './maps/mergeStatic';
 import { ARENA_SCALE, REMOTE_INTERP_DELAY_MS } from '../../shared/constants';
 import { getHingeDoorAngleAtTime, getPlaneForward, stepPlanePhysics } from '../../shared/flightPhysics';
@@ -248,6 +253,20 @@ export class ThreeGameEngine {
   /** Hit feedback: our last confirmed hit, and where the recent shots at us came from */
   private hitMarkAt = -1e9;
   private hitMarkFatal = false;
+  /** « Onomatopées » and damage numbers (settings), the last word shown per plane */
+  private hitWords!: HitWords;
+  private feedback = { comicWords: true, damageNumbers: false };
+  private readonly lastWordAt = new Map<string, number>();
+  /** « Chute en vrille »: wrecks spinning down and lying on the furniture until the round ends */
+  private wrecks!: Wrecks;
+  /** « Départ en catapulte » during the countdown */
+  private catapults!: Catapults;
+  private roomPhase: RoomPhase | null = null;
+  /** « Micro-arrêt »: the picture holds still for an instant when we shoot a plane down */
+  private hitstopUntil = 0;
+  /** « Alerte de verrouillage »: next beep of a missile or a top chasing us */
+  private lockBeepIn = 0;
+  private missileAlert: HudFrameData['missileAlert'] = null;
   private damageFrom: Array<{ x: number; y: number; z: number; at: number }> = [];
   private inputSeq = 0;
   private localFireVisualCooldown = 0;
@@ -422,6 +441,19 @@ export class ThreeGameEngine {
     this.speedLines = new SpeedLines(this.camera);
     this.fallingParts = new FallingParts(this.scene);
     this.smoke = new SmokeFx(this.scene);
+    this.hitWords = new HitWords(this.scene);
+    this.catapults = new Catapults(this.scene);
+    this.wrecks = new Wrecks(
+      this.scene,
+      (x, y, z) => this.smoke.puff(x, y, z, 0.75, 3.2, 0.9),
+      (x, y, z, colors) => {
+        this.confetti.burst(x, y, z, Math.round(50 * this.profile.effects), colors, 55);
+        this.pool.spawnBurst(x, y, z, 10, [0x9ca3af, 0x6b7280, 0xfacc15], 40, 1.2, 30, 0.5);
+        soundEngine.playConfetti({ x, y, z });
+        soundEngine.playWreckThud({ x, y, z });
+        if (this.feedback.comicWords) this.hitWords.show('CRAC !', x, y + 4, z, { fill: '#F59E0B', size: 3.6, tilt: -0.15 });
+      }
+    );
     this.planeShadows = new PlaneShadows(this.scene);
     this.confetti = new ConfettiFx(this.scene);
     this.sparks = new SparkFx(this.scene);
@@ -841,6 +873,10 @@ export class ThreeGameEngine {
   }
 
   public resetMatchVisuals(): void {
+    this.hitWords.clear();
+    this.wrecks.clear();
+    this.catapults.clear();
+    this.missileAlert = null;
     this.trails.clear();
     this.debris.clear();
     this.glow.clear();
@@ -1126,20 +1162,17 @@ export class ThreeGameEngine {
         this.glow.flash(pData.x, pData.y, pData.z, 22, 0xffd27a, 0.45, 0.8);
         this.glow.flash(pData.x, pData.y, pData.z, 10, 0xffffff, 0.18, 1.5);
         this.glow.shockwave(pData.x, pData.y, pData.z, 15, 0xfde68a, 0.5);
-        // Plastic confetti in the plane's colours and toy-box colours
+        // Plastic confetti in the plane's colours and toy-box colours: a few now, the rest when its
+        // wreck, spinning down, hits the furniture below (« chute en vrille »)
         const palette = PAINT_PALETTES[paintId] ?? PAINT_PALETTES.red;
         const tp = teamPaint(pData.team);
         const own = tp ? [tp.primary, tp.secondary] : [palette.primary, palette.secondary];
-        this.confetti.burst(
-          pData.x,
-          pData.y,
-          pData.z,
-          Math.round(70 * this.profile.effects),
-          [...own.map((c) => new THREE.Color(c).getHex()), 0xfacc15, 0x38bdf8, 0xf472b6, 0x22c55e, 0xffffff],
-          70
-        );
-        soundEngine.playConfetti(isLocal ? undefined : { x: pData.x, y: pData.y, z: pData.z });
+        const colors = [...own.map((c) => new THREE.Color(c).getHex()), 0xfacc15, 0x38bdf8, 0xf472b6, 0x22c55e, 0xffffff];
+        this.confetti.burst(pData.x, pData.y, pData.z, Math.round(25 * this.profile.effects), colors, 50);
+        this.spawnWreck(pv, colors);
         soundEngine.playPopExplosion(isLocal ? undefined : { x: pData.x, y: pData.y, z: pData.z });
+        const me = this.localSim;
+        if (!isLocal && me?.alive && Math.hypot(me.x - pData.x, me.y - pData.y, me.z - pData.z) < 60) rumble('blast');
         if (isLocal) {
           this.cameraRig.shake(0.75);
           const killer = this.lastAttacker && now - this.lastAttacker.at < 6000 ? this.lastAttacker.id : null;
@@ -1182,6 +1215,7 @@ export class ThreeGameEngine {
             this.glow.shockwave(cfg.x, cfg.y, cfg.z, cfg.radius * 1.6, 0xffffff, 0.4);
             this.confetti.burst(cfg.x, cfg.y, cfg.z, Math.round(36 * this.profile.effects), DebrisField.colorsOf(group), 55);
             soundEngine.playConfetti({ x: cfg.x, y: cfg.y, z: cfg.z });
+            if (this.feedback.comicWords) this.hitWords.show('CRAC !', cfg.x, cfg.y + cfg.radius + 3, cfg.z, { fill: '#F59E0B', size: 5, tilt: 0.1 });
           }
           soundEngine.playPropBreak(cfg ? { x: cfg.x, y: cfg.y, z: cfg.z } : undefined);
         }
@@ -1221,8 +1255,10 @@ export class ThreeGameEngine {
     // A water bomb bursting: only a splash to show (the planes it reaches get their own hits)
     if (ev.targetId === SPLASH_TARGET) {
       this.waterSplash(ev.x, ev.y, ev.z);
+      if (this.feedback.comicWords) this.hitWords.show('PLOUF !', ev.x, ev.y + 5, ev.z, { fill: '#38BDF8', size: 4.2, tilt: 0.12 });
       return;
     }
+    this.hitFeedbackExtras(ev);
     const involvesMe = ev.targetId === this.localPlayerId || ev.attackerId === this.localPlayerId;
     if (ev.damage > 0 || ev.fatal) {
       const t = performance.now();
@@ -1293,6 +1329,133 @@ export class ThreeGameEngine {
   }
 
   /** A water bomb bursting: blue drops, a ring of water and a splash. */
+  /** « Onomatopées », damage numbers, the hold on our kills and the gamepad rumble of a hit. */
+  private hitFeedbackExtras(ev: HitFeedbackEvent): void {
+    const now = performance.now();
+    const mine = ev.attackerId === this.localPlayerId && ev.targetId !== this.localPlayerId;
+    const onMe = ev.targetId === this.localPlayerId && ev.attackerId !== this.localPlayerId;
+    if (ev.damage > 0 || ev.fatal) {
+      if (mine && ev.fatal) {
+        if (!a11y.reduceEffects) this.hitstopUntil = now + 60;
+        rumble('kill');
+      } else if (onMe) {
+        rumble(ev.fatal ? 'blast' : 'hit');
+      }
+    }
+    // One word per plane at a time (a burst of pellets is one « PAF ! »), always for the fatal one
+    // (none on our own plane seen from the cockpit: it would cover the whole view)
+    const inMyFace = ev.targetId === this.localPlayerId && this.cockpitActive;
+    if (this.feedback.comicWords && !inMyFace && (ev.fatal || now - (this.lastWordAt.get(ev.targetId) ?? -1e9) > 380)) {
+      this.lastWordAt.set(ev.targetId, now);
+      const seed = Math.floor(now / 7);
+      const tilt = ((seed % 5) - 2) * 0.08;
+      if (ev.damage <= 0 && !ev.fatal) {
+        if (ev.attackerId !== ev.targetId) this.hitWords.show('BOING !', ev.x, ev.y + 3, ev.z, { fill: '#7DD3FC', size: 3, tilt });
+      } else {
+        const w = impactWord(ev.damage, ev.fatal, seed);
+        this.hitWords.show(w.text, ev.x, ev.y + (ev.fatal ? 5 : 3), ev.z, { fill: w.fill, size: ev.fatal ? 5.2 : 3.2, tilt });
+      }
+    }
+    // « Chiffres de dégâts »: our hits only
+    if (this.feedback.damageNumbers && mine && ev.damage > 0) {
+      const side = ((Math.floor(now) % 7) - 3) * 0.5;
+      this.hitWords.show(`-${Math.round(ev.damage)}`, ev.x + side, ev.y + 2, ev.z, {
+        fill: ev.fatal ? '#EF4444' : ev.damage >= 18 ? '#FACC15' : '#FFFFFF',
+        size: ev.fatal ? 3 : 2.1,
+        pop: false,
+        rise: 9,
+        life: 0.85,
+      });
+    }
+  }
+
+  /** « Onomatopées » and « Chiffres de dégâts » settings. */
+  public setFeedback(opts: { comicWords: boolean; damageNumbers: boolean }): void {
+    this.feedback = { ...opts };
+    if (!opts.comicWords && !opts.damageNumbers) this.hitWords.clear();
+  }
+
+  /** The room's phase: slingshots during the countdown, launched at « Partez ! ». */
+  public setRoomPhase(phase: RoomPhase): void {
+    const prev = this.roomPhase;
+    this.roomPhase = phase;
+    if (prev === 'countdown' && phase === 'playing') {
+      if (this.catapults.launch()) {
+        soundEngine.playBoing();
+        this.cameraRig.killPunch();
+      }
+    } else if (phase !== 'countdown' && phase !== 'playing') {
+      this.catapults.clear();
+    }
+  }
+
+  private updateCatapults(dt: number): void {
+    if (this.roomPhase === 'countdown' && this.mode === 'playing') {
+      for (const pv of this.planeVisuals.values()) {
+        if (pv.rig.root.visible) this.catapults.set(pv.id, pv.rig.root.position, pv.rig.root.quaternion, pv.rig.root.scale.x);
+      }
+    }
+    this.catapults.update(dt);
+  }
+
+  /** A plane goes down: its wreck spins down from where it was, at its speed. */
+  private spawnWreck(pv: ActivePlaneVisual, colors: number[]): void {
+    if (!pv.rig.root.visible && this.mode !== 'playing') return;
+    // Speed from the last two living updates
+    const alive = pv.buffer.filter((b) => b.data.alive);
+    const a = alive.at(-2);
+    const b = alive.at(-1);
+    const vel = new THREE.Vector3();
+    if (a && b && b.time > a.time) {
+      vel.set(b.data.x - a.data.x, b.data.y - a.data.y, b.data.z - a.data.z).divideScalar((b.time - a.time) / 1000);
+      if (vel.length() > 400) vel.setLength(400);
+    }
+    const root = pv.rig.root;
+    const wasVisible = root.visible;
+    root.visible = true;
+    // The wreck starts from the last pose shown
+    this.wrecks.spawn(root, vel, colors, this.mapHandles.cameraColliders, 0);
+    root.visible = wasVisible;
+  }
+
+  /**
+   * « Alerte de verrouillage »: a rubber missile or a spinning top flying at us. A beep that speeds
+   * up as it comes closer, and an arrow on the HUD.
+   */
+  private updateMissileAlert(dt: number): void {
+    const me = this.localSim;
+    const snap = this.latestSnapshot;
+    this.missileAlert = null;
+    if (this.mode !== 'playing' || !me?.alive || !snap || this.replay) return;
+    const myTeam = (this.localPlayerId ? this.planeVisuals.get(this.localPlayerId)?.team : undefined) ?? 'none';
+    let best: { dist: number; x: number; y: number; z: number } | null = null;
+    for (const p of snap.secondaryProjectiles) {
+      if (p.kind !== 'rubber_missile' && p.kind !== 'spinning_top') continue;
+      if (p.ownerId === this.localPlayerId || (myTeam !== 'none' && p.team === myTeam)) continue;
+      const dx = me.x - p.x;
+      const dy = me.y - p.y;
+      const dz = me.z - p.z;
+      const dist = Math.hypot(dx, dy, dz);
+      const speed = Math.hypot(p.vx, p.vy, p.vz);
+      if (dist > 320 || dist < 1 || speed < 1) continue;
+      const toward = (dx * p.vx + dy * p.vy + dz * p.vz) / (dist * speed);
+      if (toward < 0.8) continue;
+      if (!best || dist < best.dist) best = { dist, x: p.x, y: p.y, z: p.z };
+    }
+    if (!best) {
+      this.lockBeepIn = 0;
+      return;
+    }
+    const near = 1 - best.dist / 320;
+    const v = this._v1.set(best.x, best.y, best.z).applyMatrix4(this.camera.matrixWorldInverse);
+    this.missileAlert = { angle: Math.atan2(v.x, -v.z), near };
+    this.lockBeepIn -= dt;
+    if (this.lockBeepIn <= 0) {
+      this.lockBeepIn = 0.09 + 0.5 * (1 - near);
+      soundEngine.playLockBeep(near > 0.7);
+    }
+  }
+
   private waterSplash(x: number, y: number, z: number): void {
     this.pool.spawnBurst(x, y, z, Math.round(10 + 22 * this.profile.effects), [0x38bdf8, 0x7dd3fc, 0xe0f2fe, 0xffffff], 62, 1.5, 80, 0.7);
     this.glow.flash(x, y, z, 18, 0x7dd3fc, 0.3, 0.9);
@@ -1518,6 +1681,7 @@ export class ThreeGameEngine {
     if (inp.fire && this.dayRule !== 'missiles' && !this.localSim.overheated && this.localFireVisualCooldown <= 0) {
       this.localFireVisualCooldown = 1 / arch.fireRate;
       soundEngine.playPelletShot(arch.heavyGun);
+      rumble('fire');
       const fwd = getPlaneForward(this.localSim);
       this.glow.flash(this.localSim.x + fwd.x * 7, this.localSim.y + fwd.y * 7, this.localSim.z + fwd.z * 7, 4, 0xfff1b0, 0.08, 0.5);
       this.pool.spawnBurst(
@@ -1587,6 +1751,12 @@ export class ThreeGameEngine {
     const tick = () => {
       if (this.disposed) return;
       const now = performance.now();
+      // « Micro-arrêt »: the picture holds for a few hundredths of a second after our kill
+      if (now < this.hitstopUntil && !this.isSoftwareGl) {
+        this.lastTickTime = now;
+        this.frameId = requestAnimationFrame(tick);
+        return;
+      }
       const frameMs = now - this.lastTickTime;
       const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000));
       this.lastTickTime = now;
@@ -1659,6 +1829,10 @@ export class ThreeGameEngine {
     this.fallingParts.update(dt, 0.8);
     this.smoke.update(dt);
     this.confetti.update(dt, this.elapsedTime, 0.6);
+    this.hitWords.update(dt, this.camera);
+    this.wrecks.update(dt);
+    this.updateCatapults(dt);
+    this.updateMissileAlert(dt);
     this.sparks.update(dt);
     this.pool.updateProjectiles(now);
     this.debris.update(dt);
@@ -2106,6 +2280,7 @@ export class ThreeGameEngine {
       aimPoint: this.projectAimPoint(localVisual, width, height),
       hitMarker: { age: (now - this.hitMarkAt) / 1000, fatal: this.hitMarkFatal },
       damageArrows: this.projectDamageArrows(now),
+      missileAlert: this.missileAlert,
       labels: projectPlaneLabels(
         livingPlanes,
         this.localPlayerId,
@@ -2137,6 +2312,9 @@ export class ThreeGameEngine {
     this.glow.dispose();
     this.speedLines.dispose();
     this.smoke.dispose();
+    this.hitWords.dispose();
+    this.wrecks.dispose();
+    this.catapults.dispose();
     this.planeShadows.dispose();
     this.confetti.dispose();
     this.sparks.dispose();

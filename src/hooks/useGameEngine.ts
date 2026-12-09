@@ -45,6 +45,7 @@ export function useGameEngine(deps: GameEngineDeps): void {
       if (import.meta.env.DEV) (window as unknown as { __engine?: ThreeGameEngine }).__engine = engine;
       engine.setCameraView(gameplayRef.current.cameraView);
       engine.setCameraTilt(gameplayRef.current.cameraTilt);
+      engine.setFeedback({ comicWords: gameplayRef.current.comicWords, damageNumbers: gameplayRef.current.damageNumbers });
       // Catch up with anything that happened while loading (invite link, quick auto-start…)
       const currentRoom = roomRef.current;
       if (currentRoom) {

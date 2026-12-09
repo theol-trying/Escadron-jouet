@@ -392,7 +392,7 @@ export interface KillFeedEntry {
   sockTeam?: 'red' | 'blue';
   /** « Contagion »: a pilot stung down by a fly (it comes back as a fly) */
   infection?: boolean;
-  bonusKind?: 'streak' | 'shutdown';
+  bonusKind?: 'streak' | 'shutdown' | 'multi';
   /** Kills in a row (streak) or length of the streak ended (shutdown) */
   bonusCount?: number;
   powerUpId?: PowerUpId;

@@ -61,3 +61,19 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* « Doublé ! », « Triplé ! »: pops in big, wobbles, fades out */
+@keyframes ej-multi-pop {
+  0% { opacity: 0; transform: translateX(-50%) scale(2.2) rotate(-6deg); }
+  12% { opacity: 1; transform: translateX(-50%) scale(0.92) rotate(3deg); }
+  22% { transform: translateX(-50%) scale(1.06) rotate(-2deg); }
+  32% { transform: translateX(-50%) scale(1) rotate(0deg); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-50%) scale(1) translateY(-12px); }
+}
+.ej-multi-pop {
+  animation: ej-multi-pop 2.4s ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ej-multi-pop { animation-duration: 0.01s; animation-fill-mode: none; }
+}

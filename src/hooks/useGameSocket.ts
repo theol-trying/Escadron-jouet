@@ -1,4 +1,5 @@
 import { resumeGameMaster, showAnnouncement } from '../net/gameMaster';
+import { showMultiKill } from '../components/hud/MultiKillBanner';
 import { applyScores, type ScoresUpdate } from '../../shared/scores';
 import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { PROTOCOL_VERSION } from '../../shared/constants';
@@ -290,6 +291,11 @@ export function useGameSocket(deps: GameSocketDeps) {
 
     const onKillFeed = (entry: KillFeedEntry) => {
       setKillFeed((prev) => [entry, ...prev].slice(0, 6));
+      // « Doublé ! », « Triplé ! »: announced to everyone, with a jingle
+      if (entry.reason === 'bonus' && entry.bonusKind === 'multi') {
+        showMultiKill(entry.killerName, entry.bonusCount ?? 2);
+        soundEngine.playMultiKill(entry.bonusCount ?? 2);
+      }
     };
 
     const showChatLine = (line: QuickChatLine) => {
@@ -319,7 +325,9 @@ export function useGameSocket(deps: GameSocketDeps) {
     const onBonus = (b: MatchBonus) => {
       const name = b.name ?? '';
       const text =
-        b.kind === 'streak'
+        b.kind === 'multi'
+          ? FR.bonus.multi(b.count ?? 2, b.points)
+          : b.kind === 'streak'
           ? FR.bonus.streak(b.count ?? 0, b.points)
           : b.kind === 'shutdown'
             ? FR.bonus.shutdown(name, b.count ?? 0, b.points)
@@ -327,7 +335,7 @@ export function useGameSocket(deps: GameSocketDeps) {
               ? FR.bonus.rescue(name, b.points)
               : FR.bonus.assist(name, b.points);
       setBonusNotice((prev) => (prev ? `${prev} · ${text}` : text).slice(-160));
-      soundEngine.playBonus(b.kind);
+      if (b.kind !== 'multi') soundEngine.playBonus(b.kind);
     };
 
     const onRoomError = (msg: string) => {

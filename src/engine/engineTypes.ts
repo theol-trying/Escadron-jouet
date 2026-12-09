@@ -104,6 +104,8 @@ export interface HudFrameData {
   hitMarker: { age: number; fatal: boolean };
   /** Recent hits we took: where the shooter is, seen from above (radians: 0 ahead, π behind) and age (s) */
   damageArrows: Array<{ angle: number; age: number }>;
+  /** « Alerte de verrouillage »: a missile or a top flying at us (direction like the arrows, 0..1 closeness) */
+  missileAlert: { angle: number; near: number } | null;
 }
 
 export interface ScreenMarker {

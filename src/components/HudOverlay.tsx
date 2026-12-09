@@ -116,6 +116,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
   const crosshairRef = useRef<HTMLDivElement>(null);
   const hitMarkRef = useRef<SVGSVGElement>(null);
   const damageArrowRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const missileAlertRef = useRef<HTMLDivElement>(null);
   const vignetteRef = useRef<HTMLDivElement>(null);
   const speedLinesRef = useRef<SVGSVGElement>(null);
   const oobBannerRef = useRef<HTMLDivElement>(null);
@@ -329,6 +330,17 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
         el.style.opacity = String(Math.max(0, 1 - d.age / 0.9));
         el.style.transform = `translate(-50%, -50%) rotate(${d.angle}rad) translateY(-150px)`;
       });
+      // « Alerte de verrouillage »: a missile or a top flying at us
+      if (missileAlertRef.current) {
+        const m = data.alive ? data.missileAlert : null;
+        missileAlertRef.current.style.display = m ? 'block' : 'none';
+        if (m) {
+          const blink = 0.55 + 0.45 * Math.max(0, Math.sin(performance.now() / 1000 * (8 + 18 * m.near)));
+          missileAlertRef.current.style.opacity = String(blink);
+          const arrow = missileAlertRef.current.firstElementChild as HTMLElement | null;
+          if (arrow) arrow.style.transform = `translate(-50%, -50%) rotate(${m.angle}rad) translateY(-118px)`;
+        }
+      }
       // Low hull: a red vignette beating like a heart (and a flash when hit)
       if (vignetteRef.current) {
         const low = data.alive && data.maxHp > 0 && data.hp / data.maxHp < 0.35;
@@ -561,6 +573,18 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
         style={{ opacity: 0, background: 'radial-gradient(ellipse at center, transparent 55%, rgba(220, 38, 38, 0.85) 100%)' }}
         aria-hidden="true"
       />
+
+      {/* « Alerte de verrouillage »: arrow toward the missile and a warning under the crosshair */}
+      <div ref={missileAlertRef} className="pointer-events-none fixed left-1/2 top-1/2" style={{ display: 'none' }} aria-hidden="true">
+        <div className="absolute left-0 top-0">
+          <svg width="40" height="30" viewBox="0 0 40 30">
+            <path d="M4 26 L20 4 L36 26 Z" fill="#F59E0B" stroke="#18181B" strokeWidth="4" strokeLinejoin="round" />
+          </svg>
+        </div>
+        <div className="absolute left-0 top-16 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-black bg-amber-400 px-3 py-0.5 text-xs font-black uppercase tracking-wide text-slate-950">
+          {FR.hud.missileAlert}
+        </div>
+      </div>
 
       {/* Arrows toward whoever just hit us */}
       {[0, 1, 2, 3].map((i) => (

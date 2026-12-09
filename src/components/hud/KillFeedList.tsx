@@ -36,7 +36,12 @@ export function KillFeedList({ entries }: { entries: KillFeedEntry[] }) {
           {kf.reason === 'sock' ? (
             <SockLine kf={kf} />
           ) : kf.reason === 'bonus' ? (
-            kf.bonusKind === 'shutdown' ? (
+            kf.bonusKind === 'multi' ? (
+              <>
+                <span className="text-amber-300">{kf.killerName}</span>{' '}
+                <span className="text-fuchsia-300">{FR.hud.bonusMulti(kf.bonusCount ?? 2)}</span>
+              </>
+            ) : kf.bonusKind === 'shutdown' ? (
               <>
                 <span className="text-amber-300">{kf.killerName}</span>{' '}
                 <span className="text-slate-300">🛑 {FR.hud.bonusShutdown}</span>{' '}
