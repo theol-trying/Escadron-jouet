@@ -1,6 +1,7 @@
 import { Bomb, Crosshair, Hammer, Package, RotateCcw, Shield, Trophy } from 'lucide-react';
 import { computeMatchTitles, type MatchTitleId } from '../../shared/rules';
-import type { RoomState } from '../../shared/types';
+import type { MapId, RoomState } from '../../shared/types';
+import { MapVotePanel, useSecondsLeft } from './hud/MapVote';
 import { FR } from '../i18n/fr';
 import type { UnlockedItem } from '../progression';
 
@@ -13,6 +14,8 @@ interface MatchEndModalProps {
   /** Host: back to the lobby (change room, mode, bots, planes) */
   onBackToLobby: () => void;
   onLeaveToMenu: () => void;
+  /** Public room: vote for the next room */
+  onVoteMap?: (mapId: MapId) => void;
 }
 
 const TITLE_ICONS: Record<MatchTitleId, typeof Trophy> = {
@@ -30,7 +33,9 @@ export function MatchEndModal({
   onPlayAgain,
   onBackToLobby,
   onLeaveToMenu,
+  onVoteMap,
 }: MatchEndModalProps) {
+  const publicVote = !room.settings.isPrivate ? room.mapVote : null;
   const isHost = Boolean(room.players.find((p) => p.id === localPlayerId)?.isHost);
   const top3 = room.scoreboard.slice(0, 3);
   const titles = computeMatchTitles(room.scoreboard);
@@ -161,6 +166,13 @@ export function MatchEndModal({
           </table>
         </div>
 
+        {/* Public room: the next room is voted here, then everyone goes back to the lobby */}
+        {publicVote && onVoteMap && (
+          <div className="mt-4">
+            <MapVotePanel vote={publicVote} localPlayerId={localPlayerId} onVote={onVoteMap} compact />
+          </div>
+        )}
+
         <div className="mt-6 flex flex-wrap justify-end gap-3">
           <button
             type="button"
@@ -169,7 +181,11 @@ export function MatchEndModal({
           >
             {FR.hud.quitToMenu}
           </button>
-          {!isHost && <p className="mr-auto self-center text-sm font-semibold text-slate-500">{FR.hud.hostDecides}</p>}
+          {publicVote ? (
+            <NextMatchIn seconds={publicVote.endsIn} />
+          ) : (
+            !isHost && <p className="mr-auto self-center text-sm font-semibold text-slate-500">{FR.hud.hostDecides}</p>
+          )}
           {isHost && (
             <button
               type="button"
@@ -194,4 +210,11 @@ export function MatchEndModal({
       </div>
     </div>
   );
+}
+
+/** Public room: « Prochaine partie dans 12 s » under the podium. */
+function NextMatchIn({ seconds }: { seconds: number }) {
+  const left = useSecondsLeft(seconds);
+  if (left === null) return null;
+  return <p className="mr-auto self-center text-sm font-extrabold text-emerald-800">⏱️ {FR.lobby.nextMatchIn(left)}</p>;
 }

@@ -154,6 +154,18 @@ export interface RoomState {
   finalBlow?: FinalBlow | null;
   /** « Victoires de la soirée »: matches won in this room since it opened, best pilots first */
   evening?: EveningEntry[];
+  /** Public room: seconds before the match starts by itself (lobby), null otherwise */
+  autoStartIn?: number | null;
+  /** Public room: the vote for the next room (podium, or lobby before the first match) */
+  mapVote?: MapVoteState | null;
+}
+
+/** The vote for the next room of the public room. */
+export interface MapVoteState {
+  options: MapId[];
+  votes: { playerId: string; mapId: MapId }[];
+  /** Seconds left when the state was sent */
+  endsIn: number;
 }
 
 /** A line of the « Victoires de la soirée » board of a room. */
@@ -390,6 +402,8 @@ export interface ClientToServerEvents {
   'room:playAgain': () => void;
   /** Host, after a match: back to the room's lobby (change room, mode, bots, planes) without losing anyone */
   'room:backToLobby': () => void;
+  /** Public room: vote for the next room */
+  'room:voteMap': (mapId: MapId) => void;
   'game:input': (input: PlayerInputState) => void;
   'net:ping': (clientSentAt: number, ack: (clientSentAt: number) => void) => void;
   /** Quick message 0..3 (« Bien joué ! », « Oups ! »…; texts in src/i18n/fr.ts) */

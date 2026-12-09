@@ -372,6 +372,10 @@ export default function App() {
           }}
           onStartMatch={handleStartMatch}
           onLeaveRoom={handleLeaveRoom}
+          onVoteMap={(mapId) => {
+            soundEngine.playUiClick();
+            getSocket().emit('room:voteMap', mapId);
+          }}
         />
       )}
 
@@ -447,6 +451,10 @@ export default function App() {
           newUnlocks={newUnlocks}
           onPlayAgain={handlePlayAgain}
           onBackToLobby={handleBackToLobby}
+          onVoteMap={(mapId) => {
+            soundEngine.playUiClick();
+            getSocket().emit('room:voteMap', mapId);
+          }}
           onLeaveToMenu={handleLeaveRoom}
         />
       )}

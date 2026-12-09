@@ -175,15 +175,18 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
               ⏳ sur son nom, « Reconnexion… » au salon ; tableau « Victoires de la soirée » (server/evening.ts,
               matchWinnerIds dans shared/rules.ts, testés ; humains suivis par leur jeton de session, bots par
               leur nom ; RoomState.evening ; panneau EveningBoard dans le salon) ; PROTOCOL 17
-        - [ ] salon public autonome (lancement tout seul, vote de la pièce suivante)
+        - [x] salon public autonome (server/publicRoom.ts, testé : départ seul 25 s après le premier pilote, 5 s
+              si tous les invités sont prêts, nouvel essai si le départ échoue ; vote pour la pièce parmi 3 au
+              salon avant la 1re partie puis sur le podium 16 s, retour au salon 12 s sans second vote ; égalité
+              tirée au sort ; room:voteMap ; RoomState.autoStartIn / mapVote ; MapVote.tsx) ; PROTOCOL 18
         - [ ] spectateur réalisateur, carnet de vol + défis du jour, photo / clip à télécharger
         - [ ] outils de l'hôte (passer la main, retirer) + « Maître du jeu » (jeton Render MAITRE_DU_JEU_TOKEN)
 
 ➜ REPRENDRE ICI (8/12) : chantier 23 repris, points 4 (nuit, musiques, jingles), 5 (coup de grâce) et 6 (cartes
-  et boss de la Survie), 7 (messages partout, équipe, signaler), 8 (F5, victoires de la soirée) faits. Suite :
-  salon public autonome avec vote, puis la suite de la liste ; le point « Maître du jeu » doit finir par l'explication de la manip Render
+  et boss de la Survie), 7 (messages partout, équipe, signaler), 8 (F5, victoires de la soirée), 9 (salon public
+  autonome + vote) faits. Suite : spectateur réalisateur, carnet de vol + défis, photo/clip, puis la suite ; le point « Maître du jeu » doit finir par l'explication de la manip Render
   (variable MAITRE_DU_JEU_TOKEN).
-  7 pièces, 6 avions, 5 modes + Premier vol ; 194 tests ; PROTOCOL 17.
+  7 pièces, 6 avions, 5 modes + Premier vol ; 198 tests ; PROTOCOL 18.
   Ensuite (demandé le 9/12, dans cet ordre) : décor de Noël (jusqu'au 6/1), « Règles du jour », accessibilité
   (daltoniens, texte plus grand, moins d'effets), 8e pièce « le salon » + klaxons, pouvoir propre à chaque avion
   + nouveaux objets + primes de série / d'aide, modes « Contagion » et « Vole la chaussette ».

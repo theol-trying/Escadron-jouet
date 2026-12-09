@@ -42,6 +42,7 @@ import {
 } from './gameLoop';
 import { DEFAULT_ROOM_SETTINGS, type ServerPlayer, type ServerRoom } from './types';
 import { eveningBoard } from './evening';
+import { castMapVote, publicRoomState, stepPublicRoom } from './publicRoom';
 
 /** A host who drops (reload, short network loss) keeps the role this long (ms) */
 export const HOST_DROP_GRACE_MS = 12000;
@@ -145,6 +146,13 @@ export class RoomManager {
         return;
       }
     }
+
+    // The public room starts its matches and votes for its next room by itself
+    stepPublicRoom(room, now, {
+      startMatch: (r) => this.startMatch(r),
+      returnToLobby: (r) => this.returnToLobby(r),
+      broadcast: (r) => this.broadcastRoomState(r),
+    });
 
     if (room.phase === 'countdown' || room.phase === 'playing' || room.phase === 'round_end') {
       const wasPlaying = room.phase === 'playing';
@@ -288,7 +296,10 @@ export class RoomManager {
       const player = room.players.get(binding.playerId);
       if (!player || !player.isHost || room.phase !== 'lobby') return;
 
-      this.applySettings(room, partial as Partial<RoomSettings>);
+      // Public room: while its pilots vote, the room is theirs to choose
+      const wanted = { ...(partial as Partial<RoomSettings>) };
+      if (room.mapVote) delete wanted.mapId;
+      this.applySettings(room, wanted);
       this.syncBots(room);
       this.broadcastRoomState(room);
     });
@@ -367,6 +378,15 @@ export class RoomManager {
       const player = room.players.get(binding.playerId);
       if (!player || !player.isHost) return;
       this.returnToLobby(room);
+    });
+
+    socket.on('room:voteMap', (mapId) => {
+      if (!this.checkRateLimit(socket.id, 'control')) return;
+      const binding = this.socketToRoom.get(socket.id);
+      if (!binding) return;
+      const room = this.rooms.get(binding.roomCode);
+      if (!room || !room.players.has(binding.playerId)) return;
+      if (castMapVote(room, binding.playerId, mapId)) this.broadcastRoomState(room);
     });
 
     socket.on('chat:quick', (index) => {
@@ -1116,6 +1136,7 @@ export class RoomManager {
       night: room.night,
       finalBlow: room.phase === 'round_end' ? (room.finalBlow ?? null) : null,
       evening: eveningBoard(room),
+      ...publicRoomState(room, Date.now()),
     };
   }
 

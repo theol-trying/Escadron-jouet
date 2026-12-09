@@ -175,6 +175,12 @@ export interface ServerRoom {
   lastElimination?: { victimId: string; killerId: string | null; at: number } | null;
   /** The elimination that ended the round (replayed in slow motion), null otherwise */
   finalBlow?: { victimId: string; killerId: string | null } | null;
+  /** Public room: when the match starts by itself (Date.now ms), while in the lobby */
+  autoStartAt?: number | null;
+  /** Public room: vote for the next room (server/publicRoom.ts) */
+  mapVote?: { options: MapId[]; votes: Map<string, MapId>; endsAt: number } | null;
+  /** Public room: the room was voted on the podium (the lobby waits less and does not vote again) */
+  votedAfterMatch?: boolean;
   /** « Victoires de la soirée »: matches and wins of every pilot seen in the room (server/evening.ts) */
   evening?: Map<string, { name: string; isBot: boolean; wins: number; matches: number }>;
   /** « Survie »: wave in progress (0 before the first) and when the next one comes (room clock), if waiting */

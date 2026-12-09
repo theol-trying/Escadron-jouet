@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Check, Copy, Dices, LogOut, Moon, Plane, Play, Share2, Shield, Sun, Users } from 'lucide-react';
+import { AutoStartBanner, MapVotePanel } from './hud/MapVote';
 import { EveningBoard } from './hud/EveningBoard';
 import { MAP_ORDER, MAPS } from '../../shared/maps/index';
 import { PAINT_PALETTES, PLANE_ARCHETYPES } from '../../shared/planes';
-import type { RoomSettings, RoomState, TeamId } from '../../shared/types';
+import type { RoomSettings, RoomState, TeamId, MapId } from '../../shared/types';
 import { FR } from '../i18n/fr';
 
 interface LobbyViewProps {
@@ -17,6 +18,8 @@ interface LobbyViewProps {
   onOpenHangar: () => void;
   onStartMatch: () => void;
   onLeaveRoom: () => void;
+  /** Public room: vote for the next room */
+  onVoteMap: (mapId: MapId) => void;
 }
 
 export function LobbyView({
@@ -30,6 +33,7 @@ export function LobbyView({
   onOpenHangar,
   onStartMatch,
   onLeaveRoom,
+  onVoteMap,
 }: LobbyViewProps) {
   const [copied, setCopied] = useState(false);
   const localPlayer = room.players.find((p) => p.id === localPlayerId);
@@ -140,6 +144,17 @@ export function LobbyView({
             </button>
           </div>
         </div>
+
+        {/* Public room: it starts by itself, and its pilots vote for the room */}
+        {!room.settings.isPrivate && (room.autoStartIn != null || room.mapVote) && (
+          <div className="flex flex-col gap-2 border-b-2 border-slate-900 bg-emerald-50 px-6 py-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <AutoStartBanner seconds={room.autoStartIn} />
+              <span className="text-xs font-semibold text-slate-600">{FR.lobby.autoStartHint}</span>
+            </div>
+            {room.mapVote && <MapVotePanel vote={room.mapVote} localPlayerId={localPlayer?.id ?? ''} onVote={onVoteMap} compact />}
+          </div>
+        )}
 
         {/* Content Columns */}
         <div className="grid flex-1 gap-6 overflow-y-auto p-6 md:grid-cols-[1.3fr_1fr]">
@@ -294,7 +309,7 @@ export function LobbyView({
                       <button
                         key={mId}
                         type="button"
-                        disabled={!isHost || !m.available}
+                        disabled={!isHost || !m.available || Boolean(room.mapVote)}
                         onClick={() => onUpdateSettings({ mapId: mId })}
                         className={`toy-btn flex flex-col items-center rounded-xl px-2 py-2 text-xs font-bold ${
                           selected
