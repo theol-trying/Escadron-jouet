@@ -179,7 +179,11 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
               si tous les invités sont prêts, nouvel essai si le départ échoue ; vote pour la pièce parmi 3 au
               salon avant la 1re partie puis sur le podium 16 s, retour au salon 12 s sans second vote ; égalité
               tirée au sort ; room:voteMap ; RoomState.autoStartIn / mapVote ; MapVote.tsx) ; PROTOCOL 18
-        - [ ] spectateur réalisateur, carnet de vol + défis du jour, photo / clip à télécharger
+        - [x] spectateur réalisateur (src/engine/director.ts, testé : intérêt = action récente + duel proche +
+              coque basse ; tenu 4 s à 14 s, coupe vers le vainqueur si le pilote tombe, angle changé toutes les
+              4,5 s : poursuite / côté / haut / face via cameraRig.directorShot) ; V ou ← → pour choisir soi-même,
+              V pour rendre la main ; vote du podium remonté au-dessus du détail
+        - [ ] carnet de vol + défis du jour, photo / clip à télécharger
         - [ ] outils de l'hôte (passer la main, retirer) + « Maître du jeu » (jeton Render MAITRE_DU_JEU_TOKEN)
 
 ➜ REPRENDRE ICI (8/12) : chantier 23 repris, points 4 (nuit, musiques, jingles), 5 (coup de grâce) et 6 (cartes

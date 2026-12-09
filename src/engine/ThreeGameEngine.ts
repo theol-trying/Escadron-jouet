@@ -19,6 +19,7 @@ import type {
   SnapshotPlane,
 } from '../../shared/types';
 import { SIGNAL_SHOW_MS, SPLASH_TARGET } from '../../shared/types';
+import { Director, type DirectorCandidate, type DirectorShot } from './director';
 import { navLightGlows, strobePhase } from './navLights';
 import { music } from '../audio/music';
 import { soundEngine } from '../audio/soundEngine';
@@ -257,6 +258,14 @@ export class ThreeGameEngine {
   /** « Signaler un ennemi »: opponents pointed at by the team, until when (performance.now) */
   private readonly signals = new Map<string, number>();
   private spectatorIndex = 0;
+  /** Out of the round: the « réalisateur » picks the pilot and the angle, or we choose (← →) */
+  private spectatorMode: 'director' | 'follow' = 'director';
+  private readonly director = new Director();
+  private directorShotNow: DirectorShot = 'chase';
+  private directorTargetId: string | null = null;
+  /** When each plane last hit someone or got hit (performance.now), and who last hit it, for the director */
+  private readonly lastActionAt = new Map<string, number>();
+  private readonly lastHitBy = new Map<string, string>();
   private currentSpectatingName = '';
   private destroyedColliderIds = new Set<string>();
   private knownDestroyedProps = new Set<string>();
@@ -815,6 +824,9 @@ export class ThreeGameEngine {
     this.replay = null;
     this.deathAt.clear();
     this.signals.clear();
+    this.lastActionAt.clear();
+    this.lastHitBy.clear();
+    this.director.reset();
     this.lastAttacker = null;
   }
 
@@ -891,6 +903,31 @@ export class ThreeGameEngine {
     return best;
   }
 
+  /** What the director knows of each plane still flying: health, closest opponent, last action. */
+  private directorCandidates(planes: readonly ActivePlaneVisual[], now: number): DirectorCandidate[] {
+    const out: DirectorCandidate[] = [];
+    for (const pv of planes) {
+      if (pv.id === this.localPlayerId) continue;
+      const data = pv.buffer[pv.buffer.length - 1]?.data;
+      if (!data) continue;
+      let nearest = Infinity;
+      for (const other of planes) {
+        if (other === pv) continue;
+        const od = other.buffer[other.buffer.length - 1]?.data;
+        if (!od || (data.team !== 'none' && od.team === data.team)) continue;
+        nearest = Math.min(nearest, pv.interpPos.distanceTo(other.interpPos));
+      }
+      const at = this.lastActionAt.get(pv.id);
+      out.push({
+        id: pv.id,
+        hpRatio: data.hp / Math.max(1, this.roomPlayersMeta.get(pv.id)?.maxHp ?? 100),
+        nearestFoeDist: nearest,
+        sinceAction: at === undefined ? Infinity : (now - at) / 1000,
+      });
+    }
+    return out;
+  }
+
   /** « Survie »: health of the giant bumblebee while it flies (for its bar at the top of the screen). */
   private bossHealth(): { hp: number; maxHp: number } | null {
     for (const [id, meta] of this.roomPlayersMeta) {
@@ -940,7 +977,39 @@ export class ThreeGameEngine {
   public cycleSpectator(dir: -1 | 1): void {
     // Q/D also steer: only switch the watched pilot when the local plane is out of the round
     if (this.localSim?.alive) return;
+    if (this.spectatorMode === 'director') {
+      // Taking over: start from the pilot the director was showing
+      this.spectatorMode = 'follow';
+      const ids = this.livingIds();
+      const at = this.directorTargetId ? ids.indexOf(this.directorTargetId) : -1;
+      if (at >= 0) {
+        this.spectatorIndex = at;
+        return;
+      }
+    }
     this.spectatorIndex += dir;
+  }
+
+  /** Out of the round: « réalisateur » ↔ chosen pilot (the camera key). Returns false in flight. */
+  public toggleSpectatorMode(): boolean {
+    if (this.mode !== 'playing' || this.localSim?.alive !== false) return false;
+    this.spectatorMode = this.spectatorMode === 'director' ? 'follow' : 'director';
+    if (this.spectatorMode === 'director') this.director.reset();
+    this.cameraRig.snapNextFrame();
+    return true;
+  }
+
+  public isDirectorActive(): boolean {
+    return this.spectatorMode === 'director';
+  }
+
+  /** Planes still flying, in the order the spectator cycles through them. */
+  private livingIds(): string[] {
+    const ids: string[] = [];
+    for (const pv of this.planeVisuals.values()) {
+      if (pv.id !== this.localPlayerId && pv.buffer[pv.buffer.length - 1]?.data.alive) ids.push(pv.id);
+    }
+    return ids;
   }
 
   public ingestSnapshot(snapshot: SnapshotPayload): void {
@@ -1089,6 +1158,14 @@ export class ThreeGameEngine {
       return;
     }
     const involvesMe = ev.targetId === this.localPlayerId || ev.attackerId === this.localPlayerId;
+    if (ev.damage > 0 || ev.fatal) {
+      const t = performance.now();
+      this.lastActionAt.set(ev.targetId, t);
+      if (ev.attackerId) {
+        this.lastActionAt.set(ev.attackerId, t);
+        if (ev.attackerId !== ev.targetId) this.lastHitBy.set(ev.targetId, ev.attackerId);
+      }
+    }
     // When a plane goes down (for the « coup de grâce » of the round)
     if (ev.fatal && this.planeVisuals.has(ev.targetId)) this.deathAt.set(ev.targetId, performance.now());
     // Hit feedback for the HUD: our hits (marker on the crosshair), hits on us (from which side)
@@ -1709,8 +1786,25 @@ export class ThreeGameEngine {
       isBoosting = (this.inputState.boost && this.localSim.boost > 2) || this.localSim.turboTimer > 0;
       this.currentSpectatingName = '';
     } else if (livingPlanes.length > 0) {
-      const idx = ((this.spectatorIndex % livingPlanes.length) + livingPlanes.length) % livingPlanes.length;
-      const spec = livingPlanes[idx];
+      let spec: ActivePlaneVisual | undefined;
+      if (this.spectatorMode === 'director' && this.mode === 'playing') {
+        // « Réalisateur »: the most interesting pilot, and the angle to show it from
+        // (the pilot shown falls: cut to the one who shot it down)
+        const pick = this.director.update(
+          this.directorCandidates(livingPlanes, now),
+          this.elapsedTime,
+          this.directorTargetId ? (this.lastHitBy.get(this.directorTargetId) ?? null) : null
+        );
+        spec = livingPlanes.find((p) => p.id === pick.targetId);
+        if (pick.targetId !== this.directorTargetId || pick.shot !== this.directorShotNow) this.cameraRig.snapNextFrame();
+        this.directorTargetId = pick.targetId;
+        this.directorShotNow = pick.shot;
+      }
+      if (!spec) {
+        const idx = ((this.spectatorIndex % livingPlanes.length) + livingPlanes.length) % livingPlanes.length;
+        spec = livingPlanes[idx];
+        this.directorShotNow = 'chase';
+      }
       focusPos = spec.interpPos;
       focusQuat = spec.interpQuat;
       this.currentSpectatingName = this.roomPlayersMeta.get(spec.id)?.nickname ?? '';
@@ -1802,7 +1896,19 @@ export class ThreeGameEngine {
     if (focusPos && focusQuat && cockpitActive) {
       this.cameraRig.cockpit(focusPos, focusQuat, this.localCosmetics.planeId, isBoosting, dt);
     } else if (focusPos && focusQuat) {
-      this.cameraRig.chase(focusPos, focusQuat, isBoosting, dt, this.mapHandles.cameraColliders, this.currentMap.hardBounds);
+      const directing = !replay && this.spectatorMode === 'director' && focusPos !== localVisual?.interpPos;
+      if (directing && this.directorShotNow !== 'chase') {
+        this.cameraRig.directorShot(
+          this.directorShotNow,
+          focusPos,
+          focusQuat,
+          dt,
+          this.mapHandles.cameraColliders,
+          this.currentMap.hardBounds
+        );
+      } else {
+        this.cameraRig.chase(focusPos, focusQuat, isBoosting, dt, this.mapHandles.cameraColliders, this.currentMap.hardBounds);
+      }
     }
 
     // 3D sound: the listener is the camera (works in chase, cockpit and spectator views)
@@ -1850,6 +1956,7 @@ export class ThreeGameEngine {
       outOfBounds: sim?.outOfBoundsTimer ?? 0,
       alive: sim?.alive ?? false,
       spectatingName: this.currentSpectatingName,
+      spectatingDirector: this.spectatorMode === 'director',
       roundTimer: this.latestSnapshot?.roundTimer ?? 240,
       secondaryPowerUp: sim?.secondaryPowerUp ?? null,
       secondaryUses: sim?.secondaryUses ?? 0,

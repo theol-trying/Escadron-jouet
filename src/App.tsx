@@ -411,6 +411,7 @@ export default function App() {
           onQuitToMenu={handleLeaveRoom}
           onSpectatorCycle={(dir) => engineRef.current?.cycleSpectator(dir)}
           replayKeyLabel={keysLabel(gameplaySettings.keyBindings.replay.slice(0, 1))}
+          cameraKeyLabel={keysLabel(gameplaySettings.keyBindings.camera.slice(0, 1))}
           onToggleReplay={() => engineRef.current?.toggleReplay()}
           onPickUpgrade={(index) => getSocket().emit('survival:pick', index)}
         />

@@ -38,6 +38,8 @@ interface HudOverlayProps {
   onSpectatorCycle: (dir: -1 | 1) => void;
   /** « Revoir l'action »: key name (as set by the player) and the toggle */
   replayKeyLabel: string;
+  /** Camera key name (out of the round: « réalisateur » ↔ chosen pilot) */
+  cameraKeyLabel: string;
   onToggleReplay: () => void;
   /** « Survie »: the improvement card chosen between two waves */
   onPickUpgrade: (index: number) => void;
@@ -62,6 +64,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
     onQuitToMenu,
     onSpectatorCycle,
     replayKeyLabel,
+    cameraKeyLabel,
     onToggleReplay,
     onPickUpgrade,
   },
@@ -91,6 +94,8 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
   const spectatorBarRef = useRef<HTMLDivElement>(null);
   const touchWrapRef = useRef<HTMLDivElement>(null);
   const spectatorNameRef = useRef<HTMLSpanElement>(null);
+  const spectatorModeRef = useRef<HTMLDivElement>(null);
+  const spectatorHintRef = useRef<HTMLDivElement>(null);
   const minimapCanvasRef = useRef<HTMLCanvasElement>(null);
   const labelsContainerRef = useRef<HTMLDivElement>(null);
   const secondarySlotRef = useRef<HTMLDivElement>(null);
@@ -308,6 +313,13 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
         if (spectating) {
           spectatorBarRef.current.style.display = 'flex';
           spectatorNameRef.current.textContent = data.spectatingName || '—';
+          if (spectatorModeRef.current && spectatorHintRef.current) {
+            const key = cameraKeyLabel;
+            spectatorModeRef.current.textContent = data.spectatingDirector ? FR.hud.spectatorDirector : FR.hud.spectatorMode;
+            spectatorHintRef.current.textContent = data.spectatingDirector
+              ? FR.hud.spectatorDirectorHint(key)
+              : FR.hud.spectatorFollowHint(key);
+          }
         } else {
           spectatorBarRef.current.style.display = 'none';
         }
@@ -711,7 +723,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
           e.currentTarget.blur();
           onToggleReplay();
         }}
-        className="toy-btn pointer-events-auto fixed bottom-28 left-1/2 hidden -translate-x-1/2 items-center gap-2 rounded-xl bg-amber-300 px-3.5 py-1.5 text-xs font-extrabold text-slate-950"
+        className="toy-btn pointer-events-auto fixed bottom-36 left-1/2 hidden -translate-x-1/2 items-center gap-2 rounded-xl bg-amber-300 px-3.5 py-1.5 text-xs font-extrabold text-slate-950"
       >
         <span className="font-mono-num rounded border-2 border-slate-900 bg-white px-1.5">{replayKeyLabel}</span>
         {FR.hud.replayPrompt}
@@ -839,12 +851,13 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
           <ChevronLeft className="h-4 w-4" />
         </button>
         <div className="text-center">
-          <div className="text-[11px] font-bold uppercase text-amber-300">
+          <div ref={spectatorModeRef} className="text-[11px] font-bold uppercase text-amber-300">
             {FR.hud.spectatorMode}
           </div>
           <div className="text-sm font-extrabold">
             {FR.hud.spectating} <span ref={spectatorNameRef}>—</span>
           </div>
+          <div ref={spectatorHintRef} className="text-[10px] font-semibold text-sky-200" />
           <div className="text-[10px] font-semibold text-slate-300">{FR.hud.spectatorNextRound}</div>
         </div>
         <button

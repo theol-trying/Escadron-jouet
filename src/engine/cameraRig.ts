@@ -265,4 +265,74 @@ export class CameraRig {
     // Wide FOV that widens further on boost
     this.flightFov(boosting ? 84 : 70, boosting, dt);
   }
+
+  /**
+   * Spectator « réalisateur »: the other angles than the chase view — from the side, from above
+   * and behind, or ahead of the nose looking back at the plane. Each cut snaps (snapNextFrame), then
+   * the camera glides with the plane; it never goes through furniture nor out of the room.
+   */
+  public directorShot(
+    shot: 'side' | 'high' | 'front',
+    focusPos: THREE.Vector3,
+    focusQuat: THREE.Quaternion,
+    dt: number,
+    colliders: THREE.Object3D[],
+    hb: MapDefinition['hardBounds']
+  ): void {
+    const want = this._v1;
+    if (shot === 'side') want.set(24, 3, 5).applyQuaternion(focusQuat).add(focusPos);
+    else if (shot === 'front') want.set(0, 3.5, -30).applyQuaternion(focusQuat).add(focusPos);
+    else {
+      want.set(0, 0, 20).applyQuaternion(focusQuat);
+      want.y = 0;
+      want.setLength(20).add(focusPos);
+      want.y += 36;
+    }
+    this.keepClear(focusPos, want, colliders, hb);
+    // Look a little ahead of the plane so it flies into the picture
+    this._v2.set(0, 0, shot === 'front' ? -2 : -10).applyQuaternion(focusQuat).add(focusPos);
+    if (this.snapNext) {
+      this.camPos.copy(want);
+      this.camTarget.copy(this._v2);
+      this.snapNext = false;
+    } else {
+      const damp = 1 - Math.exp(-5 * dt);
+      this.camPos.lerp(want, damp);
+      this.camTarget.lerp(this._v2, 1 - Math.exp(-9 * dt));
+    }
+    this.tilt = 0;
+    this.hasPrevFwd = false;
+    this.camera.position.copy(this.camPos);
+    this.camera.lookAt(this.camTarget);
+    this.applyShake(dt, 1);
+    this.flightFov(shot === 'high' ? 58 : 64, false, dt);
+  }
+
+  /** Moves `pos` so the plane at `focusPos` stays visible: in front of furniture, inside the room. */
+  private keepClear(
+    focusPos: THREE.Vector3,
+    pos: THREE.Vector3,
+    colliders: THREE.Object3D[],
+    hb: MapDefinition['hardBounds']
+  ): void {
+    const dir = this._v3.subVectors(pos, focusPos);
+    const dist = dir.length();
+    if (dist > 0.1) {
+      dir.divideScalar(dist);
+      this._raycaster.set(focusPos, dir);
+      this._raycaster.far = dist;
+      const hit = this._raycaster.intersectObjects(colliders, false).find((h) => {
+        let cur: THREE.Object3D | null = h.object;
+        while (cur) {
+          if (!cur.visible) return false;
+          cur = cur.parent;
+        }
+        return true;
+      });
+      if (hit && hit.distance < dist) pos.copy(focusPos).addScaledVector(dir, Math.max(10, hit.distance - 2.2));
+    }
+    pos.x = Math.max(hb.minX + 6, Math.min(hb.maxX - 6, pos.x));
+    pos.y = Math.max(hb.minY + 2, Math.min(hb.maxY - 2, pos.y));
+    pos.z = Math.max(hb.minZ + 5, Math.min(hb.maxZ - 5, pos.z));
+  }
 }

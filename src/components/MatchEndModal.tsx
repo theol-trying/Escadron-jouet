@@ -100,6 +100,14 @@ export function MatchEndModal({
           })}
         </div>
 
+        {/* Public room: the next room is voted here (time-limited, so near the top), then everyone goes
+            back to the lobby */}
+        {publicVote && onVoteMap && (
+          <div className="mt-4">
+            <MapVotePanel vote={publicVote} localPlayerId={localPlayerId} onVote={onVoteMap} compact />
+          </div>
+        )}
+
         {newUnlocks.length > 0 && (
           <div className="mt-4 rounded-xl border-2 border-emerald-700 bg-emerald-100 px-4 py-2.5 text-center text-sm font-bold text-emerald-900">
             {FR.hangar.newUnlocks} {newUnlocks.map((u) => u.nameFr).join(', ')} !
@@ -165,13 +173,6 @@ export function MatchEndModal({
             </tbody>
           </table>
         </div>
-
-        {/* Public room: the next room is voted here, then everyone goes back to the lobby */}
-        {publicVote && onVoteMap && (
-          <div className="mt-4">
-            <MapVotePanel vote={publicVote} localPlayerId={localPlayerId} onVote={onVoteMap} compact />
-          </div>
-        )}
 
         <div className="mt-6 flex flex-wrap justify-end gap-3">
           <button

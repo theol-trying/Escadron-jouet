@@ -54,6 +54,8 @@ export interface HudFrameData {
   outOfBounds: number;
   alive: boolean;
   spectatingName: string;
+  /** Out of the round, the « réalisateur » chooses the pilot and the angle */
+  spectatingDirector: boolean;
   roundTimer: number;
   secondaryPowerUp: PowerUpId | null;
   secondaryUses: number;

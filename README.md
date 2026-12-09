@@ -110,6 +110,11 @@ le départ, une manche gagnée ou perdue, la fin du match, les vagues de la Surv
   5 secondes pour toute l’équipe (nom visible de loin, flèche jaune au bord de l’écran), avec un petit bip.
 - **Revoir l’action** (touche **R** une fois abattu) : rediffusion des 5 secondes avant la chute, caméra derrière celui
   qui t’a abattu ; **R** pour revenir au direct.
+- **Spectateur « réalisateur »** : une fois hors de la manche (ou en attendant de réapparaître), la caméra choisit
+  toute seule le pilote le plus intéressant (un duel serré, un avion qui vient de toucher ou d’être touché, un autre à
+  bout de coque), le garde au moins 4 secondes, passe à son vainqueur s’il tombe et change d’angle toutes les
+  4,5 secondes (derrière, de côté, d’en haut, de face). **V** (touche caméra) ou **←** / **→** pour choisir soi-même
+  le pilote suivi, **V** pour rendre la main au réalisateur.
 - **Coup de grâce** : quand une manche se gagne en abattant le dernier adversaire, tout le monde revoit ce dernier
   tir au ralenti (de plus en plus lent autour de l’impact), caméra derrière le tireur, avant la manche suivante ;
   **R** pour passer.
@@ -176,6 +181,7 @@ Le **mode de contrôle** se choisit dans *Paramètres* ou dans la fenêtre *Comm
 | Messages rapides (à tous / à l’équipe) | **1 à 4** / **5 à 8** | **1 à 4** / **5 à 8** |
 | Signaler l’ennemi visé | **F** | **F** |
 | Revoir l’action (une fois abattu) | **R** | **R** |
+| Spectateur : réalisateur ou pilote choisi | **V** | **V** |
 
 **Toutes les touches se changent** dans la fenêtre *Commandes* : clic sur une action puis sur la nouvelle touche (une
 touche déjà prise est échangée, Échap annule, « Touches par défaut » remet tout). Les noms affichés sont ceux de ton

@@ -165,6 +165,8 @@ export function useFlightInput(deps: FlightInputDeps): void {
 
       if (keys.camera.includes(e.code) && !e.repeat) {
         e.preventDefault();
+        // Out of the round: « réalisateur » or the pilot we choose
+        if (engineRef.current?.toggleSpectatorMode()) return;
         setGameplaySettings((prev) => ({
           ...prev,
           cameraView: prev.cameraView === 'cockpit' ? 'chase' : 'cockpit',
