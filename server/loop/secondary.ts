@@ -1,4 +1,5 @@
 import type { MapDefinition } from '../../shared/maps/types';
+import { MOON_GRAVITY, planeHitboxRadius } from '../../shared/dayRules';
 import { PLANE_ARCHETYPES } from '../../shared/planes';
 import { canDamageTarget } from '../../shared/rules';
 import type { ServerPlayer, ServerRoom } from '../types';
@@ -24,6 +25,8 @@ export function stepSecondaryProjectiles(
   callbacks: LoopCallbacks
 ): void {
   // Furniture, plus what moves this tick (mobile, toy train, the event cat and its paw)
+  // (« Gravité lunaire »: the bombs fall slowly)
+  const gravity = room.dayRule === 'moon' ? MOON_GRAVITY : 1;
   const moving =
     room.secondaryProjectiles.length > 0 ? [...getMoverColliders(map, room.elapsedTime), ...getEventColliders(map, room.elapsedTime)] : [];
   for (let i = room.secondaryProjectiles.length - 1; i >= 0; i--) {
@@ -74,9 +77,9 @@ export function stepSecondaryProjectiles(
         sp.vz = (sp.vz / nLen) * curSpeed;
       }
     } else if (sp.kind === 'water_bomb') {
-      sp.vy -= 85 * dt;
+      sp.vy -= 85 * gravity * dt;
     } else if (sp.kind === 'heavy_bomb') {
-      sp.vy -= HEAVY_BOMB.gravity * dt;
+      sp.vy -= HEAVY_BOMB.gravity * gravity * dt;
     } else if (sp.kind === 'glue_mine') {
       sp.vx *= 0.94;
       sp.vy *= 0.94;
@@ -133,7 +136,7 @@ export function stepSecondaryProjectiles(
         ) {
           continue;
         }
-        const hitR = PLANE_ARCHETYPES[target.cosmetics.planeId].hitboxRadius + sp.radius;
+        const hitR = planeHitboxRadius(target.cosmetics.planeId, room.dayRule) + sp.radius;
         if (
           segmentIntersectsSphere(
             prevX,

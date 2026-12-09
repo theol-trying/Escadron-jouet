@@ -1,3 +1,4 @@
+import { FANS_MAX_PUSH, FANS_MAX_RANGE, MINI_PLANE_SCALE, MOON_DIVE, MOON_FLOAT, MOON_BUMP } from './dayRules';
 import { getEventColliders, getEventPush, getWindGate, hash01 } from './roomEvents';
 import { colliderGone, getMoverColliders } from './maps/movers';
 import type { HazardZoneConfig, MapCollider, MapDefinition } from './maps/types';
@@ -340,6 +341,8 @@ export function stepPlanePhysics(
   } else {
     state.boost = Math.min(100, state.boost + 18 * dt);
   }
+  // « Turbo infini » (règle du jour)
+  if (map.infiniteTurbo) state.boost = 100;
 
   const throttle = clamp(input.throttle, -1, 1);
   let targetSpeed = archetype.cruiseSpeed;
@@ -440,6 +443,12 @@ export function stepPlanePhysics(
     ny += aimY * archetype.hover.climbRate * (glued ? 0.6 : 1) * dt;
   }
 
+  // « Gravité lunaire » (règle du jour): the planes float up a little and dive slowly
+  if (map.moonGravity) {
+    if (ny < state.y) ny = state.y + (ny - state.y) * MOON_DIVE;
+    ny += MOON_FLOAT * dt;
+  }
+
   // Barrel roll lateral dodge burst
   if (state.barrelRollTimer > 0) {
     const right = rotateVecByQuat(1, 0, 0, qx, qy, qz, qw);
@@ -450,13 +459,16 @@ export function stepPlanePhysics(
   }
 
   // Dynamic wind zones (e.g., oscillating desk fan or spinning lawn sprinkler; garage gusts follow its door)
-  const windGate = map.windZones.length > 0 ? getWindGate(map, elapsedTime) : 1;
+  // (« Ventilateurs à fond »: always on, twice as hard, further)
+  const windGate = map.fansMax ? FANS_MAX_PUSH : map.windZones.length > 0 ? getWindGate(map, elapsedTime) : 1;
+  const windRange = map.fansMax ? FANS_MAX_RANGE : 1;
   for (const wz of map.windZones) {
     const dx = nx - wz.originX;
     const dy = ny - wz.originY;
     const dz = nz - wz.originZ;
     const dist = Math.hypot(dx, dy, dz);
-    if (dist > 2 && dist < wz.range) {
+    const range = wz.range * windRange;
+    if (dist > 2 && dist < range) {
       const fanYaw = getFanYawAtTime(
         wz.baseYaw,
         wz.sweepAmplitude,
@@ -468,7 +480,7 @@ export function stepPlanePhysics(
       const dirZ = -Math.cos(fanYaw);
       const dot = (dx * dirX + dz * dirZ) / dist;
       if (dot > Math.cos(wz.coneHalfAngle) && Math.abs(dy) < (wz.verticalHalfExtent ?? 35)) {
-        const falloff = 1 - dist / wz.range;
+        const falloff = 1 - dist / range;
         nx += dirX * wz.pushStrength * windGate * falloff * dt;
         nz += dirZ * wz.pushStrength * windGate * falloff * dt;
       }
@@ -493,7 +505,7 @@ export function stepPlanePhysics(
   }
 
   // Collisions against map colliders
-  const r = archetype.hitboxRadius;
+  const r = archetype.hitboxRadius * (map.miniPlanes ? MINI_PLANE_SCALE : 1);
   // Plus what moves in the room right now: the event cat, the mobile, the toy train…
   const eventColliders = getEventColliders(map, elapsedTime);
   const moverColliders = getMoverColliders(map, elapsedTime);
@@ -537,7 +549,8 @@ export function stepPlanePhysics(
 
       if (state.collideCooldown <= 0 && state.invulnTimer <= 0) {
         const dmg = col.damageOnHit ?? Math.round(clamp((state.speed / archetype.maxSpeed) * 14, 6, 16));
-        result.collisionDamage = dmg;
+        // (« Gravité lunaire »: soft bumps, except into what is deadly)
+        result.collisionDamage = map.moonGravity && col.damageOnHit === undefined ? Math.max(1, Math.round(dmg * MOON_BUMP)) : dmg;
         state.collideCooldown = 0.55;
       }
       break;

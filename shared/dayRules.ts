@@ -1,6 +1,7 @@
 import type { MapDefinition } from './maps/types';
 import { canShoot, isTutorial } from './objectives';
-import type { GameModeId } from './types';
+import { PLANE_ARCHETYPES, PLANE_ORDER } from './planes';
+import type { GameModeId, PlaneId } from './types';
 
 /**
  * « Règles du jour »: variants of the match chosen by the host in the lobby.
@@ -10,15 +11,47 @@ import type { GameModeId } from './types';
  *   which reload by themselves;
  * - dark: « Nuit noire » — the lights stay off (only the planes' lights and the room's glow remain);
  * - crazy_cat: « Chat en folie » — the cat crosses the room all the time, one way then the other;
+ * - moon: « Gravité lunaire » — the planes float: they rise a little by themselves, dive slowly, bump
+ *   into the furniture softly, and the bombs fall slowly;
+ * - mini: « Mini-avions » — every plane is half its size (targets twice as small);
+ * - infinite_turbo: « Turbo infini » — the turbo never runs out;
+ * - random_plane: « Avion surprise » — a plane drawn at random at each life;
+ * - fans_max: « Ventilateurs à fond » — every fan, sprinkler and draught blows twice as hard, all the time;
+ * - magnets: « Tout le monde a l'aimant » — every plane pulls the enemies and the items around it;
  * - surprise: one of the rules above, drawn at each round.
  * The rule in force is resolved by the server at the match start and at each round (RoomState.dayRule).
  */
-export type DayRuleId = 'none' | 'glass' | 'item_rain' | 'missiles' | 'dark' | 'crazy_cat' | 'surprise';
+export type DayRuleId =
+  | 'none'
+  | 'glass'
+  | 'item_rain'
+  | 'missiles'
+  | 'dark'
+  | 'crazy_cat'
+  | 'moon'
+  | 'mini'
+  | 'infinite_turbo'
+  | 'random_plane'
+  | 'fans_max'
+  | 'magnets'
+  | 'surprise';
 /** A rule actually in force during a round (« surprise » is resolved to one of these). */
 export type ActiveDayRule = Exclude<DayRuleId, 'none' | 'surprise'>;
 
-export const DAY_RULE_ORDER: readonly DayRuleId[] = ['none', 'glass', 'item_rain', 'missiles', 'dark', 'crazy_cat', 'surprise'];
-export const ACTIVE_DAY_RULES: readonly ActiveDayRule[] = ['glass', 'item_rain', 'missiles', 'dark', 'crazy_cat'];
+export const ACTIVE_DAY_RULES: readonly ActiveDayRule[] = [
+  'glass',
+  'item_rain',
+  'missiles',
+  'dark',
+  'crazy_cat',
+  'moon',
+  'mini',
+  'infinite_turbo',
+  'random_plane',
+  'fans_max',
+  'magnets',
+];
+export const DAY_RULE_ORDER: readonly DayRuleId[] = ['none', ...ACTIVE_DAY_RULES, 'surprise'];
 
 export function isDayRuleId(value: unknown): value is DayRuleId {
   return typeof value === 'string' && (DAY_RULE_ORDER as readonly string[]).includes(value);
@@ -40,11 +73,36 @@ export const MISSILES_MAX = 3;
 export const MISSILES_REFILL_SECONDS = 2.6;
 /** « Nuit noire »: share of the light left in the room. */
 export const DARK_RULE_LIGHT = 0.42;
+/** « Mini-avions »: size of the planes (their hitbox and their look) */
+export const MINI_PLANE_SCALE = 0.5;
+/** « Gravité lunaire »: the planes rise by themselves this fast (units / s), dive this much slower… */
+export const MOON_FLOAT = 7;
+export const MOON_DIVE = 0.6;
+/** …bump into the furniture this much softer, and the bombs fall this much slower */
+export const MOON_BUMP = 0.35;
+export const MOON_GRAVITY = 0.3;
+/** « Ventilateurs à fond »: the wind blows this much harder, this much further */
+export const FANS_MAX_PUSH = 2.2;
+export const FANS_MAX_RANGE = 1.35;
+
+/** Hitbox of a plane under the rule in force (« Mini-avions » halves it). */
+export function planeHitboxRadius(planeId: PlaneId, rule: ActiveDayRule | null | undefined): number {
+  const r = (PLANE_ARCHETYPES[planeId] ?? PLANE_ARCHETYPES.plastic_jet).hitboxRadius;
+  return rule === 'mini' ? r * MINI_PLANE_SCALE : r;
+}
+
+/** « Avion surprise »: a plane of the hangar drawn at random (another one than `current` when possible). */
+export function surprisePlane(current: PlaneId, draw: () => number = Math.random): PlaneId {
+  const pool = PLANE_ORDER.filter((p) => p !== current);
+  return pool[Math.min(pool.length - 1, Math.floor(draw() * pool.length))] ?? current;
+}
 
 /** Can this rule be played in this mode? (no missiles where nobody shoots, nothing in the first flight) */
 export function dayRuleFits(rule: ActiveDayRule, mode: GameModeId): boolean {
   if (isTutorial(mode)) return false;
-  if (rule === 'missiles') return canShoot(mode);
+  if (rule === 'missiles' || rule === 'magnets') return canShoot(mode);
+  // (the flies of « Contagion » and the waves of « Survie » keep their own planes)
+  if (rule === 'random_plane') return mode !== 'contagion' && mode !== 'survival';
   return true;
 }
 
@@ -66,18 +124,44 @@ export function resolveDayRule(
   return pool[Math.min(pool.length - 1, Math.floor(draw() * pool.length))];
 }
 
-const crazyCatMaps = new WeakMap<MapDefinition, MapDefinition>();
+const ruleMaps = new WeakMap<MapDefinition, Map<ActiveDayRule, MapDefinition>>();
+
+/** Flags a rule puts on the room (read by the flight physics and the room events) */
+function ruleFlags(map: MapDefinition, rule: ActiveDayRule): Partial<MapDefinition> | null {
+  switch (rule) {
+    case 'crazy_cat':
+      return map.catPath ? { crazyCat: true } : null;
+    case 'moon':
+      return { moonGravity: true };
+    case 'mini':
+      return { miniPlanes: true };
+    case 'infinite_turbo':
+      return { infiniteTurbo: true };
+    case 'fans_max':
+      return map.windZones.length > 0 ? { fansMax: true } : null;
+    default:
+      return null;
+  }
+}
 
 /**
- * The room as the rule plays it: with « chat en folie » the same room flagged `crazyCat` (the room
- * events read it, see shared/roomEvents.ts), otherwise the room itself. Cached, so the identity is stable.
+ * The room as the rule plays it: the same room with the rule's flags (`crazyCat` read by the room
+ * events, `moonGravity`, `miniPlanes`, `infiniteTurbo`, `fansMax` read by the flight physics on the
+ * server and in the client's prediction), otherwise the room itself. Cached, so the identity is stable.
  */
 export function mapForDayRule(map: MapDefinition, rule: ActiveDayRule | null | undefined): MapDefinition {
-  if (rule !== 'crazy_cat' || !map.catPath) return map;
-  let variant = crazyCatMaps.get(map);
+  if (!rule) return map;
+  const flags = ruleFlags(map, rule);
+  if (!flags) return map;
+  let variants = ruleMaps.get(map);
+  if (!variants) {
+    variants = new Map();
+    ruleMaps.set(map, variants);
+  }
+  let variant = variants.get(rule);
   if (!variant) {
-    variant = { ...map, crazyCat: true };
-    crazyCatMaps.set(map, variant);
+    variant = { ...map, ...flags };
+    variants.set(rule, variant);
   }
   return variant;
 }

@@ -1,5 +1,6 @@
 import { computeLagCompensationMs, MAX_LAG_COMPENSATION_MS } from '../../shared/constants';
 import type { MapDefinition } from '../../shared/maps/types';
+import { planeHitboxRadius } from '../../shared/dayRules';
 import { PLANE_ARCHETYPES } from '../../shared/planes';
 import { canDamageTarget } from '../../shared/rules';
 import type { RewindFrame, ServerPlayer, ServerRoom } from '../types';
@@ -43,7 +44,7 @@ export function recordRewindFrame(room: ServerRoom, allPlayers: ServerPlayer[], 
       x: p.sim.x,
       y: p.sim.y,
       z: p.sim.z,
-      radius: PLANE_ARCHETYPES[p.cosmetics.planeId].hitboxRadius + 1.4,
+      radius: planeHitboxRadius(p.cosmetics.planeId, room.dayRule) + 1.4,
       alive: p.sim.alive,
     });
   }
@@ -141,7 +142,7 @@ export function stepProjectiles(
       const tz = rewoundPos && rewoundPos.alive ? rewoundPos.z : target.sim.z;
       const radius =
         // A little forgiving: pellets that graze the plane count
-        PLANE_ARCHETYPES[target.cosmetics.planeId].hitboxRadius + (proj.heavy ? 2.8 : 2.2);
+        planeHitboxRadius(target.cosmetics.planeId, room.dayRule) + (proj.heavy ? 2.8 : 2.2);
 
       if (segmentIntersectsSphere(prevX, prevY, prevZ, proj.x, proj.y, proj.z, tx, ty, tz, radius)) {
         hitPlayer = target;

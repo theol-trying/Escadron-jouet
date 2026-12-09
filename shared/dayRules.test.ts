@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTIVE_DAY_RULES, DAY_RULE_ORDER, isDayRuleId, mapForDayRule, resolveDayRule } from './dayRules';
+import {
+  ACTIVE_DAY_RULES,
+  DAY_RULE_ORDER,
+  isDayRuleId,
+  mapForDayRule,
+  MINI_PLANE_SCALE,
+  planeHitboxRadius,
+  resolveDayRule,
+  surprisePlane,
+} from './dayRules';
+import { quatFromYaw, stepPlanePhysics } from './flightPhysics';
+import { PLANE_ARCHETYPES, PLANE_ORDER } from './planes';
+import type { PlaneSimState, PlayerInputState } from './types';
 import { MAPS } from './maps/index';
 import { CRAZY_CAT_PERIOD, getCatPose, getEventColliders, getRoomEvent } from './roomEvents';
 
@@ -8,7 +20,7 @@ test('règles du jour: the host choice is kept, « surprise » draws a rule that
   assert.ok(isDayRuleId('glass'));
   assert.ok(!isDayRuleId('toString'));
   assert.ok(!isDayRuleId(3));
-  assert.equal(DAY_RULE_ORDER.length, 7);
+  assert.equal(DAY_RULE_ORDER.length, 13);
 
   assert.equal(resolveDayRule('none', 'last_plane_ffa'), null);
   assert.equal(resolveDayRule('glass', 'last_plane_ffa'), 'glass');
@@ -66,4 +78,56 @@ test('chat en folie: the cat crosses again and again, both ways, and nothing els
   let blocked = false;
   for (let t = 10; t < 60 && !blocked; t += 0.5) blocked = getEventColliders(crazy, t).length > 0;
   assert.ok(blocked);
+});
+
+function flight(map = MAPS.desk, steps = 30, input: Partial<PlayerInputState> = {}): PlaneSimState {
+  const [qx, qy, qz, qw] = quatFromYaw(0);
+  const sim: PlaneSimState = {
+    x: 0, y: 200, z: 60, qx, qy, qz, qw, speed: 95, hp: 100, maxHp: 100, boost: 100, heat: 0, overheated: false,
+    barrelRollTimer: 0, barrelRollCooldown: 0, barrelRollDir: 0, invulnTimer: 0, outOfBoundsTimer: 0, alive: true,
+    lives: 3, respawnTimer: 0, fireCooldown: 0, secondaryCooldown: 0, hitFlashTimer: 0, collideCooldown: 0,
+    secondaryPowerUp: null, secondaryUses: 0, shieldTimer: 0, shieldHp: 0, turboTimer: 0, glueTimer: 0, magnetTimer: 0,
+  };
+  const inp: PlayerInputState = {
+    seq: 1, dt: 1 / 30, aimX: 0, aimY: 0, throttle: 0, roll: 0, boost: false, fire: false, useSecondary: false, barrelRollDir: 0,
+    ...input,
+  };
+  for (let i = 0; i < steps; i++) stepPlanePhysics(sim, inp, PLANE_ARCHETYPES.plastic_jet, map, i / 30);
+  return sim;
+}
+
+test('six more règles du jour: moon, mini planes, endless turbo, surprise plane, fans, magnets', () => {
+  // Each one plays where it fits (no magnets where nobody shoots, own planes in Contagion and Survie)
+  assert.equal(resolveDayRule('moon', 'ring_race'), 'moon');
+  assert.equal(resolveDayRule('magnets', 'ring_race'), null);
+  assert.equal(resolveDayRule('random_plane', 'contagion'), null);
+  assert.equal(resolveDayRule('random_plane', 'survival'), null);
+  assert.equal(resolveDayRule('random_plane', 'last_plane_teams'), 'random_plane');
+
+  // The physics reads the room's flags (same flags in the client's prediction)
+  const room = MAPS.desk;
+  assert.equal(mapForDayRule(room, 'moon'), mapForDayRule(room, 'moon'), 'cached variant');
+  assert.equal(mapForDayRule(room, 'glass'), room);
+  assert.ok(mapForDayRule(room, 'mini').miniPlanes);
+
+  // Endless turbo: the gauge stays full while boosting
+  assert.ok(flight(room, 60, { boost: true }).boost < 50);
+  assert.equal(flight(mapForDayRule(room, 'infinite_turbo'), 60, { boost: true }).boost, 100);
+
+  // Moon: level flight drifts up, a dive is slower
+  assert.ok(flight(mapForDayRule(room, 'moon')).y > flight(room).y + 3);
+  const dive = flight(room, 20, { aimY: -1 });
+  const moonDive = flight(mapForDayRule(room, 'moon'), 20, { aimY: -1 });
+  assert.ok(200 - moonDive.y < (200 - dive.y) * 0.8);
+
+  // Mini planes: half the hitbox
+  assert.equal(planeHitboxRadius('plastic_jet', 'mini'), PLANE_ARCHETYPES.plastic_jet.hitboxRadius * MINI_PLANE_SCALE);
+  assert.equal(planeHitboxRadius('plastic_jet', null), PLANE_ARCHETYPES.plastic_jet.hitboxRadius);
+
+  // Surprise plane: always another plane of the hangar
+  for (let i = 0; i < 12; i++) {
+    const p = surprisePlane('plastic_jet', () => i / 12);
+    assert.notEqual(p, 'plastic_jet');
+    assert.ok(PLANE_ORDER.includes(p));
+  }
 });

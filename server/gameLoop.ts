@@ -25,7 +25,7 @@ import { modeRoundOutcome, stepModes } from './modes';
 import type { ServerRoom } from './types';
 
 export type { LoopCallbacks } from './loop/callbacks';
-export { initRoundEntities, roundLives, spawnPlayerAtIndex } from './loop/round';
+export { drawSurprisePlane, initRoundEntities, roundLives, spawnPlayerAtIndex } from './loop/round';
 export { buildCompactSnapshot } from './loop/snapshot';
 
 /**
@@ -102,12 +102,14 @@ export function stepRoomTick(
     const arch = PLANE_ARCHETYPES[player.cosmetics.planeId];
 
     if (!player.sim.alive) {
-      stepRespawn(room, player, spawnCounter + room.tick, map, isRace, dt);
+      stepRespawn(room, player, spawnCounter + room.tick, map, isRace, dt, callbacks);
       continue;
     }
 
     const latestInput = stepPlayerFlight(room, player, allPlayers, map, arch, dt, callbacks);
     stepPlanePower(player, dt);
+    // « Tout le monde a l'aimant » (règle du jour): every pilot's aura stays on
+    if (room.dayRule === 'magnets' && !player.enemyKind && player.sim.alive) player.sim.magnetTimer = Math.max(player.sim.magnetTimer, 0.5);
     applyMagnet(room, player, allPlayers, dt);
     // A fly (« Contagion ») carries nothing and has no gun: it stings
     const unarmed = arch.damage <= 0;

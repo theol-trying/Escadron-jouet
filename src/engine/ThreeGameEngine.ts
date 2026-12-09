@@ -7,7 +7,7 @@ import type { RoomPhase } from '../../shared/types';
 import { mergeStaticRoom } from './maps/mergeStatic';
 import { ARENA_SCALE, REMOTE_INTERP_DELAY_MS } from '../../shared/constants';
 import { getHingeDoorAngleAtTime, getPlaneForward, stepPlanePhysics } from '../../shared/flightPhysics';
-import { DARK_RULE_LIGHT, mapForDayRule, type ActiveDayRule } from '../../shared/dayRules';
+import { DARK_RULE_LIGHT, MINI_PLANE_SCALE, mapForDayRule, planeHitboxRadius, type ActiveDayRule } from '../../shared/dayRules';
 import { a11y, teamPaint } from '../settings/accessibility';
 import { MAPS } from '../../shared/maps/index';
 import type { MapDefinition } from '../../shared/maps/types';
@@ -1891,7 +1891,7 @@ export class ThreeGameEngine {
     const speed = this._vel.length();
     if (speed < 20 || speed > 400) return;
     const meta = this.roomPlayersMeta.get(pv.id);
-    const r = (PLANE_ARCHETYPES[meta?.planeId ?? 'plastic_jet'] ?? PLANE_ARCHETYPES.plastic_jet).hitboxRadius + 0.8;
+    const r = planeHitboxRadius(meta?.planeId ?? 'plastic_jet', this.dayRule) + 0.8;
     const t = this.roomTime();
     this.frameMoving ??= movingColliders(this.currentMap, t);
     const c = roomContact(this.currentMap, p.x, p.y, p.z, r, t, this.destroyedColliderIds, this.frameMoving);
@@ -2006,6 +2006,8 @@ export class ThreeGameEngine {
 
       pv.rig.root.position.copy(pv.interpPos);
       pv.rig.root.quaternion.copy(pv.interpQuat);
+      // « Mini-avions » (règle du jour): every plane at half its size
+      pv.rig.root.scale.setScalar(this.dayRule === 'mini' ? MINI_PLANE_SCALE : 1);
 
       // Fly-by whoosh when another plane brushes past ours
       if (pv.id !== this.localPlayerId && !replay) {

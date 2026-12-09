@@ -55,6 +55,7 @@ import {
 import { canDamageTarget } from '../shared/rules';
 import {
   buildCompactSnapshot,
+  drawSurprisePlane,
   initRoundEntities,
   roundLives,
   spawnPlayerAtIndex,
@@ -1381,6 +1382,9 @@ export class RoomManager {
       player.lastHitBy = null;
       player.objective = 0;
       player.finishTime = null;
+      player.multiKill = 0;
+      player.lastKillAt = undefined;
+      if (room.dayRule === 'random_plane') drawSurprisePlane(player);
       spawnPlayerAtIndex(player, idx++, room.settings.mapId, roundLives(room.settings), room.dayRule);
     }
 

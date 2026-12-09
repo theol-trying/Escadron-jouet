@@ -1,4 +1,4 @@
-import { GLASS_HULL_FACTOR, MISSILES_START, resolveDayRule, type ActiveDayRule } from '../../shared/dayRules';
+import { GLASS_HULL_FACTOR, MISSILES_START, resolveDayRule, surprisePlane, type ActiveDayRule } from '../../shared/dayRules';
 import { quatFromYaw } from '../../shared/flightPhysics';
 import { upgradeStats } from '../../shared/survivalUpgrades';
 import { recordEveningResult } from '../evening';
@@ -180,6 +180,7 @@ export function stepRoundEnd(room: ServerRoom, dt: number, callbacks: LoopCallba
       for (const player of room.players.values()) {
         player.objective = 0;
         player.finishTime = null;
+        if (room.dayRule === 'random_plane') drawSurprisePlane(player);
         spawnPlayerAtIndex(player, idx++, room.settings.mapId, roundLives(room.settings), room.dayRule);
       }
       afterRoundSpawns(room, MAPS[room.settings.mapId] ?? MAPS.desk);
@@ -190,6 +191,19 @@ export function stepRoundEnd(room: ServerRoom, dt: number, callbacks: LoopCallba
   }
 }
 
+/**
+ * « Avion surprise »: a pilot gets a plane drawn at random (its own is given back at the end of the
+ * match, see restoreHomePlanes). Returns whether it changed.
+ */
+export function drawSurprisePlane(player: ServerPlayer, draw: () => number = Math.random): boolean {
+  if (player.enemyKind || player.cosmetics.planeId === 'fly') return false;
+  const next = surprisePlane(player.cosmetics.planeId, draw);
+  if (next === player.cosmetics.planeId) return false;
+  if (!player.homePlaneId) player.homePlaneId = player.cosmetics.planeId;
+  player.cosmetics = { ...player.cosmetics, planeId: next };
+  return true;
+}
+
 /** A plane out of the round: count down to its respawn (race: short delay, back at its last ring). */
 export function stepRespawn(
   room: ServerRoom,
@@ -197,13 +211,16 @@ export function stepRespawn(
   spawnIndex: number,
   map: MapDefinition,
   isRace: boolean,
-  dt: number
+  dt: number,
+  callbacks?: LoopCallbacks
 ): void {
   if (player.sim.lives > 0 && player.sim.respawnTimer > 0) {
     // Race: a crash only costs a short delay
     if (isRace) player.sim.respawnTimer = Math.min(player.sim.respawnTimer, RACE_RESPAWN_DELAY);
     player.sim.respawnTimer -= dt;
     if (player.sim.respawnTimer <= 0) {
+      // « Avion surprise » (règle du jour): another plane for this life (everyone sees it change)
+      if (room.dayRule === 'random_plane' && drawSurprisePlane(player)) callbacks?.emitRoomState(room);
       spawnPlayerAtIndex(player, spawnIndex, room.settings.mapId, null, room.dayRule ?? null);
       if (isRace && player.objective > 0) placeAtLastRing(player, map);
       afterRespawn(room, player, map, spawnIndex);

@@ -168,6 +168,11 @@ export interface MapDefinition {
   catPath?: { ax: number; az: number; bx: number; bz: number; y: number };
   /** « Chat en folie » (règle du jour): the cat crosses all the time, see shared/dayRules.ts mapForDayRule */
   crazyCat?: boolean;
+  /** Other « règles du jour » played by the flight physics (shared/dayRules.ts mapForDayRule) */
+  moonGravity?: boolean;
+  miniPlanes?: boolean;
+  infiniteTurbo?: boolean;
+  fansMax?: boolean;
   /** Moving furniture (ceiling mobile, toy train…), see shared/maps/movers.ts */
   movers?: MapMover[];
 }
