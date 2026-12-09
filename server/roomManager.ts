@@ -2,6 +2,16 @@ import type { Server, Socket } from 'socket.io';
 import { MAPS } from '../shared/maps/index';
 import { PAINT_PALETTES, PLANE_ARCHETYPES, PLANE_ORDER, STICKERS } from '../shared/planes';
 import {
+  AuthLimiter,
+  BanList,
+  HOST_KICK_BLOCK_MS,
+  addressKey,
+  cleanAnnouncement,
+  clientAddress,
+  gameMasterTokenFrom,
+  tokenMatches,
+} from './gameMaster';
+import {
   assignBalancedTeam,
   autoBalanceTeams,
   generateRoomCode,
@@ -20,6 +30,11 @@ import type {
   RoomState,
   ServerToClientEvents,
   StickerId,
+  GameMasterAction,
+  GameMasterBanInfo,
+  GameMasterResult,
+  GameMasterRoomInfo,
+  KickReason,
   TeamId,
 } from '../shared/types';
 import { pickBotCosmetics, pickBotName, pickBotPersonality } from './bots';
@@ -68,8 +83,21 @@ function finiteNumber(val: unknown, fallback = 0): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+export interface RoomManagerOptions {
+  /** Value of MAITRE_DU_JEU_TOKEN (the « Maître du jeu » is off without it) */
+  gameMasterToken?: string | undefined;
+}
+
 export class RoomManager {
   private rooms = new Map<string, ServerRoom>();
+  /** « Maître du jeu »: configured token, signed-in sockets, wrong attempts, bans */
+  private readonly gameMasterToken: string | null;
+  private readonly gameMasterSockets = new Set<string>();
+  private readonly authLimiter = new AuthLimiter();
+  private readonly bans = new BanList();
+  /** Pilots removed by a room's host: « room:sessionToken » → until when they cannot come back */
+  private readonly hostKicks = new Map<string, number>();
+  private lastAnnounceAt = 0;
   /** The shared public room quick play sends everyone to */
   private mainRoomCode: string | null = null;
   private socketToRoom = new Map<string, { roomCode: string; playerId: string }>();
@@ -78,8 +106,9 @@ export class RoomManager {
   private tickInterval: NodeJS.Timeout | null = null;
   private snapshotCounter = 0;
 
-  constructor(io: TypedIO) {
+  constructor(io: TypedIO, options: RoomManagerOptions = {}) {
     this.io = io;
+    this.gameMasterToken = gameMasterTokenFrom(options.gameMasterToken);
     this.startLoop();
   }
 
@@ -476,7 +505,62 @@ export class RoomManager {
       }
     });
 
+    socket.on('room:transferHost', (playerId) => {
+      if (!this.checkRateLimit(socket.id, 'control')) return;
+      const ctx = this.hostContext(socket, playerId);
+      if (!ctx || !ctx.target.connected) return;
+      for (const p of ctx.room.players.values()) p.isHost = false;
+      ctx.target.isHost = true;
+      this.broadcastRoomState(ctx.room);
+    });
+
+    socket.on('room:kick', (playerId) => {
+      if (!this.checkRateLimit(socket.id, 'control')) return;
+      const ctx = this.hostContext(socket, playerId);
+      // (the public room has no owner: only the Maître du jeu removes pilots there)
+      if (!ctx || !ctx.room.settings.isPrivate) return;
+      this.hostKicks.set(`${ctx.room.code}:${ctx.target.sessionToken}`, Date.now() + HOST_KICK_BLOCK_MS);
+      this.kickPlayer(ctx.room, ctx.target.id, 'host');
+    });
+
+    socket.on('mj:auth', (token, ack) => {
+      if (typeof ack !== 'function') return;
+      const now = Date.now();
+      const key = this.addressKeyOf(socket);
+      if (!this.gameMasterToken) {
+        ack({ ok: false, error: 'Le Maître du jeu n’est pas activé sur ce serveur (variable MAITRE_DU_JEU_TOKEN).' });
+        return;
+      }
+      if (!this.authLimiter.allowed(key, now)) {
+        ack({ ok: false, error: 'Trop d’essais. Réessaie dans quelques minutes.' });
+        return;
+      }
+      if (!tokenMatches(this.gameMasterToken, token)) {
+        this.authLimiter.fail(key, now);
+        console.warn('[serveur] Maître du jeu : jeton refusé');
+        ack({ ok: false, error: 'Jeton incorrect.' });
+        return;
+      }
+      this.authLimiter.succeed(key);
+      this.gameMasterSockets.add(socket.id);
+      ack({ ok: true });
+    });
+
+    socket.on('mj:action', (action, ack) => {
+      if (typeof ack !== 'function') return;
+      if (!this.checkRateLimit(socket.id, 'control')) {
+        ack({ ok: false, error: 'Trop de requêtes. Patiente un instant.' });
+        return;
+      }
+      if (!this.gameMasterSockets.has(socket.id)) {
+        ack({ ok: false, error: 'Connecte-toi d’abord avec le jeton du Maître du jeu.' });
+        return;
+      }
+      ack(this.handleGameMasterAction(socket, action));
+    });
+
     socket.on('disconnect', () => {
+      this.gameMasterSockets.delete(socket.id);
       this.rateBuckets.delete(socket.id);
       const binding = this.socketToRoom.get(socket.id);
       if (!binding) return;
@@ -492,6 +576,141 @@ export class RoomManager {
       this.reassignHostIfNeeded(room);
       this.broadcastRoomState(room);
     });
+  }
+
+  /** Key of the socket's address (the raw address is never kept). */
+  private addressKeyOf(socket: TypedSocket): string {
+    const hs = (socket as unknown as { handshake?: { headers?: Record<string, unknown>; address?: string } }).handshake;
+    return addressKey(clientAddress(hs?.headers ?? {}, hs?.address ?? socket.id));
+  }
+
+  /** The host's room and the other human pilot it acts on (null if not allowed). */
+  private hostContext(socket: TypedSocket, playerId: unknown): { room: ServerRoom; target: ServerPlayer } | null {
+    if (typeof playerId !== 'string') return null;
+    const binding = this.socketToRoom.get(socket.id);
+    const room = binding ? this.rooms.get(binding.roomCode) : undefined;
+    if (!binding || !room) return null;
+    const me = room.players.get(binding.playerId);
+    const target = room.players.get(playerId);
+    if (!me?.isHost || !target || target.isBot || target.id === me.id) return null;
+    return { room, target };
+  }
+
+  /** Sends a pilot back to the menu (its tab is told why) and removes it from the room. */
+  private kickPlayer(room: ServerRoom, playerId: string, reason: KickReason): void {
+    const target = room.players.get(playerId);
+    if (!target || target.isBot) return;
+    if (target.socketId) {
+      this.socketToRoom.delete(target.socketId);
+      const sock = this.io.sockets?.sockets?.get(target.socketId);
+      if (sock) {
+        sock.emit('room:kicked', reason);
+        sock.leave(room.code);
+      }
+    }
+    this.removePlayerFromRoom(room, playerId);
+  }
+
+  /** The actions of the Maître du jeu (already signed in). */
+  private handleGameMasterAction(socket: TypedSocket, action: unknown): GameMasterResult {
+    if (!isPlainObject(action) || typeof action.type !== 'string') return { ok: false, error: 'Action inconnue.' };
+    const now = Date.now();
+    const roomOf = (code: unknown) => (typeof code === 'string' ? this.rooms.get(code) : undefined);
+    const a = action as GameMasterAction;
+    switch (a.type) {
+      case 'overview':
+        return { ok: true, ...this.gameMasterOverview(now) };
+      case 'kick':
+      case 'ban': {
+        const room = roomOf(a.roomCode);
+        const target = room && typeof a.playerId === 'string' ? room.players.get(a.playerId) : undefined;
+        if (!room || !target || target.isBot) return { ok: false, error: 'Pilote introuvable.' };
+        if (a.type === 'ban') {
+          const sock = target.socketId ? this.io.sockets?.sockets?.get(target.socketId) : undefined;
+          this.bans.add(
+            {
+              nickname: target.nickname,
+              sessionToken: target.sessionToken,
+              address: sock ? this.addressKeyOf(sock as TypedSocket) : `aucune:${target.id}`,
+            },
+            typeof a.minutes === 'number' ? a.minutes : 30,
+            now
+          );
+        }
+        this.kickPlayer(room, target.id, a.type === 'ban' ? 'banned' : 'mj');
+        return { ok: true, ...this.gameMasterOverview(now) };
+      }
+      case 'unban':
+        this.bans.remove(typeof a.banId === 'string' ? a.banId : '');
+        return { ok: true, ...this.gameMasterOverview(now) };
+      case 'takeHost': {
+        const binding = this.socketToRoom.get(socket.id);
+        const room = binding ? this.rooms.get(binding.roomCode) : undefined;
+        const me = room && binding ? room.players.get(binding.playerId) : undefined;
+        if (!room || !me) return { ok: false, error: 'Rejoins d’abord un salon.' };
+        for (const p of room.players.values()) p.isHost = false;
+        me.isHost = true;
+        this.broadcastRoomState(room);
+        return { ok: true, ...this.gameMasterOverview(now) };
+      }
+      case 'start': {
+        const room = roomOf(a.roomCode);
+        if (!room || room.phase !== 'lobby') return { ok: false, error: 'Ce salon n’est pas en attente.' };
+        this.startMatch(room);
+        return { ok: true, ...this.gameMasterOverview(now) };
+      }
+      case 'lobby': {
+        const room = roomOf(a.roomCode);
+        if (!room || room.phase === 'lobby') return { ok: false, error: 'Ce salon est déjà au salon d’attente.' };
+        this.returnToLobby(room);
+        this.broadcastRoomState(room);
+        return { ok: true, ...this.gameMasterOverview(now) };
+      }
+      case 'close': {
+        const room = roomOf(a.roomCode);
+        if (!room) return { ok: false, error: 'Salon introuvable.' };
+        for (const p of Array.from(room.players.values())) {
+          if (p.isBot || !p.socketId) continue;
+          this.socketToRoom.delete(p.socketId);
+          const sock = this.io.sockets?.sockets?.get(p.socketId);
+          if (sock) {
+            sock.emit('room:kicked', 'closed');
+            sock.leave(room.code);
+          }
+        }
+        this.deleteRoom(room.code);
+        return { ok: true, ...this.gameMasterOverview(now) };
+      }
+      case 'announce': {
+        const text = cleanAnnouncement(a.text);
+        if (!text) return { ok: false, error: 'Message vide.' };
+        if (now - this.lastAnnounceAt < 3000) return { ok: false, error: 'Attends un peu entre deux messages.' };
+        this.lastAnnounceAt = now;
+        this.io.emit('mj:announce', text);
+        return { ok: true };
+      }
+      default:
+        return { ok: false, error: 'Action inconnue.' };
+    }
+  }
+
+  private gameMasterOverview(now: number): { rooms: GameMasterRoomInfo[]; bans: GameMasterBanInfo[] } {
+    const rooms: GameMasterRoomInfo[] = Array.from(this.rooms.values()).map((r) => ({
+      code: r.code,
+      isPrivate: r.settings.isPrivate,
+      phase: r.phase,
+      mode: r.settings.mode,
+      mapId: r.settings.mapId,
+      players: Array.from(r.players.values())
+        .filter((p) => !p.enemyKind)
+        .map((p) => ({ id: p.id, nickname: p.nickname, isBot: p.isBot, isHost: p.isHost, connected: p.connected })),
+    }));
+    const bans = this.bans.list(now).map((b) => ({
+      id: b.id,
+      nickname: b.nickname,
+      minutesLeft: Math.max(1, Math.ceil((b.until - now) / 60000)),
+    }));
+    return { rooms, bans };
   }
 
   private handleJoin(
@@ -523,6 +742,12 @@ export class RoomManager {
       typeof payload.sessionToken === 'string' && payload.sessionToken.trim().length > 0
         ? payload.sessionToken.trim().slice(0, 64)
         : socket.id;
+    // Banned by the Maître du jeu (this tab or this address)
+    // (never the Maître du jeu himself, e.g. a pilot banned from the same home network)
+    if (!this.gameMasterSockets.has(socket.id) && this.bans.isBanned(sessionToken, this.addressKeyOf(socket), Date.now())) {
+      respond({ ok: false, error: 'Le Maître du jeu t’a écarté du jeu pour un moment.' });
+      return;
+    }
 
     let room: ServerRoom | undefined;
     let restored = false;
@@ -561,6 +786,16 @@ export class RoomManager {
       }
     } else {
       room = this.createRoom(true);
+    }
+
+    // Removed by this room's host a moment ago
+    const kickedUntil = this.hostKicks.get(`${room.code}:${sessionToken}`);
+    if (kickedUntil !== undefined) {
+      if (kickedUntil > Date.now()) {
+        respond({ ok: false, error: 'L’hôte t’a retiré de ce salon. Réessaie dans quelques minutes.' });
+        return;
+      }
+      this.hostKicks.delete(`${room.code}:${sessionToken}`);
     }
 
     // Leave any previous room AFTER validating the new join request

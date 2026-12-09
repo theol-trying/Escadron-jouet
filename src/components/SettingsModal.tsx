@@ -11,6 +11,8 @@ interface SettingsModalProps {
   onChangeGameplay: (partial: Partial<GameplaySettings>) => void;
   onReset: () => void;
   onClose: () => void;
+  /** « Maître du jeu » (site owner, with the token set on Render) */
+  onOpenGameMaster: () => void;
 }
 
 export function SettingsModal({
@@ -19,6 +21,7 @@ export function SettingsModal({
   onChangeAudio,
   onChangeGameplay,
   onReset,
+  onOpenGameMaster,
   onClose,
 }: SettingsModalProps) {
   return (
@@ -257,6 +260,13 @@ export function SettingsModal({
             className="toy-btn rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-800"
           >
             {FR.settings.resetDefaults}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenGameMaster}
+            className="text-xs font-semibold text-slate-500 underline-offset-2 hover:underline"
+          >
+            {FR.gameMaster.menuButton}
           </button>
           <button
             type="button"

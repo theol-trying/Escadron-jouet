@@ -1,5 +1,5 @@
 import type { ChallengeDef } from '../flightLog';
-import type { GameModeId } from '../../shared/types';
+import type { GameModeId, KickReason, RoomPhase } from '../../shared/types';
 
 const MODE_SHORT: Record<GameModeId, string> = {
   last_plane_ffa: 'Chacun pour soi',
@@ -368,6 +368,65 @@ export const FR = {
     noItem: 'vide',
   },
 
+  gameMaster: {
+    title: 'Maître du jeu',
+    menuButton: '🎩 Maître du jeu',
+    subtitleOff: 'Réservé au propriétaire du site : entre le jeton secret réglé sur Render.',
+    subtitleOn: 'Tous les salons du serveur, en direct.',
+    tokenLabel: 'Jeton du Maître du jeu',
+    remember: 'Se souvenir sur cet appareil',
+    signIn: 'Se connecter',
+    signOut: 'Oublier le jeton',
+    hostHint: 'L’hôte d’un salon n’a pas besoin de jeton : il passe la main ou retire un pilote depuis la liste des pilotes.',
+    failed: 'Action refusée.',
+    refresh: 'Actualiser',
+    takeHost: (code: string) => `Prendre la main dans mon salon (${code})`,
+    tookHost: 'Tu es l’hôte de ton salon.',
+    announce: 'Envoyer',
+    announcePlaceholder: 'Message à tous les pilotes (140 caractères)',
+    announced: 'Message envoyé à tout le monde.',
+    announcementFrom: 'Maître du jeu :',
+    roomsTitle: (n: number) => (n > 1 ? `${n} salons ouverts` : n === 1 ? '1 salon ouvert' : 'Salons'),
+    noRoom: 'Aucun salon ouvert pour l’instant.',
+    private: 'Privé',
+    public: 'Public',
+    here: 'tu es ici',
+    phase: {
+      lobby: 'au salon',
+      countdown: 'décollage',
+      playing: 'en vol',
+      round_end: 'entre deux manches',
+      match_end: 'podium',
+    } satisfies Record<RoomPhase, string>,
+    start: 'Lancer',
+    started: 'Partie lancée.',
+    lobby: 'Retour au salon',
+    backToLobby: 'Retour au salon d’attente.',
+    close: 'Fermer',
+    closeConfirm: (code: string) => `Fermer le salon ${code} ? Tous ses pilotes reviennent au menu.`,
+    closed: 'Salon fermé.',
+    kick: 'Retirer du salon',
+    kicked: (name: string) => `${name} a été retiré du salon.`,
+    ban: (minutes: number) => `Bannir ${minutes >= 1440 ? '24 heures' : `${minutes} minutes`}`,
+    banShort: (minutes: number) => (minutes >= 1440 ? '24 h' : `${minutes} min`),
+    banConfirm: (name: string, minutes: number) =>
+      `Bannir ${name} pour ${minutes >= 1440 ? '24 heures' : `${minutes} minutes`} ? (son onglet et sa connexion)`,
+    banned: (name: string) => `${name} est banni.`,
+    bansTitle: 'Bannis en cours',
+    noBan: 'Personne n’est banni.',
+    minutesLeft: (m: number) => (m >= 120 ? `encore ${Math.round(m / 60)} h` : `encore ${m} min`),
+    unban: 'Lever',
+    unbanned: (name: string) => `${name} peut revenir.`,
+    bansNote: 'Les bannissements s’effacent à chaque nouvelle mise en ligne du serveur.',
+  },
+
+  hostTools: {
+    passHost: 'Passer la main',
+    passHostConfirm: (name: string) => `Donner le rôle d’hôte à ${name} ?`,
+    kick: 'Retirer du salon',
+    kickConfirm: (name: string) => `Retirer ${name} du salon ? Il ne pourra pas revenir avant 5 minutes.`,
+  },
+
   capture: {
     photoSaved: '📸 Photo enregistrée dans tes téléchargements',
     clipSaved: '🎬 Clip enregistré dans tes téléchargements',
@@ -588,5 +647,11 @@ export const FR = {
     disconnected: 'Connexion perdue avec le serveur.',
     roomRestored: 'Le jeu vient d’être mis à jour : votre salon a été recréé, vous pouvez relancer la partie.',
     teamsNeedTwoPlayers: 'Il faut au moins deux pilotes (un dans chaque équipe) pour lancer en mode Équipes.',
+    kicked: {
+      host: 'L’hôte t’a retiré du salon.',
+      mj: 'Le Maître du jeu t’a retiré du salon.',
+      banned: 'Le Maître du jeu t’a écarté du jeu pour un moment.',
+      closed: 'Le Maître du jeu a fermé ce salon.',
+    } satisfies Record<KickReason, string>,
   },
 } as const;

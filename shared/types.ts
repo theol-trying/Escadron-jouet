@@ -412,7 +412,53 @@ export interface ClientToServerEvents {
   'chat:signal': (targetId: string) => void;
   /** « Survie »: the improvement card chosen (0 to 2) */
   'survival:pick': (index: number) => void;
+  /** Host: give the host role to another pilot of the room */
+  'room:transferHost': (playerId: string) => void;
+  /** Host of a private room: remove a pilot (it cannot come back for a few minutes) */
+  'room:kick': (playerId: string) => void;
+  /** « Maître du jeu »: sign in with the secret token (set on Render) */
+  'mj:auth': (token: string, ack: (res: { ok: boolean; error?: string }) => void) => void;
+  /** « Maître du jeu »: an action (refused unless signed in) */
+  'mj:action': (action: GameMasterAction, ack: (res: GameMasterResult) => void) => void;
 }
+
+export type GameMasterAction =
+  | { type: 'overview' }
+  | { type: 'kick'; roomCode: string; playerId: string }
+  | { type: 'ban'; roomCode: string; playerId: string; minutes: number }
+  | { type: 'unban'; banId: string }
+  /** Take the host role in the room the Maître du jeu is in */
+  | { type: 'takeHost' }
+  | { type: 'start'; roomCode: string }
+  | { type: 'lobby'; roomCode: string }
+  | { type: 'close'; roomCode: string }
+  | { type: 'announce'; text: string };
+
+export interface GameMasterRoomInfo {
+  code: string;
+  isPrivate: boolean;
+  phase: RoomPhase;
+  mode: GameModeId;
+  mapId: MapId;
+  players: Array<{ id: string; nickname: string; isBot: boolean; isHost: boolean; connected: boolean }>;
+}
+
+export interface GameMasterBanInfo {
+  id: string;
+  nickname: string;
+  /** Minutes left */
+  minutesLeft: number;
+}
+
+export interface GameMasterResult {
+  ok: boolean;
+  error?: string;
+  rooms?: GameMasterRoomInfo[];
+  bans?: GameMasterBanInfo[];
+}
+
+/** Why a pilot was sent back to the menu */
+export type KickReason = 'host' | 'mj' | 'banned' | 'closed';
 
 export interface ServerToClientEvents {
   'room:state': (state: RoomState) => void;
@@ -426,6 +472,10 @@ export interface ServerToClientEvents {
   'server:restarting': () => void;
   'chat:quick': (msg: QuickMessage) => void;
   'chat:signal': (signal: EnemySignal) => void;
+  /** This pilot was removed from its room (back to the menu) */
+  'room:kicked': (reason: KickReason) => void;
+  /** Message of the Maître du jeu to every pilot */
+  'mj:announce': (text: string) => void;
 }
 
 /** A quick message sent by a pilot to the whole room (0 to 3) or to its own team (4 to 7). */

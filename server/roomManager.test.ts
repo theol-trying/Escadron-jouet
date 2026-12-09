@@ -61,9 +61,9 @@ class FakeIO {
   }
 }
 
-function createHarness() {
+function createHarness(options: { gameMasterToken?: string } = {}) {
   const io = new FakeIO();
-  const rm = new RoomManager(io as unknown as Server<ClientToServerEvents, ServerToClientEvents>);
+  const rm = new RoomManager(io as unknown as Server<ClientToServerEvents, ServerToClientEvents>, options);
   const connect = (id: string) => {
     const sock = new FakeSocket(id);
     io.sockets.sockets.set(id, sock);
@@ -710,4 +710,122 @@ test('night variant: day, night, a draw for « random », always day for the fir
   assert.equal(resolveNight({ ...base, timeOfDay: 'random' }, () => 0.2), true);
   assert.equal(resolveNight({ ...base, timeOfDay: 'random' }, () => 0.8), false);
   assert.equal(resolveNight({ ...base, mode: 'tutorial', timeOfDay: 'night' }), false);
+});
+
+const COSMETICS = { planeId: 'plastic_jet', paintId: 'red', stickerId: 'star' } as const;
+
+function joinVia(sock: FakeSocket, payload: Record<string, unknown>) {
+  let res: { ok: boolean; room?: RoomState; playerId?: string; error?: string } = { ok: false };
+  sock.trigger('room:join', { cosmetics: COSMETICS, ...payload }, (r: typeof res) => (res = r));
+  return res;
+}
+
+test('host tools: pass the host role, remove a pilot from a private room (not from the public one)', () => {
+  const { rm, connect } = createHarness();
+  try {
+    const host = connect('h1');
+    const created = joinVia(host, { mode: 'create', nickname: 'Hôte', sessionToken: 'tok_h' });
+    const code = created.room!.code;
+    const friend = connect('f1');
+    const joined = joinVia(friend, { mode: 'join', roomCode: code, nickname: 'Ami', sessionToken: 'tok_f' });
+    const room = (rm as unknown as { rooms: Map<string, { players: Map<string, { isHost: boolean }> }> }).rooms.get(code)!;
+
+    // Only the host may hand over its role
+    friend.trigger('room:transferHost', created.playerId);
+    assert.equal(room.players.get(created.playerId!)!.isHost, true);
+    host.trigger('room:transferHost', joined.playerId);
+    assert.equal(room.players.get(joined.playerId!)!.isHost, true);
+    assert.equal(room.players.get(created.playerId!)!.isHost, false);
+
+    // The new host removes the old one: told why, and cannot come back for a while
+    friend.trigger('room:kick', created.playerId);
+    assert.equal(room.players.has(created.playerId!), false);
+    assert.ok(host.emittedToSocket.some((e) => e.event === 'room:kicked' && e.args[0] === 'host'));
+    const back = joinVia(host, { mode: 'join', roomCode: code, nickname: 'Hôte', sessionToken: 'tok_h' });
+    assert.equal(back.ok, false);
+    assert.match(back.error ?? '', /retiré/);
+    friend.trigger('room:kick', joined.playerId);
+    assert.equal(room.players.has(joined.playerId!), true, 'not oneself');
+
+    // Public room: no removal by its host
+    const a = connect('pa');
+    const pa = joinVia(a, { mode: 'quick', nickname: 'A', sessionToken: 'tok_pa' });
+    const b = connect('pb');
+    const pb = joinVia(b, { mode: 'quick', nickname: 'B', sessionToken: 'tok_pb' });
+    assert.equal(pa.room!.code, pb.room!.code);
+    a.trigger('room:kick', pb.playerId);
+    const pub = (rm as unknown as { rooms: Map<string, { players: Map<string, unknown> }> }).rooms.get(pa.room!.code)!;
+    assert.equal(pub.players.has(pb.playerId!), true);
+  } finally {
+    rm.dispose();
+  }
+});
+
+test('maître du jeu: off without token, wrong tokens limited, then kick / ban / close anywhere', () => {
+  const off = createHarness();
+  try {
+    const s = off.connect('x');
+    let r: { ok: boolean; error?: string } = { ok: true };
+    s.trigger('mj:auth', 'nimporte-quel-jeton-long', (res: typeof r) => (r = res));
+    assert.equal(r.ok, false);
+    assert.match(r.error ?? '', /MAITRE_DU_JEU_TOKEN/);
+  } finally {
+    off.rm.dispose();
+  }
+
+  const TOKEN = 'jeton-de-test-tres-secret';
+  const { rm, connect, io } = createHarness({ gameMasterToken: TOKEN });
+  try {
+    const mj = connect('mj');
+    let res: { ok: boolean; error?: string; rooms?: Array<{ code: string; players: Array<{ id: string }> }>; bans?: Array<{ id: string }> } = { ok: false };
+    const act = (action: unknown) => {
+      mj.trigger('mj:action', action, (r: typeof res) => (res = r));
+      return res;
+    };
+    assert.equal(act({ type: 'overview' }).ok, false, 'not signed in yet');
+    mj.trigger('mj:auth', 'mauvais-jeton-xxxxxxxx', (r: typeof res) => (res = r));
+    assert.equal(res.ok, false);
+    mj.trigger('mj:auth', TOKEN, (r: typeof res) => (res = r));
+    assert.equal(res.ok, true);
+
+    // A pilot in a private room, removed then banned
+    const p = connect('p1');
+    const created = joinVia(p, { mode: 'create', nickname: 'Embêteur', sessionToken: 'tok_p' });
+    const code = created.room!.code;
+    const over = act({ type: 'overview' });
+    assert.ok(over.rooms!.some((room) => room.code === code && room.players.some((pl) => pl.id === created.playerId)));
+    const other = connect('p2');
+    const o = joinVia(other, { mode: 'join', roomCode: code, nickname: 'Sage', sessionToken: 'tok_o' });
+    act({ type: 'ban', roomCode: code, playerId: created.playerId, minutes: 30 });
+    assert.equal(res.ok, true);
+    assert.ok(p.emittedToSocket.some((e) => e.event === 'room:kicked' && e.args[0] === 'banned'));
+    assert.equal(res.bans!.length, 1);
+    const again = joinVia(p, { mode: 'quick', nickname: 'Embêteur', sessionToken: 'tok_p' });
+    assert.equal(again.ok, false, 'banned: no room at all');
+    act({ type: 'unban', banId: res.bans![0].id });
+    assert.equal(res.bans!.length, 0);
+    assert.equal(joinVia(p, { mode: 'join', roomCode: code, nickname: 'Embêteur', sessionToken: 'tok_p' }).ok, true);
+
+    // Announcement to everyone, then the room closed: everyone back to the menu
+    const sent: unknown[] = [];
+    (io as unknown as { emit: (e: string, t: unknown) => void }).emit = (e, t) => {
+      if (e === 'mj:announce') sent.push(t);
+    };
+    act({ type: 'announce', text: '  Bonne soirée !  ' });
+    assert.deepEqual(sent, ['Bonne soirée !']);
+    act({ type: 'close', roomCode: code });
+    assert.equal(res.ok, true);
+    assert.ok(other.emittedToSocket.some((e) => e.event === 'room:kicked' && e.args[0] === 'closed'));
+    assert.equal(res.rooms!.some((room) => room.code === code), false);
+    assert.equal(o.ok, true);
+
+    // Too many wrong tokens from one address: even the right one waits
+    const guesser = connect('g');
+    for (let i = 0; i < 5; i++) guesser.trigger('mj:auth', `faux-jeton-numero-${i}`, (r: typeof res) => (res = r));
+    guesser.trigger('mj:auth', TOKEN, (r: typeof res) => (res = r));
+    assert.equal(res.ok, false);
+    assert.match(res.error ?? '', /essais/);
+  } finally {
+    rm.dispose();
+  }
 });

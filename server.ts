@@ -83,7 +83,7 @@ async function bootstrap() {
     pingTimeout: 7000,
   });
 
-  const roomManager = new RoomManager(io);
+  const roomManager = new RoomManager(io, { gameMasterToken: process.env.MAITRE_DU_JEU_TOKEN });
 
   // An unexpected error is logged, the other rooms keep playing (each room is also isolated)
   process.on('uncaughtException', (err) => roomManager.reportError('exception', err));

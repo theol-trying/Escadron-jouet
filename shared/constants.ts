@@ -31,7 +31,7 @@ export const PLANE_SPEED_SCALE = 0.72;
  * 17 = « Victoires de la soirée » board in the room state (RoomState.evening).
  * 18 = public room on its own: auto start (RoomState.autoStartIn) and vote for the next room (mapVote, room:voteMap).
  */
-export const PROTOCOL_VERSION = 19;
+export const PROTOCOL_VERSION = 20;
 
 export const REMOTE_INTERP_DELAY_MS = 95;
 export const MAX_LAG_COMPENSATION_MS = 250;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy, Dices, LogOut, Moon, Plane, Play, Share2, Shield, Sun, Users } from 'lucide-react';
+import { Check, Copy, Crown, Dices, LogOut, Moon, Plane, Play, Share2, Shield, Sun, UserX, Users } from 'lucide-react';
 import { AutoStartBanner, MapVotePanel } from './hud/MapVote';
 import { EveningBoard } from './hud/EveningBoard';
 import { MAP_ORDER, MAPS } from '../../shared/maps/index';
@@ -20,6 +20,11 @@ interface LobbyViewProps {
   onLeaveRoom: () => void;
   /** Public room: vote for the next room */
   onVoteMap: (mapId: MapId) => void;
+  /** Host tools: give the host role, remove a pilot (private room) */
+  onTransferHost: (playerId: string) => void;
+  onKickPlayer: (playerId: string) => void;
+  /** Signed in as Maître du jeu: its panel */
+  onOpenGameMaster?: () => void;
 }
 
 export function LobbyView({
@@ -34,6 +39,9 @@ export function LobbyView({
   onStartMatch,
   onLeaveRoom,
   onVoteMap,
+  onTransferHost,
+  onKickPlayer,
+  onOpenGameMaster,
 }: LobbyViewProps) {
   const [copied, setCopied] = useState(false);
   const localPlayer = room.players.find((p) => p.id === localPlayerId);
@@ -126,6 +134,17 @@ export function LobbyView({
             <span className="font-mono-num text-xs font-bold text-slate-800">
               {ping} {FR.hud.pingUnit}
             </span>
+            {onOpenGameMaster && (
+              <button
+                type="button"
+                onClick={onOpenGameMaster}
+                title={FR.gameMaster.title}
+                aria-label={FR.gameMaster.title}
+                className="toy-btn flex items-center rounded-xl bg-amber-200 px-2.5 py-2 text-sm"
+              >
+                🎩
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenHangar}
@@ -244,6 +263,38 @@ export function LobbyView({
                         )}
                       </div>
                     </div>
+
+                    {/* Host tools on the other human pilots */}
+                    {isHost && !p.isBot && p.id !== localPlayerId && (
+                      <div className="flex shrink-0 gap-1">
+                        {p.connected && (
+                          <button
+                            type="button"
+                            title={FR.hostTools.passHost}
+                            aria-label={`${FR.hostTools.passHost} : ${p.nickname}`}
+                            onClick={() => {
+                              if (window.confirm(FR.hostTools.passHostConfirm(p.nickname))) onTransferHost(p.id);
+                            }}
+                            className="toy-btn flex h-7 w-7 items-center justify-center rounded-lg bg-amber-200"
+                          >
+                            <Crown className="h-3.5 w-3.5 text-amber-800" />
+                          </button>
+                        )}
+                        {room.settings.isPrivate && (
+                          <button
+                            type="button"
+                            title={FR.hostTools.kick}
+                            aria-label={`${FR.hostTools.kick} : ${p.nickname}`}
+                            onClick={() => {
+                              if (window.confirm(FR.hostTools.kickConfirm(p.nickname))) onKickPlayer(p.id);
+                            }}
+                            className="toy-btn flex h-7 w-7 items-center justify-center rounded-lg bg-rose-200"
+                          >
+                            <UserX className="h-3.5 w-3.5 text-rose-800" />
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     <span
                       className={`shrink-0 whitespace-nowrap text-xs font-extrabold ${

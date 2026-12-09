@@ -138,6 +138,35 @@ le départ, une manche gagnée ou perdue, la fin du match, les vagues de la Surv
   ses vies et son score. Pendant la coupure, l’avion vole en **pilote automatique** (il évite les murs mais ne tire
   pas), son nom porte un ⏳ et le salon affiche « Reconnexion… » ; l’hôte garde son rôle 12 secondes, le temps de
   revenir. Au-delà de 30 secondes, le pilote quitte le salon.
+- **Outils de l’hôte** (salon d’attente, sur la ligne de chaque pilote) : 👑 **passer la main** (donner le rôle
+  d’hôte) et, en salon privé, ✕ **retirer** un pilote (il ne peut pas revenir avant 5 minutes). Le salon public n’a
+  pas de propriétaire : seul le Maître du jeu y retire quelqu’un.
+
+### Maître du jeu (propriétaire du site)
+
+Un panneau réservé au propriétaire, ouvert par un **jeton secret** réglé sur Render (il n’est jamais dans le code ni
+envoyé aux joueurs ; le serveur le compare en temps constant et bloque une adresse après 5 jetons faux en
+15 minutes). Une fois connecté (Paramètres → **🎩 Maître du jeu**, puis le bouton 🎩 du salon) :
+
+- tous les salons ouverts, en direct, avec leurs pilotes ;
+- **retirer** un pilote de n’importe quel salon, ou le **bannir** 30 minutes ou 24 heures (son onglet et sa
+  connexion ; les bannissements s’effacent à chaque nouvelle mise en ligne) et lever un bannissement ;
+- **lancer** une partie, **renvoyer au salon** d’attente ou **fermer** un salon (tout le monde revient au menu) ;
+- **prendre la main** dans son propre salon (devenir l’hôte, donc régler mode, pièce, bots, vies…) ;
+- envoyer un **message à tous les pilotes** (une ligne en haut de l’écran, 140 caractères).
+
+Mise en place, une seule fois :
+
+1. Invente un jeton d’au moins 16 caractères (par exemple une phrase sans espaces, ou la sortie de
+   `node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))"`).
+2. Sur [dashboard.render.com](https://dashboard.render.com), ouvre le service **escadron** → onglet **Environment** →
+   **Add Environment Variable** : clé `MAITRE_DU_JEU_TOKEN`, valeur = ton jeton → **Save Changes** (Render
+   redéploie tout seul, environ 2 minutes).
+3. Sur le site : **Paramètres** → **🎩 Maître du jeu** → colle le jeton → **Se connecter** (« Se souvenir sur cet
+   appareil » le garde dans ce navigateur ; **Oublier le jeton** l’efface).
+
+Pour changer de jeton : modifie la variable sur Render (les anciens jetons ne marchent plus après le redéploiement).
+Sans la variable (ou avec moins de 16 caractères), le panneau répond que le Maître du jeu n’est pas activé.
 
 ### Progression
 
@@ -362,7 +391,7 @@ Le projet se déploie en **un seul Web Service Node.js** (client, API et Socket.
    - **Build Command** : `npm ci --include=dev && npm run build`
    - **Start Command** : `npm start`
    - **Health Check Path** : `/healthz`
-   - **Environment Variables** : `NODE_ENV` = `production`
+   - **Environment Variables** : `NODE_ENV` = `production` (et `MAITRE_DU_JEU_TOKEN`, voir « Maître du jeu »)
 3. Une fois le service **Live**, ouvre son adresse : les joueurs se connectent automatiquement.
 
 Sur l’offre gratuite, le serveur s’endort après ~15 minutes sans joueur et met jusqu’à une minute à repartir ; le jeu

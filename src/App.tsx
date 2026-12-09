@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { KillFeedEntry, PlayerCosmetics, RoomSettings, RoomState, TeamId } from '../shared/types';
 import { DEFAULT_AUDIO_SETTINGS, soundEngine, type AudioSettings } from './audio/soundEngine';
 import { ControlsModal } from './components/ControlsModal';
 import { FlightLogModal } from './components/FlightLogModal';
+import { GameMasterModal } from './components/GameMasterModal';
+import { Announcement } from './components/hud/Announcement';
+import { gameMasterStore } from './net/gameMaster';
 import type { ChallengeDef } from './flightLog';
 import { HangarModal } from './components/HangarModal';
 import { HudOverlay, type HudHandle } from './components/HudOverlay';
@@ -70,6 +73,8 @@ export default function App() {
   const [newUnlocks, setNewUnlocks] = useState<UnlockedItem[]>([]);
   const [newChallenges, setNewChallenges] = useState<ChallengeDef[]>([]);
   const [showFlightLog, setShowFlightLog] = useState(false);
+  const [showGameMaster, setShowGameMaster] = useState(false);
+  const gameMaster = useSyncExternalStore(gameMasterStore.subscribe, gameMasterStore.getState);
   // « Bille dorée trouvée ! » shown a few seconds in flight
   const [marbleNotice, setMarbleNotice] = useState<string | null>(null);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(() =>
@@ -393,6 +398,9 @@ export default function App() {
           }}
           onStartMatch={handleStartMatch}
           onLeaveRoom={handleLeaveRoom}
+          onTransferHost={(playerId) => getSocket().emit('room:transferHost', playerId)}
+          onKickPlayer={(playerId) => getSocket().emit('room:kick', playerId)}
+          onOpenGameMaster={gameMaster.signedIn ? () => setShowGameMaster(true) : undefined}
           onVoteMap={(mapId) => {
             soundEngine.playUiClick();
             getSocket().emit('room:voteMap', mapId);
@@ -502,6 +510,8 @@ export default function App() {
       <CaptureIndicator clipKeyLabel={keysLabel(gameplaySettings.keyBindings.clip.slice(0, 1))} />
 
       {showFlightLog && <FlightLogModal progress={progress} onClose={() => setShowFlightLog(false)} />}
+      {showGameMaster && <GameMasterModal currentRoomCode={room?.code ?? null} onClose={() => setShowGameMaster(false)} />}
+      <Announcement />
 
       {showControls && (
         <ControlsModal
@@ -530,6 +540,10 @@ export default function App() {
             setGameplaySettings(DEFAULT_GAMEPLAY);
           }}
           onClose={() => setShowSettings(false)}
+          onOpenGameMaster={() => {
+            setShowSettings(false);
+            setShowGameMaster(true);
+          }}
         />
       )}
     </div>

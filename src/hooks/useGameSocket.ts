@@ -1,8 +1,9 @@
+import { resumeGameMaster, showAnnouncement } from '../net/gameMaster';
 import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { PROTOCOL_VERSION } from '../../shared/constants';
 import { MAP_ORDER } from '../../shared/maps/index';
 import { decodeSnapshot, type WireSnapshot } from '../../shared/snapshotCodec';
-import type { EnemySignal, KillFeedEntry, MapId, PlayerCosmetics, QuickMessage, RoomSettings, RoomState } from '../../shared/types';
+import type { EnemySignal, KickReason, KillFeedEntry, MapId, PlayerCosmetics, QuickMessage, RoomSettings, RoomState } from '../../shared/types';
 import { soundEngine } from '../audio/soundEngine';
 import type { ThreeGameEngine } from '../engine/ThreeGameEngine';
 import { FR } from '../i18n/fr';
@@ -159,6 +160,8 @@ export function useGameSocket(deps: GameSocketDeps) {
     const onConnect = () => {
       setConnected(true);
       setErrorMessage(null);
+      // Maître du jeu: the server forgets the rights at each connection, sign in again
+      void resumeGameMaster();
 
       // Automatically rejoin active room after transient network/Wi-Fi drop
       if (roomRef.current) {
@@ -285,6 +288,22 @@ export function useGameSocket(deps: GameSocketDeps) {
       setErrorMessage(msg);
     };
 
+    // Removed by the host or the Maître du jeu (or the room was closed): back to the menu
+    const onKicked = (reason: KickReason) => {
+      forgetLastRoom();
+      roomRef.current = null;
+      setRoom(null);
+      setLocalPlayerId('');
+      setPaused(false);
+      setKillFeed([]);
+      engineRef.current?.resetMatchVisuals();
+      setErrorMessage(Object.hasOwn(FR.errors.kicked, reason) ? FR.errors.kicked[reason] : FR.errors.kicked.mj);
+    };
+
+    const onAnnounce = (text: string) => {
+      if (typeof text === 'string') showAnnouncement(text);
+    };
+
     // A server running a newer build: reload once to get the matching client (after a deploy)
     const onServerHello = (info: { protocol: number }) => {
       if (info?.protocol === PROTOCOL_VERSION) return;
@@ -310,6 +329,8 @@ export function useGameSocket(deps: GameSocketDeps) {
     socket.on('game:hit', onHit);
     socket.on('game:killfeed', onKillFeed);
     socket.on('room:error', onRoomError);
+    socket.on('room:kicked', onKicked);
+    socket.on('mj:announce', onAnnounce);
     socket.on('chat:quick', onQuickMessage);
     socket.on('chat:signal', onSignal);
     socket.on('net:probe', onNetProbe);
@@ -355,6 +376,8 @@ export function useGameSocket(deps: GameSocketDeps) {
       socket.off('game:hit', onHit);
       socket.off('game:killfeed', onKillFeed);
       socket.off('room:error', onRoomError);
+      socket.off('room:kicked', onKicked);
+      socket.off('mj:announce', onAnnounce);
       socket.off('chat:quick', onQuickMessage);
       socket.off('chat:signal', onSignal);
       socket.off('net:probe', onNetProbe);
