@@ -1,3 +1,4 @@
+import type { DayRuleId } from '../../shared/dayRules';
 import type { ChallengeDef } from '../flightLog';
 import type { GameModeId, KickReason, RoomPhase } from '../../shared/types';
 
@@ -97,6 +98,7 @@ export const FR = {
     botDifficulty: { easy: 'Facile', normal: 'Normal', expert: 'Expert' },
     timeOfDayLabel: 'Moment',
     timeOfDay: { day: 'Jour', night: 'Nuit', random: 'Au hasard' },
+    dayRuleLabel: 'Règle du jour',
     botsOn: 'Activés',
     botsOff: 'Désactivés',
     maxPlayersLabel: 'Joueurs maximum',
@@ -500,6 +502,39 @@ export const FR = {
     found: (n: number, total: number) => `Bille dorée trouvée ! ${n} / ${total}`,
     all: (paint: string) => `Toutes les billes dorées ! Peinture « ${paint} » débloquée`,
     hangar: (n: number, total: number) => `Billes dorées cachées dans les pièces : ${n} / ${total}`,
+  },
+
+  /** « Règles du jour »: variants of the match chosen by the host (shared/dayRules.ts) */
+  dayRules: {
+    name: {
+      none: 'Normale',
+      glass: 'Coques en verre',
+      item_rain: 'Pluie d’objets',
+      missiles: 'Que des missiles',
+      dark: 'Nuit noire',
+      crazy_cat: 'Chat en folie',
+      surprise: 'Surprise',
+    } satisfies Record<DayRuleId, string>,
+    icon: {
+      none: '✈️',
+      glass: '🥛',
+      item_rain: '🎁',
+      missiles: '🚀',
+      dark: '🌑',
+      crazy_cat: '🐈',
+      surprise: '🎲',
+    } satisfies Record<DayRuleId, string>,
+    desc: {
+      none: 'Les règles habituelles.',
+      glass: 'Un tiers de coque pour tout le monde : deux ou trois plombs suffisent.',
+      item_rain: 'Des objets tombent du plafond sans arrêt et les points lumineux se rechargent vite.',
+      missiles: 'Pas de mitrailleuse : le tir lance des missiles élastiques, qui se rechargent tout seuls.',
+      dark: 'Les lumières restent éteintes : on ne voit que les feux des avions.',
+      crazy_cat: 'Le chat traverse la pièce sans arrêt, dans un sens puis dans l’autre.',
+      surprise: 'Une règle tirée au sort à chaque manche.',
+    } satisfies Record<DayRuleId, string>,
+    /** Shown in flight and on the countdown */
+    inForce: 'Règle du jour',
   },
 
   roomEvents: {

@@ -1,3 +1,4 @@
+import { mapForDayRule } from '../shared/dayRules';
 import { MAPS } from '../shared/maps/index';
 import { canShoot, hasNoSuddenDeath, isSurvival, roundDuration } from '../shared/objectives';
 import { PLANE_ARCHETYPES } from '../shared/planes';
@@ -5,7 +6,14 @@ import type { LoopCallbacks } from './loop/callbacks';
 import { handlePlaneCrashDamage } from './loop/damage';
 import { firePrimary, stepPlayerFlight } from './loop/flight';
 import { scoreObjectives } from './loop/objectivesTick';
-import { activateSecondaryPowerUp, applyMagnet, pickUpPowerUp, respawnSpotPowerUps } from './loop/powerUps';
+import {
+  activateSecondaryPowerUp,
+  applyMagnet,
+  pickUpPowerUp,
+  reloadMissiles,
+  respawnSpotPowerUps,
+  stepItemRain,
+} from './loop/powerUps';
 import { recordRewindFrame, stepProjectiles } from './loop/projectiles';
 import { settleRound, stepRespawn, stepRoundEnd } from './loop/round';
 import { stepSecondaryProjectiles } from './loop/secondary';
@@ -30,7 +38,8 @@ export function stepRoomTick(
   dt: number,
   callbacks: LoopCallbacks
 ): void {
-  const map = MAPS[room.settings.mapId] ?? MAPS.desk;
+  // (« Chat en folie »: the room flagged so that its events are the cat, again and again)
+  const map = mapForDayRule(MAPS[room.settings.mapId] ?? MAPS.desk, room.dayRule);
   const now = Date.now();
   room.tick++;
   room.elapsedTime += dt;
@@ -80,6 +89,8 @@ export function stepRoomTick(
 
   // 0. Contested glowing power-up spawn zones (none in the race)
   if (!isRace) respawnSpotPowerUps(room, dt);
+  // « Pluie d'objets »: more items falling from the ceiling
+  if (room.dayRule === 'item_rain' && !isRace) stepItemRain(room, map, dt);
 
   // 1. Step each player / bot
   let spawnCounter = 0;
@@ -95,6 +106,9 @@ export function stepRoomTick(
     const latestInput = stepPlayerFlight(room, player, allPlayers, map, arch, dt, callbacks);
     applyMagnet(room, player, allPlayers, dt);
     pickUpPowerUp(room, player);
+    // « Que des missiles »: no gun for the pilots, the fire key launches the missiles that reload alone
+    const missilesOnly = room.dayRule === 'missiles' && !player.enemyKind;
+    if (missilesOnly) reloadMissiles(player, dt);
 
     // Out-of-bounds elimination after 4 seconds
     if (player.sim.alive && player.sim.outOfBoundsTimer >= 4.0 && player.enemyKind !== 'boss') {
@@ -102,12 +116,13 @@ export function stepRoomTick(
     }
 
     // Activate secondary power-up
-    if (player.sim.alive && latestInput?.useSecondary && canShoot(room.settings.mode)) {
+    const wantsItem = latestInput?.useSecondary || (missilesOnly && latestInput?.fire);
+    if (player.sim.alive && wantsItem && canShoot(room.settings.mode)) {
       activateSecondaryPowerUp(room, player, callbacks);
     }
 
     // Firing primary pellet/dart gun
-    if (player.sim.alive && latestInput?.fire && canShoot(room.settings.mode)) {
+    if (player.sim.alive && latestInput?.fire && canShoot(room.settings.mode) && !missilesOnly) {
       firePrimary(room, player, arch);
     }
   }

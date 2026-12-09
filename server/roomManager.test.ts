@@ -704,6 +704,7 @@ test('night variant: day, night, a draw for « random », always day for the fir
     maxPlayers: 12,
     friendlyFire: false,
     isPrivate: true,
+    dayRule: 'none',
   } as const;
   assert.equal(resolveNight({ ...base, timeOfDay: 'day' }), false);
   assert.equal(resolveNight({ ...base, timeOfDay: 'night' }), true);

@@ -1,11 +1,12 @@
 import { useSyncExternalStore, type Ref } from 'react';
 import { capture } from '../../capture/captureController';
+import type { ActiveDayRule } from '../../../shared/dayRules';
 import type { RoomState } from '../../../shared/types';
 import { FR } from '../../i18n/fr';
 
 /** Full-screen moments of a match: countdown, round winner, Tab scoreboard, pause menu. */
 
-export function CountdownOverlay({ roundNumber }: { roundNumber: number }) {
+export function CountdownOverlay({ roundNumber, dayRule = null }: { roundNumber: number; dayRule?: ActiveDayRule | null }) {
   return (
     <div className="fixed inset-0 flex items-center justify-center">
       <div className="toy-panel rounded-3xl bg-amber-300 px-10 py-6 text-center text-slate-950">
@@ -13,6 +14,15 @@ export function CountdownOverlay({ roundNumber }: { roundNumber: number }) {
           {FR.hud.round} {roundNumber}
         </div>
         <div className="mt-1 text-lg font-extrabold text-sky-800">{FR.hud.countdownGo}</div>
+        {dayRule && (
+          <div className="mt-3 max-w-xs rounded-2xl border-2 border-slate-950 bg-fuchsia-200 px-4 py-2" data-testid="countdown-day-rule">
+            <div className="text-[10px] font-bold uppercase text-fuchsia-800">{FR.dayRules.inForce}</div>
+            <div className="font-display text-xl font-extrabold">
+              {FR.dayRules.icon[dayRule]} {FR.dayRules.name[dayRule]}
+            </div>
+            <div className="text-xs font-semibold text-slate-700">{FR.dayRules.desc[dayRule]}</div>
+          </div>
+        )}
       </div>
     </div>
   );

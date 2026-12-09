@@ -1,3 +1,4 @@
+import { GLASS_HULL_FACTOR, MISSILES_START, resolveDayRule, type ActiveDayRule } from '../../shared/dayRules';
 import { quatFromYaw } from '../../shared/flightPhysics';
 import { upgradeStats } from '../../shared/survivalUpgrades';
 import { recordEveningResult } from '../evening';
@@ -70,7 +71,8 @@ export function spawnPlayerAtIndex(
   player: ServerPlayer,
   spawnIndex: number,
   mapId: ServerRoom['settings']['mapId'],
-  resetLives: number | null
+  resetLives: number | null,
+  rule: ActiveDayRule | null = null
 ): void {
   const map = MAPS[mapId] ?? MAPS.desk;
   const sp = map.spawns[spawnIndex % map.spawns.length];
@@ -79,7 +81,12 @@ export function spawnPlayerAtIndex(
 
   const lives = resetLives !== null ? resetLives : player.sim.lives;
   // « Survie »: « coque renforcée » cards keep their extra hull after a crash
-  const maxHp = arch.maxHp + (player.upgrades?.length ? upgradeStats(player.upgrades).maxHpBonus : 0);
+  const baseHp = arch.maxHp + (player.upgrades?.length ? upgradeStats(player.upgrades).maxHpBonus : 0);
+  // « Coques en verre » (règle du jour): pilots only get a third of their hull (not the waves' enemies)
+  const pilot = !player.enemyKind;
+  const maxHp = rule === 'glass' && pilot ? Math.max(1, Math.round(baseHp * GLASS_HULL_FACTOR)) : baseHp;
+  // « Que des missiles »: every pilot takes off with rubber missiles
+  const missiles = rule === 'missiles' && pilot;
   const sim: PlaneSimState = {
     x: sp.x,
     y: sp.y,
@@ -106,8 +113,8 @@ export function spawnPlayerAtIndex(
     secondaryCooldown: 0,
     hitFlashTimer: 0,
     collideCooldown: 0,
-    secondaryPowerUp: null,
-    secondaryUses: 0,
+    secondaryPowerUp: missiles ? 'rubber_missile' : null,
+    secondaryUses: missiles ? MISSILES_START : 0,
     shieldTimer: 0,
     shieldHp: 0,
     turboTimer: 0,
@@ -115,6 +122,7 @@ export function spawnPlayerAtIndex(
     magnetTimer: 0,
   };
   player.sim = sim;
+  player.missileRefill = 0;
   player.inputQueue.length = 0;
   player.lastInput = null;
   player.idleRepeatTime = 0;
@@ -149,12 +157,14 @@ export function stepRoundEnd(room: ServerRoom, dt: number, callbacks: LoopCallba
       room.lastElimination = null;
       room.roundHadBothTeams = isTeams;
       room.raceFirstFinishAt = null;
+      // « Règles du jour »: same rule, or a new one drawn for « surprise »
+      room.dayRule = resolveDayRule(room.settings.dayRule, room.settings.mode, room.dayRule ?? null);
       initRoundEntities(room);
       let idx = 0;
       for (const player of room.players.values()) {
         player.objective = 0;
         player.finishTime = null;
-        spawnPlayerAtIndex(player, idx++, room.settings.mapId, roundLives(room.settings));
+        spawnPlayerAtIndex(player, idx++, room.settings.mapId, roundLives(room.settings), room.dayRule);
       }
       room.phase = 'countdown';
       room.countdownTimer = 2.4;
@@ -177,12 +187,7 @@ export function stepRespawn(
     if (isRace) player.sim.respawnTimer = Math.min(player.sim.respawnTimer, RACE_RESPAWN_DELAY);
     player.sim.respawnTimer -= dt;
     if (player.sim.respawnTimer <= 0) {
-      spawnPlayerAtIndex(
-        player,
-        spawnIndex,
-        room.settings.mapId,
-        null
-      );
+      spawnPlayerAtIndex(player, spawnIndex, room.settings.mapId, null, room.dayRule ?? null);
       if (isRace && player.objective > 0) placeAtLastRing(player, map);
     }
   }

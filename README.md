@@ -33,6 +33,20 @@ dans des pièces de la maison à taille géante. Pensé d’abord pour PC (clavi
 Les matchs se jouent en 3 manches (une seule en Survie). Le salon permet aussi de choisir la pièce, le nombre de vies,
 le nombre de joueurs, les bots (et leur niveau : **Facile**, **Normal**, **Expert**) et le tir allié en équipes.
 
+**Règles du jour** (au choix de l’hôte dans le salon, rappelées au compte à rebours et dans le panneau du joueur) :
+
+| Règle | Effet |
+|---|---|
+| 🥛 **Coques en verre** | Un tiers de coque pour chaque pilote : deux ou trois plombs suffisent. |
+| 🎁 **Pluie d’objets** | Un objet tombe du plafond toutes les 2 s (il se pose sur le sol ou le meuble en dessous et disparaît au bout de 20 s), et les points lumineux se rechargent en 3 s. |
+| 🚀 **Que des missiles** | Pas de mitrailleuse : le tir (comme la touche d’objet) lance des missiles élastiques ; on en a 3, ils reviennent tout seuls et les objets ramassés n’en sont plus que des boîtes. |
+| 🌑 **Nuit noire** | La pièce de nuit, lumières baissées : on se repère aux feux des avions. |
+| 🐈 **Chat en folie** | Le chat traverse la pièce sans arrêt, dans un sens puis dans l’autre (pas d’autre événement). |
+| 🎲 **Surprise** | Une de ces règles tirée au sort à chaque manche (jamais deux fois la même d’affilée). |
+
+Le Premier vol n’a pas de règle du jour, et la Course d’anneaux pas de « Que des missiles »
+([`shared/dayRules.ts`](shared/dayRules.ts)).
+
 **Premier vol** (bouton de l’écran titre, mis en avant tant qu’il n’a pas été terminé) : vol guidé seul dans le
 bureau, en 9 étapes qui avancent dès que le geste est fait (diriger, gaz, turbo, tonneau, casser la tirelire, ramasser
 puis utiliser un objet, vue cockpit). Les consignes affichent tes propres touches.

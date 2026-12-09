@@ -52,7 +52,7 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
     const inFlight = phase === 'countdown' || phase === 'playing' || phase === 'round_end';
     // Each room has its own theme in flight, softer at night
     music.setRoom(room?.settings.mapId ?? 'desk');
-    music.setNight(room?.night === true);
+    music.setNight(room?.night === true || room?.dayRule === 'dark');
     music.setMoment(inFlight ? 'match' : 'menu');
     const prevPhase = lastPhaseRef.current;
     const phaseChanged = prevPhase !== phase;
@@ -84,6 +84,7 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
 
     if (!room) {
       document.body.dataset.state = 'title';
+      engine?.setDayRule(null);
       engine?.setMap('desk');
       engine?.setNight(false);
       engine?.setMode(showHangar ? 'hangar_preview' : 'title_tour', cosmeticsRef.current);
@@ -91,9 +92,11 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
       return;
     }
 
+    engine?.setDayRule(room.dayRule ?? null);
     engine?.setMap(room.settings.mapId);
     engine?.setGameMode(room.settings.mode);
-    engine?.setNight(room.night === true);
+    // (« Nuit noire »: the room at night, and its lights kept low by the engine)
+    engine?.setNight(room.night === true || room.dayRule === 'dark');
 
     if (room.phase === 'lobby') {
       document.body.dataset.state = 'lobby';

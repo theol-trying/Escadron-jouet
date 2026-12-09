@@ -1,3 +1,4 @@
+import type { ActiveDayRule } from '../shared/dayRules';
 import type { DestructiblePropConfig } from '../shared/maps/types';
 import type { UpgradeId } from '../shared/survivalUpgrades';
 import type {
@@ -54,6 +55,10 @@ export interface ServerPowerUpPickup {
   y: number;
   z: number;
   spotId?: string;
+  /** « Pluie d'objets »: an item falling from the ceiling, gone after this many seconds… */
+  rainTtl?: number;
+  /** …that stops at this height (the floor, or the top of the furniture below it) */
+  rainRestY?: number;
 }
 
 export interface ServerPowerUpSpotState {
@@ -98,6 +103,8 @@ export interface ServerPlayer {
   lastSignalAt?: number;
   /** « Survie »: a fly, a drone or the boss of the waves (always a bot, team red) */
   enemyKind?: 'fly' | 'drone' | 'boss';
+  /** « Que des missiles » (règle du jour): seconds toward the next missile reloaded */
+  missileRefill?: number;
   /** « Survie »: improvement cards kept, and the three offered until one is chosen */
   upgrades?: UpgradeId[];
   upgradeOffer?: UpgradeId[] | null;
@@ -171,6 +178,10 @@ export interface ServerRoom {
   createdAt: number;
   /** Night variant shown (resolved from settings.timeOfDay; « random » is drawn at each match start) */
   night: boolean;
+  /** « Règles du jour »: the rule in force this round (settings.dayRule, « surprise » drawn each round) */
+  dayRule?: ActiveDayRule | null;
+  /** « Pluie d'objets »: seconds before the next item falls from the ceiling */
+  itemRainTimer?: number;
   /** Latest plane eliminated in the round (room clock), for the « coup de grâce » replay */
   lastElimination?: { victimId: string; killerId: string | null; at: number } | null;
   /** The elimination that ended the round (replayed in slow motion), null otherwise */
@@ -205,4 +216,5 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
   friendlyFire: false,
   isPrivate: false,
   timeOfDay: 'day',
+  dayRule: 'none',
 };

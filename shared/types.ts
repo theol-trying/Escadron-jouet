@@ -1,3 +1,4 @@
+import type { ActiveDayRule, DayRuleId } from './dayRules';
 import type { WireSnapshot } from './snapshotCodec';
 import type { UpgradeId } from './survivalUpgrades';
 
@@ -80,6 +81,8 @@ export interface RoomSettings {
   isPrivate: boolean;
   /** Day / night variant of the room (only the look and the music, not the rules) */
   timeOfDay: TimeOfDay;
+  /** « Règles du jour »: variant of the match chosen by the host (shared/dayRules.ts) */
+  dayRule: DayRuleId;
 }
 
 export interface PlayerCosmetics {
@@ -158,6 +161,8 @@ export interface RoomState {
   autoStartIn?: number | null;
   /** Public room: the vote for the next room (podium, or lobby before the first match) */
   mapVote?: MapVoteState | null;
+  /** « Règles du jour »: the rule in force this round (« surprise » resolved), null when none */
+  dayRule?: ActiveDayRule | null;
 }
 
 /** The vote for the next room of the public room. */

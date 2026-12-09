@@ -5,7 +5,9 @@ import { PLANE_ARCHETYPES } from '../shared/planes';
 import type { KillFeedEntry, PlayerInputState } from '../shared/types';
 import { MAPS } from '../shared/maps/index';
 import { KING_CONTESTED_RATE, getKingZone, getRaceCourse } from '../shared/objectives';
-import { initRoundEntities, stepRoomTick, type LoopCallbacks } from './gameLoop';
+import { ITEM_RAIN_MAX, MISSILES_REFILL_SECONDS, MISSILES_START } from '../shared/dayRules';
+import { initRoundEntities, spawnPlayerAtIndex, stepRoomTick, type LoopCallbacks } from './gameLoop';
+import { stepItemRain } from './loop/powerUps';
 import { segmentHitsCollider } from './loop/geometry';
 import { applyCombatDamage } from './loop/damage';
 import { ROUND_END_WITH_REPLAY } from './loop/round';
@@ -564,4 +566,60 @@ test('coup de grâce: the hit that ends a round is replayed, the break waits for
   assert.equal(r2.phase, 'round_end');
   assert.equal(r2.finalBlow, null);
   assert.ok(r2.roundEndTimer < ROUND_END_WITH_REPLAY);
+});
+
+test('règles du jour: glass hulls, missiles only (fire launches them, they reload), item rain', () => {
+  const cb = makeCallbacks();
+  // « Coques en verre »: a third of the hull for the pilots
+  const a = makePlayer('a');
+  const b = makePlayer('b');
+  const room = makeRoom([a, b]);
+  room.dayRule = 'glass';
+  spawnPlayerAtIndex(a, 0, 'desk', 3, room.dayRule);
+  assert.equal(a.sim.maxHp, Math.round(PLANE_ARCHETYPES.plastic_jet.maxHp * 0.35));
+  assert.equal(a.sim.hp, a.sim.maxHp);
+  spawnPlayerAtIndex(b, 1, 'desk', 3, null);
+  assert.equal(b.sim.maxHp, PLANE_ARCHETYPES.plastic_jet.maxHp);
+
+  // « Que des missiles »: missiles at take-off, the fire key launches them instead of pellets
+  const m = makePlayer('m');
+  const other = makePlayer('o', { sim: { ...makePlayer('o').sim, x: 200, z: -100 } });
+  const r2 = makeRoom([m, other]);
+  r2.dayRule = 'missiles';
+  spawnPlayerAtIndex(m, 0, 'desk', 3, r2.dayRule);
+  m.sim.invulnTimer = 0;
+  assert.equal(m.sim.secondaryPowerUp, 'rubber_missile');
+  assert.equal(m.sim.secondaryUses, MISSILES_START);
+  m.inputQueue.push(makeInput(1, 1 / 30, { fire: true }));
+  stepRoomTick(r2, 1 / 30, cb);
+  assert.equal(r2.projectiles.length, 0, 'no pellets');
+  assert.equal(r2.secondaryProjectiles.filter((p) => p.ownerId === 'm').length, 1);
+  assert.equal(m.sim.secondaryUses, MISSILES_START - 1);
+  assert.equal(m.sim.heat, 0);
+  // …and they come back by themselves
+  m.sim.secondaryUses = 0;
+  m.sim.secondaryPowerUp = null;
+  for (let i = 0; i < Math.ceil(MISSILES_REFILL_SECONDS * 30) + 2; i++) stepRoomTick(r2, 1 / 30, cb);
+  assert.equal(m.sim.secondaryPowerUp, 'rubber_missile');
+  assert.equal(m.sim.secondaryUses, 1);
+  // Glowing spots only hold missiles
+  for (const spot of r2.powerUpSpots) spot.respawnTimer = 0;
+  r2.powerUps.length = 0;
+  stepRoomTick(r2, 1 / 30, cb);
+  assert.ok(r2.powerUps.length > 0 && r2.powerUps.every((p) => p.powerUpId === 'rubber_missile'));
+
+  // « Pluie d'objets »: items fall from the ceiling, land and vanish after a while
+  const r3 = makeRoom([makePlayer('x'), makePlayer('y')]);
+  r3.dayRule = 'item_rain';
+  r3.powerUps.length = 0;
+  for (const spot of r3.powerUpSpots) spot.respawnTimer = 999;
+  for (let i = 0; i < 30 * 6; i++) stepRoomTick(r3, 1 / 30, cb);
+  const rain = r3.powerUps.filter((p) => p.rainTtl !== undefined);
+  assert.ok(rain.length >= 2, `${rain.length} items fell`);
+  const top = MAPS.desk.hardBounds.maxY;
+  assert.ok(rain.every((p) => p.y < top - 30 * (MAPS.desk.arenaScale ?? 1) + 0.01));
+  assert.ok(rain.some((p) => p.y < top - 60), 'they fall');
+  for (let i = 0; i < 30 * 30; i++) stepItemRain(r3, MAPS.desk, 1 / 30);
+  assert.ok(r3.powerUps.filter((p) => p.rainTtl !== undefined).length <= ITEM_RAIN_MAX);
+  for (const p of r3.powerUps) if (p.rainTtl !== undefined) assert.ok(p.y >= (p.rainRestY ?? 0) - 0.01);
 });

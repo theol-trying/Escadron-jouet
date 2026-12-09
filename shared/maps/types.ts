@@ -166,6 +166,8 @@ export interface MapDefinition {
   powerUpSpots: PowerUpSpotConfig[];
   /** Floor lane where the giant cat walks across during the « chat » room event */
   catPath?: { ax: number; az: number; bx: number; bz: number; y: number };
+  /** « Chat en folie » (règle du jour): the cat crosses all the time, see shared/dayRules.ts mapForDayRule */
+  crazyCat?: boolean;
   /** Moving furniture (ceiling mobile, toy train…), see shared/maps/movers.ts */
   movers?: MapMover[];
 }

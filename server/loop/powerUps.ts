@@ -1,5 +1,16 @@
+import {
+  ITEM_RAIN_FALL_SPEED,
+  ITEM_RAIN_INTERVAL,
+  ITEM_RAIN_LIFETIME,
+  ITEM_RAIN_MAX,
+  ITEM_RAIN_SPOT_RESPAWN,
+  MISSILES_MAX,
+  MISSILES_REFILL_SECONDS,
+} from '../../shared/dayRules';
 import { getPlaneForward } from '../../shared/flightPhysics';
+import type { MapDefinition } from '../../shared/maps/types';
 import { POWERUPS, pickRandomPowerUp } from '../../shared/powerups';
+import type { PowerUpId } from '../../shared/types';
 import { canDamageTarget } from '../../shared/rules';
 import type { ServerPlayer, ServerRoom } from '../types';
 import type { LoopCallbacks } from './callbacks';
@@ -16,7 +27,7 @@ export function respawnSpotPowerUps(room: ServerRoom, dt: number): void {
       if (spot.respawnTimer <= 0) {
         room.powerUps.push({
           id: `pu_${room.nextPowerUpId++}`,
-          powerUpId: pickRandomPowerUp(),
+          powerUpId: roomPowerUp(room),
           x: spot.x,
           y: spot.y,
           z: spot.z,
@@ -25,6 +36,80 @@ export function respawnSpotPowerUps(room: ServerRoom, dt: number): void {
       }
     }
   }
+}
+
+/** The next item of the room (« Que des missiles »: only rubber missiles). */
+function roomPowerUp(room: ServerRoom): PowerUpId {
+  return room.dayRule === 'missiles' ? 'rubber_missile' : pickRandomPowerUp();
+}
+
+/**
+ * « Pluie d'objets » (règle du jour): an item falls from the ceiling every couple of seconds and drifts
+ * down to the floor (or the top of the furniture below it), where it waits a while before vanishing.
+ */
+export function stepItemRain(room: ServerRoom, map: MapDefinition, dt: number, rng: () => number = Math.random): void {
+  const s = map.arenaScale ?? 1;
+  let raining = 0;
+  for (let i = room.powerUps.length - 1; i >= 0; i--) {
+    const pu = room.powerUps[i];
+    if (pu.rainTtl === undefined) continue;
+    pu.rainTtl -= dt;
+    if (pu.rainTtl <= 0) {
+      room.powerUps.splice(i, 1);
+      continue;
+    }
+    raining++;
+    const rest = pu.rainRestY ?? map.hardBounds.minY;
+    if (pu.y > rest) pu.y = Math.max(rest, pu.y - ITEM_RAIN_FALL_SPEED * s * dt);
+  }
+  room.itemRainTimer = (room.itemRainTimer ?? 1) - dt;
+  if (room.itemRainTimer > 0 || raining >= ITEM_RAIN_MAX) return;
+  room.itemRainTimer = ITEM_RAIN_INTERVAL;
+  const hb = map.hardBounds;
+  const y = hb.maxY - 30 * s;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const x = hb.minX * 0.8 + rng() * (hb.maxX - hb.minX) * 0.8;
+    const z = hb.minZ * 0.8 + rng() * (hb.maxZ - hb.minZ) * 0.8;
+    let rest = hb.minY + 14 * s;
+    let blocked = false;
+    for (const c of map.colliders) {
+      if (c.kind !== 'box' || c.hinge || room.destroyedColliderIds.has(c.id)) continue;
+      if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue;
+      if (c.maxY >= y - 10 * s) {
+        // A wall, a shelf up to the ceiling or a lamp: try somewhere else
+        blocked = true;
+        break;
+      }
+      rest = Math.max(rest, c.maxY + 10 * s);
+    }
+    if (blocked) continue;
+    room.powerUps.push({
+      id: `pu_${room.nextPowerUpId++}`,
+      powerUpId: roomPowerUp(room),
+      x,
+      y,
+      z,
+      rainTtl: ITEM_RAIN_LIFETIME,
+      rainRestY: rest,
+    });
+    return;
+  }
+}
+
+/** « Que des missiles »: the missiles come back by themselves, one every few seconds, up to a few. */
+export function reloadMissiles(player: ServerPlayer, dt: number): void {
+  const sim = player.sim;
+  if (!sim.alive) return;
+  const carrying = sim.secondaryPowerUp === 'rubber_missile' ? sim.secondaryUses : 0;
+  if (carrying >= MISSILES_MAX) {
+    player.missileRefill = 0;
+    return;
+  }
+  player.missileRefill = (player.missileRefill ?? 0) + dt;
+  if (player.missileRefill < MISSILES_REFILL_SECONDS) return;
+  player.missileRefill = 0;
+  sim.secondaryPowerUp = 'rubber_missile';
+  sim.secondaryUses = carrying + 1;
 }
 
 /** Magnet aura: pulls nearby enemies off course and attracts nearby power-ups. */
@@ -77,12 +162,17 @@ export function pickUpPowerUp(room: ServerRoom, player: ServerPlayer): void {
     const pu = room.powerUps[i];
     const dist = Math.hypot(pu.x - player.sim.x, pu.y - player.sim.y, pu.z - player.sim.z);
     if (dist < 13) {
+      // « Que des missiles »: a box of missiles adds to the ones carried
+      const stack = room.dayRule === 'missiles' && player.sim.secondaryPowerUp === pu.powerUpId;
+      player.sim.secondaryUses = stack
+        ? Math.min(MISSILES_MAX + POWERUPS[pu.powerUpId].uses, player.sim.secondaryUses + POWERUPS[pu.powerUpId].uses)
+        : POWERUPS[pu.powerUpId].uses;
       player.sim.secondaryPowerUp = pu.powerUpId;
-      player.sim.secondaryUses = POWERUPS[pu.powerUpId].uses;
       player.pickups++;
       if (pu.spotId) {
         const spot = room.powerUpSpots.find((s) => s.id === pu.spotId);
-        if (spot) spot.respawnTimer = 14;
+        // « Pluie d'objets »: the glowing spots refill fast
+        if (spot) spot.respawnTimer = room.dayRule === 'item_rain' ? ITEM_RAIN_SPOT_RESPAWN : 14;
       }
       room.powerUps.splice(i, 1);
       break;

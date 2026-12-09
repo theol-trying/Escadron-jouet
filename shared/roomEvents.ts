@@ -25,6 +25,8 @@ export const CAT_DAMAGE = 14;
 export const CAT_SWIPE_PERIOD = 1.6;
 export const CAT_SWIPE_DURATION = 0.6;
 export const CAT_PAW_RADIUS = 8;
+/** « Chat en folie » (règle du jour, shared/dayRules.ts): one crossing every CRAZY_CAT_PERIOD seconds. */
+export const CRAZY_CAT_PERIOD = 17;
 
 export type RoomEventKind = 'cat' | 'blackout' | 'flush' | 'rain' | 'bats' | 'car';
 
@@ -50,6 +52,8 @@ export interface ActiveRoomEvent {
   /** 0 → 1 over the event */
   progress: number;
   duration: number;
+  /** « Chat en folie »: this crossing goes the other way along the cat path */
+  reverse?: boolean;
 }
 
 /** Deterministic pseudo-random number in [0, 1) from an integer seed. */
@@ -65,6 +69,15 @@ function mapSeed(map: MapDefinition): number {
 }
 
 export function getRoomEvent(map: MapDefinition, time: number): ActiveRoomEvent | null {
+  // « Chat en folie » (règle du jour): the cat and nothing else, one crossing after the other, both ways
+  if (map.crazyCat && map.catPath) {
+    const n = Math.floor(time / CRAZY_CAT_PERIOD);
+    if (time < 8) return null;
+    const duration = CAT_DURATION;
+    const start = n * CRAZY_CAT_PERIOD + 1 + hash01(n + mapSeed(map)) * (CRAZY_CAT_PERIOD - duration - 2);
+    if (time < start || time > start + duration) return null;
+    return { kind: 'cat', progress: (time - start) / duration, duration, reverse: n % 2 === 1 };
+  }
   const w = Math.floor(time / ROOM_EVENT_PERIOD);
   if (w < 1) return null;
   const seed = w + mapSeed(map);
@@ -102,9 +115,14 @@ export function getCatPose(map: MapDefinition, time: number): CatPose | null {
   const path = map.catPath;
   if (!ev || ev.kind !== 'cat' || !path) return null;
   const t = ev.progress;
-  const x = path.ax + (path.bx - path.ax) * t;
-  const z = path.az + (path.bz - path.az) * t;
-  const yaw = Math.atan2(-(path.bx - path.ax), -(path.bz - path.az));
+  // « Chat en folie »: every other crossing comes back from the far end
+  const ax = ev.reverse ? path.bx : path.ax;
+  const az = ev.reverse ? path.bz : path.az;
+  const bx = ev.reverse ? path.ax : path.bx;
+  const bz = ev.reverse ? path.az : path.bz;
+  const x = ax + (bx - ax) * t;
+  const z = az + (bz - az) * t;
+  const yaw = Math.atan2(-(bx - ax), -(bz - az));
   const presence = Math.min(1, t / 0.08, (1 - t) / 0.08);
   return { x, y: path.y, z, yaw, presence, progress: t };
 }

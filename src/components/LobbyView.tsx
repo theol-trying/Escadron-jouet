@@ -1,3 +1,4 @@
+import { DAY_RULE_ORDER } from '../../shared/dayRules';
 import { useState } from 'react';
 import { Check, Copy, Crown, Dices, LogOut, Moon, Plane, Play, Share2, Shield, Sun, UserX, Users } from 'lucide-react';
 import { AutoStartBanner, MapVotePanel } from './hud/MapVote';
@@ -464,6 +465,36 @@ export function LobbyView({
                       );
                     })}
                   </div>
+                </div>
+              )}
+
+              {/* « Règles du jour »: a variant of the match, or one drawn at each round */}
+              {room.settings.mode !== 'tutorial' && (
+                <div className="rounded-xl border-2 border-slate-900 bg-white px-3.5 py-2.5" data-testid="day-rules">
+                  <div className="mb-1.5 text-xs font-bold uppercase text-slate-600">{FR.lobby.dayRuleLabel}</div>
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="radiogroup" aria-label={FR.lobby.dayRuleLabel}>
+                    {DAY_RULE_ORDER.map((r) => {
+                      const on = (room.settings.dayRule ?? 'none') === r;
+                      return (
+                        <button
+                          key={r}
+                          type="button"
+                          role="radio"
+                          disabled={!isHost}
+                          aria-checked={on}
+                          title={FR.dayRules.desc[r]}
+                          onClick={() => onUpdateSettings({ dayRule: r })}
+                          className={`toy-btn flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-bold leading-tight disabled:opacity-65 ${
+                            on ? (r === 'none' ? 'bg-sky-200 text-slate-950' : 'bg-fuchsia-300 text-slate-950') : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          <span aria-hidden="true">{FR.dayRules.icon[r]}</span>
+                          {FR.dayRules.name[r]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-1.5 text-[11px] font-semibold text-slate-600">{FR.dayRules.desc[room.settings.dayRule ?? 'none']}</p>
                 </div>
               )}
 

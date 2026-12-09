@@ -691,6 +691,15 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
           </div>
         </div>
         {survivalMe?.upgrades && survivalMe.upgrades.length > 0 && <OwnedUpgrades owned={survivalMe.upgrades} />}
+        {room.dayRule && (
+          <div
+            className="rounded-lg border border-fuchsia-300/60 bg-fuchsia-500/25 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-100 sm:text-[11px]"
+            title={FR.dayRules.desc[room.dayRule]}
+            data-testid="hud-day-rule"
+          >
+            {FR.dayRules.icon[room.dayRule]} {FR.dayRules.name[room.dayRule]}
+          </div>
+        )}
       </div>
 
       {/* Right Column below utility buttons: Mobile Speed + Buffs + Kill Feed */}
@@ -871,7 +880,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
       </div>
 
       {/* Countdown Overlay */}
-      {room.phase === 'countdown' && <CountdownOverlay roundNumber={room.roundNumber} />}
+      {room.phase === 'countdown' && <CountdownOverlay roundNumber={room.roundNumber} dayRule={room.dayRule ?? null} />}
 
       {/* Round End Banner */}
       {room.phase === 'round_end' && room.lastRoundWinner && (

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ARENA_SCALE, REMOTE_INTERP_DELAY_MS } from '../../shared/constants';
 import { getHingeDoorAngleAtTime, getPlaneForward, stepPlanePhysics } from '../../shared/flightPhysics';
+import { DARK_RULE_LIGHT, mapForDayRule, type ActiveDayRule } from '../../shared/dayRules';
 import { MAPS } from '../../shared/maps/index';
 import type { MapDefinition } from '../../shared/maps/types';
 import { isObjectiveMode, roundDuration } from '../../shared/objectives';
@@ -124,6 +125,8 @@ export class ThreeGameEngine {
   private maxAniso = 4;
   private currentMapId: MapId = 'desk';
   private currentMap: MapDefinition = MAPS.desk;
+  /** « Règles du jour »: the rule in force (RoomState.dayRule) */
+  private dayRule: ActiveDayRule | null = null;
   private mapHandles: MapSceneHandles;
   private pool: ParticleAndProjectilePool;
   private trails: WingTrails;
@@ -537,7 +540,7 @@ export class ThreeGameEngine {
     if (this.currentMapId === mapId) return;
     // Gameplay data (prediction, objectives, events) switches right away…
     this.currentMapId = mapId;
-    this.currentMap = MAPS[mapId] ?? MAPS.desk;
+    this.currentMap = mapForDayRule(MAPS[mapId] ?? MAPS.desk, this.dayRule);
     this.objectives3d.configure(this.gameMode, this.currentMap);
     this.destroyedColliderIds.clear();
     this.knownDestroyedProps.clear();
@@ -587,6 +590,16 @@ export class ThreeGameEngine {
   private rememberRoomColors(): void {
     this.skyHex = new THREE.Color(this.currentMap.skyColor).getHex();
     this.fogHex = new THREE.Color(this.currentMap.fogColor).getHex();
+  }
+
+  /**
+   * « Règles du jour »: the rule in force this round. « Chat en folie » plays the room flagged for it (same
+   * clock as the server), « Nuit noire » keeps the lights low, « Que des missiles » has no gun.
+   */
+  public setDayRule(rule: ActiveDayRule | null): void {
+    if (this.dayRule === rule) return;
+    this.dayRule = rule;
+    this.currentMap = mapForDayRule(MAPS[this.currentMapId] ?? MAPS.desk, rule);
   }
 
   /** Night variant of the room (host setting « Jour / Nuit / Au hasard »); eased over a second. */
@@ -645,7 +658,7 @@ export class ThreeGameEngine {
     if (this.scene.fog instanceof THREE.Fog) this.scene.fog.color.setHex(mixHex(this.fogHex, 0x141b36, 0.82 * k));
 
     // Blackout: lights fade down to a dim glow, then come back (the rain darkens the garden a little)
-    const target = (ev?.kind === 'blackout' ? 0.16 : 1) * own.light;
+    const target = (ev?.kind === 'blackout' ? 0.16 : 1) * own.light * (this.dayRule === 'dark' && playing ? DARK_RULE_LIGHT : 1);
     this.lightLevel += (target - this.lightLevel) * Math.min(1, dt * 4);
     for (const l of this.lights) l.light.intensity = l.base * this.lightLevel;
     // The room's own lamps go out too (bedside lamp, bulb, neon tubes)
@@ -1442,7 +1455,7 @@ export class ThreeGameEngine {
 
     // Muzzle audio + spark locally for crisp feel
     this.localFireVisualCooldown = Math.max(0, this.localFireVisualCooldown - dt);
-    if (inp.fire && !this.localSim.overheated && this.localFireVisualCooldown <= 0) {
+    if (inp.fire && this.dayRule !== 'missiles' && !this.localSim.overheated && this.localFireVisualCooldown <= 0) {
       this.localFireVisualCooldown = 1 / arch.fireRate;
       soundEngine.playPelletShot(arch.heavyGun);
       const fwd = getPlaneForward(this.localSim);

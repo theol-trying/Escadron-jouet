@@ -30,8 +30,11 @@ export const PLANE_SPEED_SCALE = 0.72;
  * 16 = quick messages everywhere, team-only messages (teamOnly) and enemy signals (chat:signal).
  * 17 = « Victoires de la soirée » board in the room state (RoomState.evening).
  * 18 = public room on its own: auto start (RoomState.autoStartIn) and vote for the next room (mapVote, room:voteMap).
+ * 19 = flight log (carnet de vol) and the compass sticker.
+ * 20 = host tools (room:transferHost, room:kick, room:kicked) and the « Maître du jeu » (mj:auth, mj:action, mj:announce).
+ * 21 = « Règles du jour » (RoomSettings.dayRule, RoomState.dayRule).
  */
-export const PROTOCOL_VERSION = 20;
+export const PROTOCOL_VERSION = 21;
 
 export const REMOTE_INTERP_DELAY_MS = 95;
 export const MAX_LAG_COMPENSATION_MS = 250;

@@ -56,6 +56,7 @@ import {
   stepRoomTick,
 } from './gameLoop';
 import { DEFAULT_ROOM_SETTINGS, type ServerPlayer, type ServerRoom } from './types';
+import { isDayRuleId, resolveDayRule } from '../shared/dayRules';
 import { eveningBoard } from './evening';
 import { castMapVote, publicRoomState, stepPublicRoom } from './publicRoom';
 
@@ -924,9 +925,9 @@ export class RoomManager {
     if (room.phase === 'playing' || room.phase === 'countdown' || room.phase === 'round_end') {
       // (in « Survie » too: one team against the waves, a newcomer helps right away)
       if (respawnsFreely(room.settings.mode) || room.settings.mode === 'survival') {
-        spawnPlayerAtIndex(newPlayer, room.players.size, room.settings.mapId, roundLives(room.settings));
+        spawnPlayerAtIndex(newPlayer, room.players.size, room.settings.mapId, roundLives(room.settings), room.dayRule ?? null);
       } else {
-        spawnPlayerAtIndex(newPlayer, room.players.size, room.settings.mapId, 0);
+        spawnPlayerAtIndex(newPlayer, room.players.size, room.settings.mapId, 0, room.dayRule ?? null);
       }
     }
 
@@ -1063,6 +1064,9 @@ export class RoomManager {
     }
     if (typeof partial.friendlyFire === 'boolean') {
       room.settings.friendlyFire = partial.friendlyFire;
+    }
+    if (isDayRuleId(partial.dayRule)) {
+      room.settings.dayRule = partial.dayRule;
     }
     if (partial.timeOfDay === 'day' || partial.timeOfDay === 'night' || partial.timeOfDay === 'random') {
       room.settings.timeOfDay = partial.timeOfDay;
@@ -1263,6 +1267,8 @@ export class RoomManager {
     room.finalBlow = null;
     room.lastElimination = null;
     room.rewindHistory.length = 0;
+    // « Règles du jour »: the host's rule (« surprise » draws one now, then at each round)
+    room.dayRule = resolveDayRule(room.settings.dayRule, room.settings.mode);
     initRoundEntities(room);
 
     let idx = 0;
@@ -1277,7 +1283,7 @@ export class RoomManager {
       player.lastHitBy = null;
       player.objective = 0;
       player.finishTime = null;
-      spawnPlayerAtIndex(player, idx++, room.settings.mapId, roundLives(room.settings));
+      spawnPlayerAtIndex(player, idx++, room.settings.mapId, roundLives(room.settings), room.dayRule);
     }
 
     resetSurvival(room);
@@ -1369,6 +1375,7 @@ export class RoomManager {
       scoreboard,
       survival: survivalState(room),
       night: room.night,
+      dayRule: room.phase === 'lobby' || room.phase === 'match_end' ? null : (room.dayRule ?? null),
       finalBlow: room.phase === 'round_end' ? (room.finalBlow ?? null) : null,
       evening: eveningBoard(room),
       ...publicRoomState(room, Date.now()),
