@@ -41,8 +41,9 @@ export const PLANE_SPEED_SCALE = 0.72;
  * 27 = compact scores (room:scores).
  * 28 = « Doublé / triplé » bonus (BonusKind 'multi').
  * 29 = six more « règles du jour » (moon, mini, infinite_turbo, random_plane, fans_max, magnets).
+ * 30 = items glitter_decoy and boomerang.
  */
-export const PROTOCOL_VERSION = 29;
+export const PROTOCOL_VERSION = 30;
 
 export const REMOTE_INTERP_DELAY_MS = 95;
 export const MAX_LAG_COMPENSATION_MS = 250;

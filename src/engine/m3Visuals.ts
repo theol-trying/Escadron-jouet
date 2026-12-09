@@ -38,6 +38,7 @@ interface SecondaryProjVisual {
   heavyBombBody: THREE.Mesh;
   dartBody: THREE.Mesh;
   topBody: THREE.Group;
+  boomerangBody: THREE.Group;
 }
 
 /** Effects the special items and pickups draw with (shared with the rest of the match). */
@@ -159,6 +160,10 @@ export class MatchExtrasRenderer {
     const topMat = createCelMaterial(0x6366f1);
     const topRimMat = createCelMaterial(0xfde68a);
     this.disposables.push(dartGeo, dartTipGeo, featherGeo, dartMat, dartTipMat, featherMat, topBodyGeo, topRimGeo, topHandleGeo, topMat, topRimMat);
+    // Cardboard boomerang: two flat arms in a wide V, spinning flat
+    const boomerangArmGeo = new THREE.BoxGeometry(1.6, 0.45, 6.2).translate(0, 0, -2.6);
+    const boomerangMat = createCelMaterial(0xc2844a);
+    this.disposables.push(boomerangArmGeo, boomerangMat);
 
     this.disposables.push(
       missileGeo,
@@ -212,7 +217,15 @@ export class MatchExtrasRenderer {
       addCartoonOutline(topRim, 1.08, undefined, 'toy');
       topBody.add(topCone, topRim, new THREE.Mesh(topHandleGeo, topMat));
 
-      group.add(missileBody, waterSphere, firecrackerBody, glueMineBody, heavyBombBody, dartBody, topBody);
+      const boomerangBody = new THREE.Group();
+      for (const a of [-0.7, 0.7]) {
+        const arm = new THREE.Mesh(boomerangArmGeo, boomerangMat);
+        arm.rotation.y = a;
+        addCartoonOutline(arm, 1.1, undefined, 'toy');
+        boomerangBody.add(arm);
+      }
+
+      group.add(missileBody, waterSphere, firecrackerBody, glueMineBody, heavyBombBody, dartBody, topBody, boomerangBody);
       scene.add(group);
       this.secProjs.push({
         group,
@@ -223,6 +236,7 @@ export class MatchExtrasRenderer {
         heavyBombBody,
         dartBody,
         topBody,
+        boomerangBody,
       });
     }
 
@@ -395,6 +409,11 @@ export class MatchExtrasRenderer {
       slot.heavyBombBody.visible = sp.kind === 'heavy_bomb';
       slot.dartBody.visible = sp.kind === 'dart';
       slot.topBody.visible = sp.kind === 'spinning_top';
+      slot.boomerangBody.visible = sp.kind === 'boomerang';
+      if (sp.kind === 'boomerang') {
+        // Flat and whirling
+        slot.group.rotation.set(0, elapsedTime * 22 + i, 0);
+      }
       if (sp.kind === 'spinning_top') {
         // The top stays upright and spins, wobbling a little
         slot.group.rotation.set(Math.sin(elapsedTime * 5 + i) * 0.18, elapsedTime * 16, Math.cos(elapsedTime * 5 + i) * 0.18);
@@ -444,6 +463,11 @@ export class MatchExtrasRenderer {
     const flicker = 0.7 + 0.3 * Math.sin(performance.now() * 0.05 + sp.id);
     if (sp.kind === 'rubber_missile') fx.glow.add(tx, ty, tz, 3.2 * flicker, 0xff9a3c, 0.9);
     else if (sp.kind === 'spinning_top') fx.glow.add(pos.x, pos.y, pos.z, 6 * flicker, 0xa5b4fc, 0.45);
+    else if (sp.kind === 'glitter_decoy') {
+      // The cloud shimmers in every colour
+      const hue = (performance.now() * 0.0004 + sp.id * 0.13) % 1;
+      fx.glow.add(pos.x, pos.y, pos.z, 16 * flicker, new THREE.Color().setHSL(hue, 0.9, 0.7).getHex(), 0.5);
+    }
     else if (sp.kind === 'firecracker') {
       fx.glow.add(tx, ty, tz, 2.6 * flicker, 0xfff1b0, 1);
       fx.glow.add(tx, ty, tz, 4.5 * flicker, 0xff7a1a, 0.5);
@@ -471,6 +495,28 @@ export class MatchExtrasRenderer {
         const a = performance.now() * 0.02 + sp.id;
         fx.pool.spawnBurst(pos.x + Math.cos(a) * 4, pos.y + 1, pos.z + Math.sin(a) * 4, 1, [0xfde68a, 0xa5b4fc, 0xffffff], 18, 0.4, 20, 0.25);
         wait += 0.05 / rate;
+      } else if (sp.kind === 'glitter_decoy') {
+        // A swirl of glitter: little sparks of every colour all around the cloud
+        for (let k = 0; k < 3; k++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = Math.random() * 10;
+          fx.pool.spawnBurst(
+            pos.x + Math.cos(a) * r,
+            pos.y + (Math.random() - 0.5) * 8,
+            pos.z + Math.sin(a) * r,
+            1,
+            [0xf0abfc, 0xfde047, 0x67e8f9, 0xffffff, 0x86efac],
+            10,
+            0.8,
+            -4,
+            0.7
+          );
+        }
+        wait += 0.03 / rate;
+      } else if (sp.kind === 'boomerang') {
+        // A faint whirl of dust behind it
+        fx.pool.spawnBurst(pos.x, pos.y, pos.z, 1, [0xe7c9a0, 0xffffff], 5, 0.3, 0, 0.2);
+        wait += 0.04 / rate;
       } else if (sp.kind === 'heavy_bomb') {
         // A thin trail of smoke behind the falling bomb
         fx.smoke.puff(pos.x, pos.y, pos.z, 0.1, 1.6, 0.5);
@@ -522,6 +568,11 @@ export class MatchExtrasRenderer {
       fx.pool.spawnBurst(x, y, z, n(8, 12), [0x6366f1, 0xfde68a, 0xffffff], 60, 1.2, 30, 0.45);
       fx.confetti.burst(x, y, z, n(6, 18), [0x6366f1, 0xfde68a, 0xa5b4fc], 50);
       soundEngine.playPopExplosion(pos);
+    } else if (sp.kind === 'glitter_decoy') {
+      // The last glitter falls like snow
+      fx.pool.spawnBurst(x, y, z, n(10, 16), [0xf0abfc, 0xfde047, 0x67e8f9, 0xffffff], 25, 1.4, 20, 0.6);
+    } else if (sp.kind === 'boomerang') {
+      fx.pool.spawnBurst(x, y, z, n(4, 6), [0xc2844a, 0xe7c9a0, 0xffffff], 30, 0.9, 40, 0.35);
     } else if (sp.kind === 'glue_mine') {
       fx.glow.flash(x, y, z, 9, 0xfde047, 0.25, 0.7);
       fx.pool.spawnBurst(x, y, z, n(8, 10), [0xeab308, 0xfef9c3, 0xfacc15], 30, 1.4, 70, 0.6);

@@ -72,6 +72,13 @@ function sharedParts(): Shared {
   const dartShaft = new THREE.CylinderGeometry(0.08, 0.08, 1.5, 5).rotateX(Math.PI / 2);
   const dartPoint = new THREE.ConeGeometry(0.12, 0.4, 5).rotateX(Math.PI / 2).translate(0, 0, -0.95);
   const topCone = new THREE.ConeGeometry(0.55, 0.7, 12).rotateX(Math.PI).translate(0, -0.2, 0);
+  // Glitter tube (pink, a yellow cap) and a cardboard boomerang (two flat arms in a V)
+  const glitterTube = new THREE.CylinderGeometry(0.34, 0.34, 1.2, 12).rotateX(Math.PI / 2);
+  const glitterCap = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 12).rotateX(Math.PI / 2).translate(0, 0, -0.72);
+  const glitterMat = mat('glitter_decoy');
+  const glitterCapMat = accent('glitter_decoy');
+  const boomerangArm = new THREE.BoxGeometry(0.34, 0.1, 1.2).translate(0, 0, -0.5);
+  const boomerangMat = mat('boomerang');
   const topRim = new THREE.CylinderGeometry(0.6, 0.6, 0.18, 14).translate(0, 0.2, 0);
   // Firecracker: red-orange stick with a band and a dark fuse at the back
   const crackerBody = new THREE.CylinderGeometry(0.28, 0.28, 1.9, 10).rotateX(Math.PI / 2);
@@ -142,6 +149,20 @@ function sharedParts(): Shared {
         return g;
       },
       repair_tape: () => mesh(tape, tapeMat),
+      glitter_decoy: () => {
+        const g = new THREE.Group();
+        g.add(mesh(glitterTube, glitterMat), mesh(glitterCap, glitterCapMat, false));
+        return g;
+      },
+      boomerang: () => {
+        const g = new THREE.Group();
+        for (const a of [-0.65, 0.65]) {
+          const arm = mesh(boomerangArm, boomerangMat);
+          arm.rotation.y = a;
+          g.add(arm);
+        }
+        return g;
+      },
       magnet: () => {
         const g = new THREE.Group();
         g.add(mesh(magnet, magnetMat));
@@ -213,6 +234,8 @@ export class HeldItemRack {
     if (this.belly && this.shownId === 'water_bomb') {
       const w = Math.sin(elapsedTime * 9) * 0.06;
       this.belly.scale.set(1 + w, 1 - w, 1 + w);
+    } else if (this.belly && this.shownId === 'boomerang') {
+      this.belly.rotation.y = Math.sin(elapsedTime * 3) * 0.25;
     } else if (this.belly && this.shownId === 'spinning_top') {
       this.belly.rotation.y = elapsedTime * 6;
     } else if (this.belly && this.shownId === 'bubble_shield') {

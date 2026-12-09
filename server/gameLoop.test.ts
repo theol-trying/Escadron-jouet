@@ -9,7 +9,7 @@ import { KING_CONTESTED_RATE, getKingZone, getRaceCourse } from '../shared/objec
 import { ITEM_RAIN_MAX, MISSILES_REFILL_SECONDS, MISSILES_START } from '../shared/dayRules';
 import { initRoundEntities, spawnPlayerAtIndex, stepRoomTick, type LoopCallbacks } from './gameLoop';
 import { stepItemRain } from './loop/powerUps';
-import { SPINNING_TOP_SPEED } from '../shared/powerups';
+import { BOOMERANG, SPINNING_TOP_SPEED } from '../shared/powerups';
 import { CONTAGION_FLY_HP, CONTAGION_STING, contagionOutcome, patientZeroCount } from '../shared/contagion';
 import { prepareContagionRound, restoreHomePlanes } from './contagion';
 import { resetSocks } from './sockSteal';
@@ -22,7 +22,7 @@ import { applyCombatDamage, handlePlaneCrashDamage } from './loop/damage';
 import { ASSIST_POINTS, RESCUE_POINTS, SHUTDOWN_POINTS, multiKillBonus, streakBonus, type MatchBonus } from '../shared/bounties';
 import { ROUND_END_WITH_REPLAY } from './loop/round';
 import { getMoverColliders } from '../shared/maps/movers';
-import { DEFAULT_ROOM_SETTINGS, type ServerPlayer, type ServerRoom } from './types';
+import { DEFAULT_ROOM_SETTINGS, type ServerPlayer, type ServerRoom, type ServerSecondaryProjectile } from './types';
 import { eveningBoard } from './evening';
 
 function makePlayer(id: string, overrides: Partial<ServerPlayer> = {}): ServerPlayer {
@@ -734,6 +734,80 @@ test('new items: three fast straight darts, a slow spinning top that chases the 
   for (let i = 0; i < 20; i++) stepRoomTick(room, 1 / 30, cb);
   assert.ok(Math.abs(Math.hypot(top.vx, top.vy, top.vz) - SPINNING_TOP_SPEED) < 1, 'constant slow speed');
   assert.ok(top.vx > 10, 'it veers toward the enemy');
+});
+
+test('glitter decoy lures the missiles, a barrel roll shakes them off, the boomerang hits out and back', () => {
+  const cb = makeCallbacks();
+  const at = (id: string, x: number, z: number) => makePlayer(id, { sim: { ...makePlayer(id).sim, x, y: 200, z } });
+
+  // A missile from « a » flying at « b »; « b » leaves glitter off to the side: the missile turns to it and bursts there
+  const a = at('a', 0, 300);
+  const b = at('b', 0, -60);
+  const room = makeRoom([a, b]);
+  b.sim.invulnTimer = 0;
+  const missile = { id: 1, kind: 'rubber_missile' as const, ownerId: 'a', team: 'none' as const, x: 0, y: 200, z: 100, vx: 0, vy: 0, vz: -250, damage: 34, radius: 4, ttl: 3, maxTtl: 3.2 };
+  room.secondaryProjectiles.push(missile, {
+    id: 2, kind: 'glitter_decoy', ownerId: 'b', team: 'none', x: 60, y: 200, z: 70, vx: 0, vy: 0, vz: 0, damage: 0, radius: 9, ttl: 2.5, maxTtl: 2.6,
+  });
+  stepRoomTick(room, 1 / 30, cb);
+  assert.ok(missile.vx > 5, 'the missile veers toward the glitter');
+  for (let i = 0; i < 30; i++) stepRoomTick(room, 1 / 30, cb);
+  assert.ok(!room.secondaryProjectiles.includes(missile), 'it burst in the glitter');
+  assert.equal(b.sim.hp, b.sim.maxHp, 'the plane was not hit');
+
+  // A barrel roll right in front of a missile: it loses its lock and flies straight on for a moment
+  const c = at('c', 0, 300);
+  const d = at('d', 0, -60);
+  const r2 = makeRoom([c, d]);
+  const m2: ServerSecondaryProjectile = { ...missile, id: 3, ownerId: 'c', x: 30, z: -10, vx: -100, vz: -230 };
+  r2.secondaryProjectiles.push(m2);
+  d.sim.barrelRollTimer = 0.3;
+  stepRoomTick(r2, 1 / 30, cb);
+  assert.ok((m2.lockLost ?? 0) > 0.9, 'lock lost');
+  const vx = m2.vx;
+  stepRoomTick(r2, 1 / 30, cb);
+  assert.equal(m2.vx, vx, 'no steering while the lock is lost');
+
+  // Boomerang: hits « f » on the way out, not twice on the same leg, and again on the way back
+  const e = at('e', 0, 300);
+  const f = at('f', 0, 0);
+  const r3 = makeRoom([e, f]);
+  f.sim.invulnTimer = 0;
+  const hp0 = f.sim.hp;
+  const boom = { id: 4, kind: 'boomerang' as const, ownerId: 'e', team: 'none' as const, x: 0, y: 200, z: 8, vx: 0, vy: 0, vz: -290, damage: BOOMERANG.damage, radius: BOOMERANG.radius, ttl: 3, maxTtl: 3.2, curve: 1 as const, returning: false, hitOut: [] as string[], hitBack: [] as string[] };
+  r3.secondaryProjectiles.push(boom);
+  stepRoomTick(r3, 1 / 30, cb);
+  assert.equal(f.sim.hp, hp0 - BOOMERANG.damage, 'hit on the way out');
+  f.sim.invulnTimer = 0;
+  Object.assign(boom, { x: f.sim.x, y: f.sim.y, z: f.sim.z + 6, vx: 0, vy: 0, vz: -290 });
+  stepRoomTick(r3, 1 / 30, cb);
+  assert.equal(f.sim.hp, hp0 - BOOMERANG.damage, 'once per leg');
+  // On its way back (« e » is behind « f », so it flies back through it)
+  Object.assign(boom, { returning: true, x: f.sim.x, y: f.sim.y, z: f.sim.z - 8, vx: 0, vy: 0, vz: 300 });
+  stepRoomTick(r3, 1 / 30, cb);
+  assert.equal(f.sim.hp, hp0 - 2 * BOOMERANG.damage, 'hit again on the way back');
+  // Then it comes back to the thrower and disappears
+  for (let i = 0; i < 90 && r3.secondaryProjectiles.includes(boom); i++) stepRoomTick(r3, 1 / 30, cb);
+  assert.ok(!r3.secondaryProjectiles.includes(boom), 'caught again (or out of time)');
+
+  // Thrown for real: it curves away and comes back into the thrower's hand before running out
+  const g = at('g', 0, 0);
+  const r4 = makeRoom([g]);
+  g.sim.secondaryPowerUp = 'boomerang';
+  g.sim.secondaryUses = 2;
+  g.inputQueue.push(makeInput(1, 1 / 30, { useSecondary: true }));
+  stepRoomTick(r4, 1 / 30, cb);
+  const thrown = r4.secondaryProjectiles.find((s) => s.kind === 'boomerang');
+  assert.ok(thrown, 'thrown');
+  let farthest = 0;
+  let ticks = 0;
+  while (r4.secondaryProjectiles.includes(thrown) && ticks < 200) {
+    stepRoomTick(r4, 1 / 30, cb);
+    farthest = Math.max(farthest, Math.hypot(thrown.x - g.sim.x, thrown.z - g.sim.z));
+    ticks++;
+  }
+  assert.ok(farthest > 120, `it flies away (${farthest.toFixed(0)})`);
+  assert.ok(thrown.ttl > 0, `back before running out (${ticks} ticks)`);
 });
 
 test('bonuses: streaks with a little repair, end of a streak, assists, rescue of a teammate', () => {

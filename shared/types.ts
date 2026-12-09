@@ -42,7 +42,9 @@ export type PowerUpId =
   | 'repair_tape'
   | 'magnet'
   | 'dart'
-  | 'spinning_top';
+  | 'spinning_top'
+  | 'glitter_decoy'
+  | 'boomerang';
 
 export type SecondaryProjectileKind =
   | 'rubber_missile'
@@ -52,7 +54,9 @@ export type SecondaryProjectileKind =
   | 'dart'
   | 'spinning_top'
   // The die-cast bomber's power (shared/planePowers.ts)
-  | 'heavy_bomb';
+  | 'heavy_bomb'
+  | 'glitter_decoy'
+  | 'boomerang';
 
 /** tutorial = « Premier vol » (guided first flight, solo, never ends on its own) */
 export type GameModeId =

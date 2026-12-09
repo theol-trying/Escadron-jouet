@@ -9,7 +9,7 @@ import {
 } from './powerups';
 
 test('all 10 power-ups are defined with French labels and valid uses', () => {
-  assert.equal(POWERUP_ORDER.length, 10);
+  assert.equal(POWERUP_ORDER.length, 12);
   for (const id of POWERUP_ORDER) {
     const def = POWERUPS[id];
     assert.ok(def, `missing definition for ${id}`);

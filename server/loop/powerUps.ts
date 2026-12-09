@@ -7,9 +7,9 @@ import {
   MISSILES_MAX,
   MISSILES_REFILL_SECONDS,
 } from '../../shared/dayRules';
-import { getPlaneForward } from '../../shared/flightPhysics';
+import { getPlaneForward, getPlaneRight } from '../../shared/flightPhysics';
 import type { MapDefinition } from '../../shared/maps/types';
-import { POWERUPS, SPINNING_TOP_SPEED, pickRandomPowerUp } from '../../shared/powerups';
+import { BOOMERANG, GLITTER, POWERUPS, SPINNING_TOP_SPEED, pickRandomPowerUp } from '../../shared/powerups';
 import type { PowerUpId } from '../../shared/types';
 import { canDamageTarget } from '../../shared/rules';
 import type { ServerPlayer, ServerRoom } from '../types';
@@ -329,6 +329,54 @@ export function activateSecondaryPowerUp(
       radius: 5,
       ttl: 10,
       maxTtl: 10,
+    });
+    return;
+  }
+
+  if (powerUpId === 'glitter_decoy') {
+    // A glitter cloud dropped behind, drifting slowly: the missiles and tops after us chase it
+    room.secondaryProjectiles.push({
+      id: room.nextProjectileId++,
+      kind: 'glitter_decoy',
+      ownerId: player.id,
+      team: player.team,
+      x: player.sim.x - fwd.x * 12,
+      y: player.sim.y - fwd.y * 12,
+      z: player.sim.z - fwd.z * 12,
+      vx: fwd.x * player.sim.speed * 0.25,
+      vy: 4,
+      vz: fwd.z * player.sim.speed * 0.25,
+      damage: 0,
+      radius: GLITTER.burstRadius,
+      ttl: GLITTER.life,
+      maxTtl: GLITTER.life,
+    });
+    return;
+  }
+
+  if (powerUpId === 'boomerang') {
+    // Thrown ahead, it curves (to the side the plane leans, else to the left) and comes back
+    const right = getPlaneRight(player.sim);
+    const curve: 1 | -1 = right.y > 0.08 ? -1 : right.y < -0.08 ? 1 : room.nextProjectileId % 2 === 0 ? 1 : -1;
+    room.secondaryProjectiles.push({
+      id: room.nextProjectileId++,
+      kind: 'boomerang',
+      ownerId: player.id,
+      team: player.team,
+      x: player.sim.x + fwd.x * 9,
+      y: player.sim.y + fwd.y * 9,
+      z: player.sim.z + fwd.z * 9,
+      vx: fwd.x * BOOMERANG.speed,
+      vy: fwd.y * BOOMERANG.speed,
+      vz: fwd.z * BOOMERANG.speed,
+      damage: BOOMERANG.damage,
+      radius: BOOMERANG.radius,
+      ttl: BOOMERANG.life,
+      maxTtl: BOOMERANG.life,
+      curve,
+      returning: false,
+      hitOut: [],
+      hitBack: [],
     });
     return;
   }

@@ -64,7 +64,8 @@ export function stepPlayerFlight(
       room.powerUps,
       roundDuration(room.settings.mode) - room.roundTimer,
       room.suddenDeath ? computeVacuumState(room.suddenDeathElapsed, map) : null,
-      room.socks ?? null
+      room.socks ?? null,
+      homingThreat(room, player)
     );
     if (autopilot) latestInput = { ...latestInput, fire: false, useSecondary: false, usePower: false, barrelRollDir: 0 };
     else player.lastProcessedSeq = latestInput.seq;
@@ -225,4 +226,21 @@ export function firePrimary(room: ServerRoom, player: ServerPlayer, arch: PlaneA
     heavy: arch.heavyGun,
     ttl: 1.4 * (up?.rangeMul ?? 1),
   });
+}
+
+/** The closest enemy missile or spinning top coming at this plane (distance), for the bots' dodges. */
+function homingThreat(room: ServerRoom, player: ServerPlayer): number | null {
+  let best: number | null = null;
+  for (const sp of room.secondaryProjectiles) {
+    if (sp.kind !== 'rubber_missile' && sp.kind !== 'spinning_top') continue;
+    if (sp.ownerId === player.id || (player.team !== 'none' && sp.team === player.team)) continue;
+    const dx = player.sim.x - sp.x;
+    const dy = player.sim.y - sp.y;
+    const dz = player.sim.z - sp.z;
+    const d = Math.hypot(dx, dy, dz);
+    const v = Math.hypot(sp.vx, sp.vy, sp.vz);
+    if (d > 200 || v < 1 || (dx * sp.vx + dy * sp.vy + dz * sp.vz) / (d * v) < 0.75) continue;
+    if (best === null || d < best) best = d;
+  }
+  return best;
 }

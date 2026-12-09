@@ -779,6 +779,14 @@ class SoundEngine {
       // The top is pulled and whirrs off
       this.blip('triangle', 260, 1100, 0.15, 0.45, pos);
       this.noiseBurst('bandpass', 900, 2600, 0.08, 0.4, pos, 3);
+    } else if (powerUpId === 'glitter_decoy') {
+      // A shimmering shake of glitter
+      this.noiseBurst('highpass', 6000, 9000, 0.1, 0.5, pos, 2);
+      [1568, 2093, 2637, 3136].forEach((f, k) => this.blip('sine', f, f, 0.05, 0.12, pos, k * 0.05));
+    } else if (powerUpId === 'boomerang') {
+      // Whoop-whoop of the spinning cardboard
+      this.noiseBurst('bandpass', 700, 1500, 0.14, 0.35, pos, 4);
+      this.blip('triangle', 330, 520, 0.08, 0.3, pos);
     } else if (powerUpId === 'repair_tape') {
       this.playRepair();
     } else {

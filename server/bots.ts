@@ -138,7 +138,9 @@ export function computeBotInput(
   /** Sudden death: the giant vacuum (its safe circle shrinks, its nozzle sucks planes in) */
   vacuum: VacuumState | null = null,
   /** « Vole la chaussette »: where the socks are */
-  socks: SockRoomState | null = null
+  socks: SockRoomState | null = null,
+  /** A rubber missile or a spinning top homing on this bot: how far (null when none) */
+  threatDist: number | null = null
 ): PlayerInputState {
   // A fly: the « Survie » enemy, or a pilot turned into a fly in « Contagion »: it rams and stings
   const isFly = bot.enemyKind === 'fly' || bot.cosmetics.planeId === 'fly';
@@ -540,6 +542,11 @@ export function computeBotInput(
       wantsSecondary = true;
     } else if (sim.secondaryPowerUp === 'spinning_top' && nearestEnemy && enemyDist < 260) {
       wantsSecondary = true;
+    } else if (sim.secondaryPowerUp === 'glitter_decoy' && threatDist !== null && threatDist < 160) {
+      // A missile on our tail: glitter behind us
+      wantsSecondary = true;
+    } else if (sim.secondaryPowerUp === 'boomerang' && nearestEnemy && !obstacleAhead && enemyDist < 170 && shotDot > 0.8) {
+      wantsSecondary = true;
     } else if (
       (sim.secondaryPowerUp === 'rubber_missile' ||
         sim.secondaryPowerUp === 'firecracker' ||
@@ -563,6 +570,11 @@ export function computeBotInput(
     else if (power.id === 'ghost' || power.id === 'rotor_shield') wantsPower = sim.hp < sim.maxHp * 0.65 && enemyDist < 130;
     else if (power.id === 'heavy_bomb') wantsPower = enemyDist < 110 && shotDot > 0.8 && nearestEnemy.sim.y < sim.y + 10;
     else if (power.id === 'tailwind') wantsPower = enemyDist > 160 || sim.hp < sim.maxHp * 0.35;
+  }
+
+  // « Tonneau d'esquive »: a missile right behind, a barrel roll at the last moment
+  if (threatDist !== null && threatDist < 55 && sim.barrelRollCooldown <= 0 && !bot.enemyKind) {
+    barrelRollDir = (Math.floor(elapsedTime * 2) % 2 === 0 ? 1 : -1) as -1 | 1;
   }
 
   if (settings.mode === 'ring_race' || isFly) {

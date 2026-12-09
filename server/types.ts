@@ -48,6 +48,13 @@ export interface ServerSecondaryProjectile {
   radius: number;
   ttl: number;
   maxTtl: number;
+  /** « Tonneau d'esquive »: a missile or a top that lost its lock flies straight on this long */
+  lockLost?: number;
+  /** « Boomerang en carton »: which way it curves, whether it is on its way back, who it already hit on each leg */
+  curve?: 1 | -1;
+  returning?: boolean;
+  hitOut?: string[];
+  hitBack?: string[];
 }
 
 export interface ServerPowerUpPickup {

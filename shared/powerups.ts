@@ -14,6 +14,42 @@ export interface PowerUpDefinition {
 /** Cruise speed of the « Toupie volante » (slow: it can be outrun with the turbo) */
 export const SPINNING_TOP_SPEED = 120;
 
+/**
+ * « Paillettes leurres »: a glitter cloud left behind that lures the rubber missiles and spinning
+ * tops of the other side (they chase it instead of the plane and burst in it).
+ */
+export const GLITTER = {
+  /** Seconds the cloud lasts */
+  life: 2.6,
+  /** A homing item this close bursts in the glitter */
+  burstRadius: 9,
+  /** Homing items see the cloud as this much closer than a plane (they prefer it) */
+  lure: 0.45,
+};
+
+/**
+ * « Tonneau d'esquive »: a barrel roll while a missile or a top homing on you is this close makes it
+ * lose its lock for a while (it flies straight on).
+ */
+export const DODGE_ROLL_RANGE = 75;
+export const DODGE_LOCK_LOSS = 1.1;
+
+/** « Boomerang en carton »: an arc out, then back to the thrower; hits on the way out and back. */
+export const BOOMERANG = {
+  speed: 290,
+  /** Turn rate on the way out (rad/s): a wide curve */
+  turnRate: 2.3,
+  /** Seconds before it heads back */
+  outTime: 1.0,
+  /** Steering toward the thrower on the way back */
+  homing: 5.5,
+  life: 3.2,
+  damage: 22,
+  radius: 4,
+  /** Back in the thrower's hand within this distance */
+  catchRadius: 12,
+};
+
 export const POWERUP_ORDER: PowerUpId[] = [
   'rubber_missile',
   'water_bomb',
@@ -25,6 +61,8 @@ export const POWERUP_ORDER: PowerUpId[] = [
   'magnet',
   'dart',
   'spinning_top',
+  'glitter_decoy',
+  'boomerang',
 ];
 
 export const POWERUPS: Record<PowerUpId, PowerUpDefinition> = {
@@ -115,6 +153,24 @@ export const POWERUPS: Record<PowerUpId, PowerUpDefinition> = {
     shortDescFr: 'Toupie lente qui poursuit l’ennemi le plus proche',
     uses: 1,
     colorHex: '#6366F1',
+    accentHex: '#FDE68A',
+    kind: 'offensive',
+  },
+  glitter_decoy: {
+    id: 'glitter_decoy',
+    nameFr: 'Paillettes leurres',
+    shortDescFr: 'Nuage de paillettes qui détourne missiles et toupies (x2)',
+    uses: 2,
+    colorHex: '#E879F9',
+    accentHex: '#FDE68A',
+    kind: 'defensive',
+  },
+  boomerang: {
+    id: 'boomerang',
+    nameFr: 'Boomerang en carton',
+    shortDescFr: 'Part en arc de cercle et revient : touche à l’aller et au retour (x2)',
+    uses: 2,
+    colorHex: '#C2844A',
     accentHex: '#FDE68A',
     kind: 'offensive',
   },

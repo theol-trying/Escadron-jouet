@@ -280,6 +280,56 @@ export function drawPowerUpIcon(ctx: CanvasRenderingContext2D, id: PowerUpId, si
       ctx.stroke();
       break;
     }
+    case 'glitter_decoy': {
+      // A glitter tube pouring a cloud of little stars
+      ctx.save();
+      ctx.translate(36, 60);
+      ctx.rotate(-Math.PI / 5);
+      ctx.beginPath();
+      roundedRect(ctx, -9, -22, 18, 40, 5);
+      shape();
+      ctx.beginPath();
+      roundedRect(ctx, -11, -28, 22, 9, 3);
+      shape(def.accentHex);
+      ctx.restore();
+      const star = (x: number, y: number, r: number, fill: string) => {
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI) / 4 - Math.PI / 2;
+          const rr = k % 2 === 0 ? r : r * 0.42;
+          ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        shape(fill);
+      };
+      star(64, 30, 10, SPARK);
+      star(78, 50, 7, '#FFFFFF');
+      star(60, 52, 6, '#A5F3FC');
+      break;
+    }
+    case 'boomerang': {
+      // A cardboard boomerang (a wide V) with a curved arrow coming back
+      ctx.beginPath();
+      ctx.moveTo(18, 60);
+      ctx.quadraticCurveTo(50, 18, 82, 60);
+      ctx.lineTo(70, 66);
+      ctx.quadraticCurveTo(50, 38, 30, 66);
+      ctx.closePath();
+      shape(def.accentHex);
+      ctx.beginPath();
+      ctx.arc(50, 64, 18, Math.PI * 0.15, Math.PI * 0.85);
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(30, 74);
+      ctx.lineTo(33, 84);
+      ctx.lineTo(40, 77);
+      ctx.closePath();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      break;
+    }
     default: {
       const never: never = id;
       return never;
