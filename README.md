@@ -75,6 +75,9 @@ puis utiliser un objet, vue cockpit). Les consignes affichent tes propres touche
   **vrai miroir** reflète la partie, et gare aux **toilettes** : plonger dans la cuvette est fatal.
 - **Le garage** — vélo **suspendu au plafond**, établi et panneau à outils, étagères en métal, et la **porte de garage**
   qui se ferme et s’ouvre grand toute seule : les **rafales** (et les feuilles) suivent son ouverture.
+- **Le salon** — canapé sous les fenêtres (un **courant d’air** en descend), table basse sur le tapis, **télé** qui
+  passe un dessin animé, **feu de cheminée** (l’air chaud fait monter les avions, mais les flammes sont fatales),
+  bibliothèque, fauteuil, lampadaire et un **ventilateur au plafond** dont les pales tournent (elles cognent).
 
 Des **événements** surviennent en cours de partie : un chat géant traverse la pièce (obstacle qui bouscule les avions,
 et qui **donne des coups de patte** à ceux qui passent devant lui), ou le courant saute quelques secondes. Quatre
@@ -91,7 +94,7 @@ Père Noël sur chaque avion ([`src/engine/christmasDecor.ts`](src/engine/christ
 saison : ajouter `?noel=1` à l’adresse (`?noel=0` pour l’enlever).
 
 **Billes dorées** : trois billes dorées sont cachées dans chaque pièce (sous les meubles, derrière un carton, au
-milieu du mobile…). Il suffit de passer dedans pour la ramasser ; trouver les 21 débloque la peinture **Bille d’Or**.
+milieu du mobile…). Il suffit de passer dedans pour la ramasser ; trouver les 24 débloque la peinture **Bille d’Or**.
 Le compte est dans le hangar.
 
 **De jour ou de nuit** : dans le salon, l’hôte choisit le **moment** (Jour, Nuit ou Au hasard, tiré à chaque match ;
@@ -102,7 +105,7 @@ change, pas les règles.
 
 **Musique et jingles** : chaque pièce a son air en vol (« Marche des jouets » au bureau, « Polka des casseroles » à la
 cuisine, « Brise du jardin », « Mystère au grenier », « Le petit train » dans la chambre, « Bulles et canards » à la
-salle de bain, « Rock du garage »), un peu plus lent et feutré la nuit. De courts jingles marquent le compte à rebours,
+salle de bain, « Rock du garage », « Au coin du feu » au salon), un peu plus lent et feutré la nuit. De courts jingles marquent le compte à rebours,
 le départ, une manche gagnée ou perdue, la fin du match, les vagues de la Survie et les objets débloqués.
 
 ### Pendant la partie
@@ -128,6 +131,9 @@ le départ, une manche gagnée ou perdue, la fin du match, les vagues de la Surv
   la même chose. Affichés quelques secondes, au nom et à la couleur du pilote.
 - **Signaler un ennemi** (touche **F**) : l’adversaire le plus proche du viseur est marqué « repéré » pendant
   5 secondes pour toute l’équipe (nom visible de loin, flèche jaune au bord de l’écran), avec un petit bip.
+- **Klaxon** (touche **H**) : chaque avion a son klaxon de jouet (bip-bip du jet, sonnette du biplan, couinement du
+  planeur, corne grave du bombardier, sirène de l’hélicoptère, langue de belle-mère de l’avion en papier), entendu
+  par toute la salle depuis l’avion, avec un 📯 devant son nom (une fois toutes les 1,2 s au plus).
 - **Revoir l’action** (touche **R** une fois abattu) : rediffusion des 5 secondes avant la chute, caméra derrière celui
   qui t’a abattu ; **R** pour revenir au direct.
 - **Spectateur « réalisateur »** : une fois hors de la manche (ou en attendant de réapparaître), la caméra choisit
@@ -203,7 +209,7 @@ affiche ce qu’il reste à faire pour chaque objet) :
 | Peinture Violet Galaxie | 1 match gagné |
 | Autocollant Couronne | 2 matchs gagnés |
 | Peinture Or Trophée | 3 matchs gagnés |
-| Peinture Bille d’Or | les 21 billes dorées cachées dans les pièces ([`src/goldenMarbles.ts`](src/goldenMarbles.ts)) |
+| Peinture Bille d’Or | les 24 billes dorées cachées dans les pièces ([`src/goldenMarbles.ts`](src/goldenMarbles.ts)) |
 | Autocollant Boussole | 6 défis du jour réussis |
 
 **Carnet de vol** (bouton « Carnet » du menu) : trois **défis du jour** (les mêmes pour tout le monde, tirés d’après
@@ -239,6 +245,7 @@ Le **mode de contrôle** se choisit dans *Paramètres* ou dans la fenêtre *Comm
 | Couper le son | **M** | **M** |
 | Messages rapides (à tous / à l’équipe) | **1 à 4** / **5 à 8** | **1 à 4** / **5 à 8** |
 | Signaler l’ennemi visé | **F** | **F** |
+| Klaxon | **H** | **H** |
 | Revoir l’action (une fois abattu) | **R** | **R** |
 | Photo à télécharger | **C** | **C** |
 | Clip vidéo de 15 s (démarrer / arrêter) | **X** | **X** |
@@ -290,6 +297,7 @@ qu’il survole (même en qualité Basse). La fumée s’efface quand elle passe
 **Sons** : chaque pièce a son ambiance (calme du bureau avec son tic-tac, brise et oiseaux au jardin, vent qui siffle
 sous le toit du grenier, gouttes de la salle de bain, rue derrière la porte du garage) et ses bruits placés en 3D, là
 où ils sont : frigo, ventilateur, plaques, mixeur, vapeur du bain, toilettes, machine à laver, arroseur, néons, rafales,
+feu qui crépite et dessin animé de la télé au salon,
 petit train qui fait tchou-tchou et siffle, carillon du mobile, chat qui ronronne et miaule en donnant ses coups de
 patte. Les nouveaux effets ont leur son (étincelles, confettis, pièce qui casse, moteur en feu, éclaboussures). Tout cela
 se règle avec le volume *Ambiance de la pièce* (les effets avec *Effets sonores*).
@@ -338,7 +346,7 @@ Le jeu joue des musiques synthétisées (« Boîte à musique » au menu, un air
    ```
 
    `moment` vaut `'menu'` (écran titre, salon) ou `'match'` (en vol). Ajoute `mapId: 'garden'` (ou `'desk'`,
-   `'kitchen'`, `'attic'`, `'bedroom'`, `'bathroom'`, `'garage'`) pour réserver un morceau à une pièce ; sans `mapId`,
+   `'kitchen'`, `'attic'`, `'bedroom'`, `'bathroom'`, `'garage'`, `'living_room'`) pour réserver un morceau à une pièce ; sans `mapId`,
    il joue dans toutes les pièces qui n’ont pas le leur. Quand plusieurs morceaux existent pour un moment, ils
    s’enchaînent ; un seul morceau tourne en boucle. Si un fichier ne se lit pas, le jeu revient tout seul à la
    musique synthétisée de la pièce.

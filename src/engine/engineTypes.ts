@@ -32,6 +32,8 @@ export interface ProjectedLabel {
   isTarget: boolean;
   /** Pointed at by a teammate (« signaler un ennemi ») */
   signaled?: boolean;
+  /** Sounding its toy horn right now */
+  honking?: boolean;
 }
 
 export interface MinimapBlip {

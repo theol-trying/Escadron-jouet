@@ -43,6 +43,11 @@ export const GOLDEN_MARBLES: Record<MapId, ReadonlyArray<{ x: number; y: number;
     { x: -160, y: 54, z: -135 },
     { x: 150, y: 62, z: -155 },
   ],
+  living_room: [
+    { x: 0, y: 18, z: -40 },
+    { x: -228, y: 205, z: -40 },
+    { x: 228, y: 130, z: 45 },
+  ],
 };
 
 export const MARBLE_TOTAL = Object.values(GOLDEN_MARBLES).reduce((n, list) => n + list.length, 0);

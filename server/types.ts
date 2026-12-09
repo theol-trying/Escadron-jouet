@@ -101,6 +101,8 @@ export interface ServerPlayer {
   lastQuickAt?: number;
   /** Time of the last enemy signal (anti-spam) */
   lastSignalAt?: number;
+  /** Time of the last toy horn (anti-spam) */
+  lastHonkAt?: number;
   /** « Survie »: a fly, a drone or the boss of the waves (always a bot, team red) */
   enemyKind?: 'fly' | 'drone' | 'boss';
   /** « Que des missiles » (règle du jour): seconds toward the next missile reloaded */

@@ -185,6 +185,7 @@ export const FR = {
       team3: 'À l’équipe : « Regroupez-vous ! »',
       team4: 'À l’équipe : « Attention derrière ! »',
       signal: 'Signaler l’ennemi visé à l’équipe',
+      honk: 'Klaxon de son avion',
       replay: 'Revoir l’action (une fois abattu)',
       photo: 'Photo à télécharger',
       clip: 'Clip vidéo (15 s) : démarrer / arrêter',

@@ -640,6 +640,40 @@ class SoundEngine {
     this.blip(buzzy ? 'sawtooth' : 'triangle', f0 * 1.25, f0 * 0.7, 0.07, 0.5, pos);
   }
 
+  /** Toy horn of a plane (« klaxon »): each plane has its own. */
+  public playHonk(planeId: PlaneId, pos?: SoundPos): void {
+    switch (planeId) {
+      case 'plastic_jet': // electronic beep-beep
+        this.blip('square', 988, 988, 0.07, 0.12, pos);
+        this.blip('square', 784, 784, 0.07, 0.16, pos, 0.16);
+        break;
+      case 'windup_biplane': // bicycle bell, ring-ring
+        for (const d of [0, 0.2]) {
+          this.blip('sine', 2350, 2300, 0.08, 0.35, pos, d);
+          this.blip('sine', 3530, 3500, 0.035, 0.25, pos, d);
+        }
+        break;
+      case 'foam_glider': // squeaky rubber toy
+        this.blip('sine', 900, 1700, 0.09, 0.14, pos);
+        this.blip('sine', 1500, 800, 0.08, 0.18, pos, 0.15);
+        break;
+      case 'diecast_bomber': // deep truck horn, two notes together
+        this.blip('sawtooth', 165, 160, 0.07, 0.55, pos);
+        this.blip('sawtooth', 208, 203, 0.06, 0.55, pos);
+        break;
+      case 'toy_helicopter': // little siren whoop
+        this.blip('triangle', 600, 1300, 0.08, 0.3, pos);
+        this.blip('triangle', 1300, 600, 0.08, 0.3, pos, 0.3);
+        break;
+      case 'paper_plane': // party blower
+        this.blip('sawtooth', 430, 520, 0.06, 0.4, pos);
+        this.noiseBurst('bandpass', 1400, 1600, 0.05, 0.4, pos, 3);
+        break;
+      default: // the bugs of « Survie » just buzz
+        this.blip('sawtooth', 220, 180, 0.06, 0.3, pos);
+    }
+  }
+
   public playVictoryFanfare(): void {
     this.unlock();
     [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {

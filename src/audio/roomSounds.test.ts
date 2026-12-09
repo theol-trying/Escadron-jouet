@@ -21,6 +21,8 @@ test('room sounds: the noisy furniture is heard from where it stands', () => {
   assert.deepEqual(new Set(kinds('bathroom')), new Set(['washer', 'steam', 'toilet']));
   assert.ok(kinds('garden').filter((k) => k === 'sprinkler').length === 1, 'one sprinkler for both jets');
   assert.equal(kinds('garage').filter((k) => k === 'neon').length, 2);
+  // Living room: the cartoon on the television, the crackling fire, the draught from the windows
+  assert.deepEqual(new Set(kinds('living_room')), new Set(['tv', 'hearth', 'gust']));
   const fridge = roomEmitters(MAPS.kitchen, 0).find((e) => e.kind === 'fridge')!;
   const s = MAPS.kitchen.arenaScale ?? 1;
   assert.ok(fridge.x > 158 * s && fridge.x < 244 * s, 'at the fridge (gameplay units)');

@@ -54,6 +54,8 @@ const BASE_LEVEL: Record<EmitterKind, number> = {
   car: 0.13,
   swing: 0.05,
   toaster: 0.03,
+  hearth: 0.07,
+  tv: 0.035,
 };
 
 /**
@@ -465,6 +467,33 @@ export class RoomSoundscape {
       case 'toaster': {
         // Faint hum of the heating elements
         chain(osc('sine', 100), 'lowpass', 300, 0.7, 0.6);
+        break;
+      }
+      case 'hearth': {
+        // Soft roar of the flames, and crackles now and then (below)
+        const p = pulse(noise(), 0.6, 0.35);
+        chain(p.node, 'lowpass', 420, 0.7, 0.8);
+        let next = 0;
+        live.update = (em, t) => {
+          if (t < next) return;
+          next = t + 0.08 + Math.random() * 0.45;
+          this.kit.noiseBurst('highpass', 2600 + Math.random() * 2400, 400, 0.05 * em.level, 0.03 + Math.random() * 0.04, em);
+        };
+        break;
+      }
+      case 'tv': {
+        // A cartoon on the television: muffled chatter and a little tune
+        const p = pulse(noise(), 4.3, 0.7, 'square');
+        chain(p.node, 'bandpass', 1100, 1.4, 0.5);
+        const tune = [72, 76, 79, 76, 77, 74, 71, 74];
+        let next = 0;
+        let step = 0;
+        live.update = (em, t) => {
+          if (t < next) return;
+          next = t + 0.32;
+          const f = 440 * Math.pow(2, (tune[step++ % tune.length] - 69) / 12);
+          this.kit.blip('square', f, f, 0.012 * em.level, 0.18, em);
+        };
         break;
       }
       case 'car': {

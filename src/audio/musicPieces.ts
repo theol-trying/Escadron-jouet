@@ -32,7 +32,8 @@ export type ProceduralId =
   | 'attic_mystery'
   | 'bedroom_train'
   | 'bathroom_bubbles'
-  | 'garage_rock';
+  | 'garage_rock'
+  | 'living_fireside';
 
 const C_MAJOR = [0, 2, 4, 5, 7, 9, 11];
 const F_MAJOR = [0, 2, 4, 5, 7, 9, 10];
@@ -206,6 +207,26 @@ export const PIECES: Record<ProceduralId, Piece> = {
     drums: 'rock',
     harmony: true,
   },
+  // Living room: cosy fireside tune with brushes, F – Dm – Bb – C, F – Am – Gm – C
+  living_fireside: {
+    bpm: 100,
+    scale: F_MAJOR,
+    melody: [
+      72, _, 69, 72, 77, _, 76, 74,
+      74, _, 69, 74, 77, _, 74, _,
+      70, _, 74, 77, 79, _, 77, 74,
+      72, _, _, 70, 69, 67, 64, _,
+      65, _, 69, 72, 77, _, 72, 69,
+      72, _, 76, 72, 69, _, 64, _,
+      67, _, 70, 74, 79, _, 77, 76,
+      74, _, 72, 70, 69, _, 65, _,
+    ],
+    bass: oomBass([[41, 48], [38, 45], [46, 41], [36, 43], [41, 48], [45, 40], [43, 38], [36, 43]]),
+    lead: 'flute',
+    bassTone: 'pluck',
+    drums: 'brush',
+    harmony: true,
+  },
 };
 
 /** The theme each room plays in flight. */
@@ -217,6 +238,7 @@ export const ROOM_THEME: Record<MapId, ProceduralId> = {
   bedroom: 'bedroom_train',
   bathroom: 'bathroom_bubbles',
   garage: 'garage_rock',
+  living_room: 'living_fireside',
 };
 
 /** The note of the key two steps below (a third under the tune), for the harmony. */

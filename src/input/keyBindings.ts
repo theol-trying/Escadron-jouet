@@ -27,6 +27,7 @@ export type BindableAction =
   | 'team3'
   | 'team4'
   | 'signal'
+  | 'honk'
   | 'replay'
   | 'photo'
   | 'clip';
@@ -58,6 +59,7 @@ export const BINDING_ORDER: BindableAction[] = [
   'team3',
   'team4',
   'signal',
+  'honk',
   'replay',
   'photo',
   'clip',
@@ -91,6 +93,8 @@ export const DEFAULT_BINDINGS: KeyBindings = {
   team4: ['Digit8', 'Numpad8'],
   // « Signaler un ennemi »: the opponent under the crosshair
   signal: ['KeyF'],
+  // Toy horn of one's plane
+  honk: ['KeyH'],
   replay: ['KeyR'],
   // Photo and clip of the 3D view, downloaded (src/capture/)
   photo: ['KeyC'],

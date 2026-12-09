@@ -68,6 +68,8 @@ test('HUD: far or off-screen pilots get an edge arrow inside the screen instead 
   const spotted = planeLabelsHtml([{ ...base, onScreen: true, inFront: true, distance: LABEL_RANGE + 1, signaled: true }], 800, 600);
   assert.ok(spotted.includes('Moustique') && spotted.includes('repéré'));
   assert.ok(planeLabelsHtml([{ ...base, signaled: true }], 800, 600).includes('#facc15'));
+  // Sounding its toy horn: a horn before the name
+  assert.ok(planeLabelsHtml([{ ...base, onScreen: true, inFront: true, honking: true }], 800, 600).includes('📯 Moustique'));
 });
 
 test('HUD: objective panel texts for the race and the king of the sky', () => {

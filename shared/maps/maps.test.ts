@@ -70,7 +70,7 @@ function makeInput(overrides: Partial<PlayerInputState> = {}): PlayerInputState 
 }
 
 test('every room is available with 16 spawns, 5 power-up spots, and valid destructible colliders', () => {
-  assert.deepEqual(MAP_ORDER, ['desk', 'kitchen', 'garden', 'attic', 'bedroom', 'bathroom', 'garage']);
+  assert.deepEqual(MAP_ORDER, ['desk', 'kitchen', 'garden', 'attic', 'bedroom', 'bathroom', 'garage', 'living_room']);
   for (const mapId of MAP_ORDER) {
     const map = MAPS[mapId];
     assert.equal(map.available, true, `${mapId} should be available`);

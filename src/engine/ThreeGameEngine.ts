@@ -20,7 +20,7 @@ import type {
   SnapshotPayload,
   SnapshotPlane,
 } from '../../shared/types';
-import { SIGNAL_SHOW_MS, SPLASH_TARGET } from '../../shared/types';
+import { HONK_SHOW_MS, SIGNAL_SHOW_MS, SPLASH_TARGET } from '../../shared/types';
 import { ChristmasDecor } from './christmasDecor';
 import { festive } from '../season';
 import { Director, type DirectorCandidate, type DirectorShot } from './director';
@@ -265,6 +265,7 @@ export class ThreeGameEngine {
   private readonly deathAt = new Map<string, number>();
   /** « Signaler un ennemi »: opponents pointed at by the team, until when (performance.now) */
   private readonly signals = new Map<string, number>();
+  private readonly honks = new Map<string, number>();
   private spectatorIndex = 0;
   /** Out of the round: the « réalisateur » picks the pilot and the angle, or we choose (← →) */
   private spectatorMode: 'director' | 'follow' = 'director';
@@ -881,6 +882,21 @@ export class ThreeGameEngine {
   }
 
   /** « Signaler un ennemi »: a teammate (or we) pointed at this opponent: it is marked for a while. */
+  /** A pilot sounded its horn: a horn icon over its plane for a moment. */
+  public markHonk(playerId: string): void {
+    this.honks.set(playerId, performance.now() + HONK_SHOW_MS);
+  }
+
+  private isHonking(id: string): boolean {
+    const until = this.honks.get(id);
+    if (until === undefined) return false;
+    if (performance.now() > until) {
+      this.honks.delete(id);
+      return false;
+    }
+    return true;
+  }
+
   public markSignal(targetId: string): void {
     this.signals.set(targetId, performance.now() + SIGNAL_SHOW_MS);
   }
@@ -2042,7 +2058,8 @@ export class ThreeGameEngine {
         width,
         height,
         (id) => this.roomPlayersMeta.get(id),
-        (id) => this.isSignaled(id)
+        (id) => this.isSignaled(id),
+        (id) => this.isHonking(id)
       ),
       minimapBlips,
     });

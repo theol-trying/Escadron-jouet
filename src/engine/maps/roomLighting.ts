@@ -36,6 +36,8 @@ export const ROOM_LIGHTING: Record<MapId, RoomLighting> = {
   bathroom: { sunDir: [0.2, -0.95, 0.15], sunColor: 0xfffaf0, sunIntensity: 1.0, skyColor: 0xeef6ff, groundColor: 0xdbeafe, hemiIntensity: 1.15 },
   // Low sun under the half-open door (+Z): long shadows across the concrete, cool daylight
   garage: { sunDir: [0.15, -0.34, -0.93], sunColor: 0xfff4e0, sunIntensity: 1.4, skyColor: 0xdbe4f0, groundColor: 0xb0b8c4, hemiIntensity: 0.9 },
+  // Golden afternoon through the windows above the sofa (-Z), warm bounce from the parquet
+  living_room: { sunDir: [-0.15, -0.5, 0.85], sunColor: 0xffe2b8, sunIntensity: 1.35, skyColor: 0xfef3e2, groundColor: 0xe8c39e, hemiIntensity: 0.9 },
 };
 
 export function roomLighting(mapId: MapId): RoomLighting {

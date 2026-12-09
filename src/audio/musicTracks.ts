@@ -44,6 +44,7 @@ export const MUSIC_TRACKS: MusicTrack[] = [
   { id: 'le-petit-train', title: 'Le petit train', moment: 'match', mapId: 'bedroom', procedural: 'bedroom_train' },
   { id: 'bulles-et-canards', title: 'Bulles et canards', moment: 'match', mapId: 'bathroom', procedural: 'bathroom_bubbles' },
   { id: 'rock-du-garage', title: 'Rock du garage', moment: 'match', mapId: 'garage', procedural: 'garage_rock' },
+  { id: 'au-coin-du-feu', title: 'Au coin du feu', moment: 'match', mapId: 'living_room', procedural: 'living_fireside' },
   // Any other room (fallback)
   { id: 'marche-des-jouets-2', title: 'Marche des jouets', moment: 'match', procedural: 'toy_march' },
   // Exemples de musiques externes :

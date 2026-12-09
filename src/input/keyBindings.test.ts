@@ -49,6 +49,8 @@ test('key bindings: custom keys drive flight, rolls, spectating and quick messag
   assert.equal(quickMessageIndex(b, 'KeyH'), 1);
   assert.equal(quickMessageIndex(DEFAULT_BINDINGS, 'Numpad4'), 3);
   assert.equal(quickMessageIndex(DEFAULT_BINDINGS, 'KeyH'), -1);
+  assert.deepEqual(DEFAULT_BINDINGS.honk, ['KeyH'], 'the toy horn');
+  assert.deepEqual(b.honk, ['Digit2', 'Numpad2'], 'the horn took the keys freed by the swap');
   assert.equal(quickMessageIndex(DEFAULT_BINDINGS, 'Digit5'), 4, 'team messages after the four for everyone');
   assert.equal(quickMessageIndex(DEFAULT_BINDINGS, 'Numpad8'), 7);
   assert.ok(flightKeyCodes(b).has('KeyI') && !flightKeyCodes(b).has('KeyW'));

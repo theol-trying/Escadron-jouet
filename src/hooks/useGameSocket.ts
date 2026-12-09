@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, t
 import { PROTOCOL_VERSION } from '../../shared/constants';
 import { MAP_ORDER } from '../../shared/maps/index';
 import { decodeSnapshot, type WireSnapshot } from '../../shared/snapshotCodec';
-import type { EnemySignal, KickReason, KillFeedEntry, MapId, PlayerCosmetics, QuickMessage, RoomSettings, RoomState } from '../../shared/types';
+import type { EnemySignal, KickReason, KillFeedEntry, MapId, PlaneHonk, PlayerCosmetics, QuickMessage, RoomSettings, RoomState } from '../../shared/types';
 import { soundEngine } from '../audio/soundEngine';
 import type { ThreeGameEngine } from '../engine/ThreeGameEngine';
 import { FR } from '../i18n/fr';
@@ -284,6 +284,12 @@ export function useGameSocket(deps: GameSocketDeps) {
       soundEngine.playSignalPing();
     };
 
+    // A toy horn: its sound from the plane, and a horn icon over it for a moment
+    const onHonk = (h: PlaneHonk) => {
+      engineRef.current?.markHonk(h.playerId);
+      soundEngine.playHonk(h.planeId, { x: h.x, y: h.y, z: h.z });
+    };
+
     const onRoomError = (msg: string) => {
       setErrorMessage(msg);
     };
@@ -333,6 +339,7 @@ export function useGameSocket(deps: GameSocketDeps) {
     socket.on('mj:announce', onAnnounce);
     socket.on('chat:quick', onQuickMessage);
     socket.on('chat:signal', onSignal);
+    socket.on('chat:honk', onHonk);
     socket.on('net:probe', onNetProbe);
     socket.on('server:hello', onServerHello);
     socket.on('server:restarting', onServerRestarting);
@@ -380,6 +387,7 @@ export function useGameSocket(deps: GameSocketDeps) {
       socket.off('mj:announce', onAnnounce);
       socket.off('chat:quick', onQuickMessage);
       socket.off('chat:signal', onSignal);
+      socket.off('chat:honk', onHonk);
       socket.off('net:probe', onNetProbe);
       socket.off('server:hello', onServerHello);
     };

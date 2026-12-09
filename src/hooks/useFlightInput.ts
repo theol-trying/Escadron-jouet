@@ -160,6 +160,13 @@ export function useFlightInput(deps: FlightInputDeps): void {
         return;
       }
 
+      // Toy horn (« klaxon »): heard by everyone in the room
+      if (keys.honk.includes(e.code)) {
+        e.preventDefault();
+        if (!e.repeat) getSocket().emit('chat:honk');
+        return;
+      }
+
       if (keys.scoreboard.includes(e.code)) {
         e.preventDefault();
         setShowScoreboard(true);

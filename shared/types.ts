@@ -54,7 +54,7 @@ export type GameModeId =
   /** « Survie »: every pilot together against waves of flies and toy drones */
   | 'survival';
 
-export type MapId = 'desk' | 'kitchen' | 'garden' | 'attic' | 'bedroom' | 'bathroom' | 'garage';
+export type MapId = 'desk' | 'kitchen' | 'garden' | 'attic' | 'bedroom' | 'bathroom' | 'garage' | 'living_room';
 
 export type TeamId = 'none' | 'red' | 'blue';
 
@@ -415,6 +415,8 @@ export interface ClientToServerEvents {
   'chat:quick': (index: number) => void;
   /** « Signaler un ennemi »: the opponent pointed at (shown to the team) */
   'chat:signal': (targetId: string) => void;
+  /** Toy horn of one's plane (heard by the whole room, from where the plane is) */
+  'chat:honk': () => void;
   /** « Survie »: the improvement card chosen (0 to 2) */
   'survival:pick': (index: number) => void;
   /** Host: give the host role to another pilot of the room */
@@ -477,6 +479,7 @@ export interface ServerToClientEvents {
   'server:restarting': () => void;
   'chat:quick': (msg: QuickMessage) => void;
   'chat:signal': (signal: EnemySignal) => void;
+  'chat:honk': (honk: PlaneHonk) => void;
   /** This pilot was removed from its room (back to the menu) */
   'room:kicked': (reason: KickReason) => void;
   /** Message of the Maître du jeu to every pilot */
@@ -501,6 +504,20 @@ export interface EnemySignal {
   targetId: string;
   targetName: string;
 }
+
+/** A pilot sounding the toy horn of its plane (each plane has its own), at the plane's position. */
+export interface PlaneHonk {
+  playerId: string;
+  planeId: PlaneId;
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Minimum time between two horns of a pilot (ms) */
+export const HONK_COOLDOWN_MS = 1200;
+/** How long the horn icon stays above the plane (ms) */
+export const HONK_SHOW_MS = 1400;
 
 /** Quick messages 0 to 3 go to everyone, 4 to 7 to the sender's team only */
 export const QUICK_MESSAGE_COUNT = 8;

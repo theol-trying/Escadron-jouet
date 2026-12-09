@@ -24,6 +24,7 @@ export const SCENE_LOADERS: Record<MapId, () => Promise<SceneBuilder>> = {
   bedroom: () => import('./maps/buildBedroomScene').then((m) => m.buildBedroomScene),
   bathroom: () => import('./maps/buildBathroomScene').then((m) => m.buildBathroomScene),
   garage: () => import('./maps/buildGarageScene').then((m) => m.buildGarageScene),
+  living_room: () => import('./maps/buildLivingRoomScene').then((m) => m.buildLivingRoomScene),
 };
 
 /** Software rendering (no graphics card available): lighter settings, slower frame pacing. */

@@ -33,6 +33,7 @@ const AMBIENCES: Record<MapId, RoomAmbience> = {
   bedroom: { bed: 'indoor', tick: true, birds: 4, drips: 0, creaks: 1, cars: 0 },
   bathroom: { bed: 'bathroom', tick: false, birds: 0, drips: 14, creaks: 0, cars: 0 },
   garage: { bed: 'garage', tick: false, birds: 8, drips: 2, creaks: 0, cars: 4 },
+  living_room: { bed: 'indoor', tick: true, birds: 4, drips: 0, creaks: 1, cars: 1 },
 };
 
 export function roomAmbience(mapId: MapId): RoomAmbience {
@@ -58,7 +59,9 @@ export type EmitterKind =
   | 'bats'
   | 'car'
   | 'swing'
-  | 'toaster';
+  | 'toaster'
+  | 'hearth'
+  | 'tv';
 
 /** A sound source in the room at this moment (gameplay units). */
 export interface RoomEmitter {
@@ -86,6 +89,7 @@ const FIXED: Array<{ map: MapId; collider: string; kind: EmitterKind; id: string
   { map: 'garage', collider: 'neon_left', kind: 'neon', id: 'neon_left' },
   { map: 'garage', collider: 'neon_right', kind: 'neon', id: 'neon_right' },
   { map: 'garage', collider: 'freezer', kind: 'fridge', id: 'freezer' },
+  { map: 'living_room', collider: 'tv_screen', kind: 'tv', id: 'tv' },
 ];
 
 /** Every sound source of a room at `time` (room clock), in gameplay units. */
@@ -97,12 +101,15 @@ export function roomEmitters(map: MapDefinition, time: number): RoomEmitter[] {
     if (c) out.push({ id: f.id, kind: f.kind, ...center(c), level: 1, rate: 0 });
   }
   for (const u of map.updraftZones) {
+    // The warm air of the fireplace: the fire itself is the sound (hazard below)
+    if (u.id.includes('fireplace')) continue;
     const kind: EmitterKind = u.id.includes('steam') ? 'steam' : u.id.includes('radiator') ? 'radiator' : 'stove';
     out.push({ id: u.id, kind, x: u.x, y: u.y, z: u.z, level: 1, rate: 0 });
   }
   for (const h of map.hazardZones) {
     if (h.id.includes('toilet')) out.push({ id: h.id, kind: 'toilet', x: h.x, y: h.y, z: h.z, level: 1, rate: 0 });
     else if (h.id.includes('blender')) out.push({ id: h.id, kind: 'blender', x: h.x, y: h.y + h.height / 2, z: h.z, level: 1, rate: 0 });
+    else if (h.id.includes('fire')) out.push({ id: h.id, kind: 'hearth', x: h.x, y: h.y + h.height / 2, z: h.z, level: 1, rate: 0 });
   }
   map.windZones.forEach((w, i) => {
     if (w.continuousSpin) {

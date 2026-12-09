@@ -45,7 +45,8 @@ export function projectPlaneLabels(
   width: number,
   height: number,
   metaOf: (id: string) => RoomPlayerMeta | undefined,
-  isSignaled: (id: string) => boolean = () => false
+  isSignaled: (id: string) => boolean = () => false,
+  isHonking: (id: string) => boolean = () => false
 ): ProjectedLabel[] {
   const labels: ProjectedLabel[] = [];
   for (const pv of planes) {
@@ -81,6 +82,7 @@ export function projectPlaneLabels(
       distance: Math.round(dist),
       isTarget: false,
       signaled: isSignaled(pv.id),
+      honking: isHonking(pv.id),
     });
   }
   return labels;

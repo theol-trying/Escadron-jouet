@@ -37,6 +37,12 @@ const NIGHT_LAMPS: Record<MapId, NightLamp[]> = {
     { x: -100, y: 206, z: -80, color: 0xeaf4ff, power: 220 },
     { x: 100, y: 206, z: -80, color: 0xeaf4ff, power: 220 },
   ],
+  // Standard lamp, the fire in the fireplace and the glow of the television
+  living_room: [
+    { x: 196, y: 172, z: 150, color: 0xffc982, power: 240, halo: 22 },
+    { x: 222, y: 30, z: 0, color: 0xff9a3c, power: 220 },
+    { x: 0, y: 95, z: 140, color: 0x93c5fd, power: 120 },
+  ],
 };
 
 /** Night lamps of a room (exported for the tests). */

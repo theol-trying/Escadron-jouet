@@ -42,6 +42,7 @@ import { respawnsFreely, roundDuration } from '../shared/objectives';
 import { encodeSnapshot } from '../shared/snapshotCodec';
 import { PROTOCOL_VERSION } from '../shared/constants';
 import {
+  HONK_COOLDOWN_MS,
   QUICK_MESSAGE_COOLDOWN_MS,
   QUICK_MESSAGE_COUNT,
   SIGNAL_COOLDOWN_MS,
@@ -463,6 +464,21 @@ export class RoomManager {
       };
       const to = player.team === 'none' ? (player.socketId ? [player.socketId] : []) : this.teamSockets(room, player);
       for (const sid of to) this.io.to(sid).emit('chat:signal', signal);
+    });
+
+    // Toy horn: heard by the whole room, from where the plane is
+    socket.on('chat:honk', () => {
+      if (!this.checkRateLimit(socket.id, 'control')) return;
+      const binding = this.socketToRoom.get(socket.id);
+      if (!binding) return;
+      const room = this.rooms.get(binding.roomCode);
+      const player = room?.players.get(binding.playerId);
+      if (!room || !player || !player.sim.alive || (room.phase !== 'playing' && room.phase !== 'countdown')) return;
+      const now = Date.now();
+      if (player.lastHonkAt && now - player.lastHonkAt < HONK_COOLDOWN_MS) return;
+      player.lastHonkAt = now;
+      const { x, y, z } = player.sim;
+      this.io.to(room.code).emit('chat:honk', { playerId: player.id, planeId: player.cosmetics.planeId, x: Math.round(x), y: Math.round(y), z: Math.round(z) });
     });
 
     // « Survie »: the improvement card chosen between two waves
