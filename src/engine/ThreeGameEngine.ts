@@ -19,6 +19,8 @@ import type {
   SnapshotPlane,
 } from '../../shared/types';
 import { SIGNAL_SHOW_MS, SPLASH_TARGET } from '../../shared/types';
+import { ChristmasDecor } from './christmasDecor';
+import { festive } from '../season';
 import { Director, type DirectorCandidate, type DirectorShot } from './director';
 import { navLightGlows, strobePhase } from './navLights';
 import { music } from '../audio/music';
@@ -166,6 +168,8 @@ export class ThreeGameEngine {
   private cat: CatVisual;
   /** The rooms' own events: flush, rain, bats, car (roomEventVisuals.ts) */
   private roomEventFx: RoomEventVisuals;
+  /** Christmas decor (1 December → 6 January): garlands, gifts, snow in the garden */
+  private readonly christmas: ChristmasDecor;
   /** Golden marbles hidden in the room (src/goldenMarbles.ts): the ones we have not found yet */
   private marbles: GoldenMarbleVisuals;
   private marblesFound = new Set<string>();
@@ -381,6 +385,7 @@ export class ThreeGameEngine {
     this.applyRoomLighting('desk');
     this.cat = new CatVisual(this.scene);
     this.roomEventFx = new RoomEventVisuals(this.scene);
+    this.christmas = new ChristmasDecor(this.scene);
     this.marbles = new GoldenMarbleVisuals(this.scene);
     this.marbles.setVisible(false);
 
@@ -593,6 +598,7 @@ export class ThreeGameEngine {
     this.roomQualityStale = false;
     this.mapHandles.dispose();
     this.mapHandles = this.buildMapScene(mapId);
+    this.christmas.setMap(this.currentMap, festive.christmas);
     this.nightLook.attach(mapId);
     this.rememberRoomColors();
     this.applyRoomLighting(mapId);
@@ -622,6 +628,7 @@ export class ThreeGameEngine {
     // The room's own event (flush, rain, bats, car; the garage door follows the room clock by itself)
     this.roomEventFx.setVisible(true);
     const own = this.roomEventFx.update(this.currentMap, t, dt, playing, this.glow, this.lightLevel);
+    this.christmas.update(dt, this.elapsedTime);
     // Night: the sky, the fog and the lights ease toward the moonlit look
     if (this.nightK !== this.nightTarget) {
       const step = dt * 0.9;
@@ -2054,6 +2061,7 @@ export class ThreeGameEngine {
     this.raceGhost.dispose();
     this.cat.dispose();
     this.roomEventFx.dispose();
+    this.christmas.dispose();
     this.nightLook.dispose();
     this.marbles.dispose();
     this.extrasRenderer.dispose();

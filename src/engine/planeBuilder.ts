@@ -1,3 +1,5 @@
+import { festive } from '../season';
+import { buildSantaHat } from './christmasDecor';
 import * as THREE from 'three';
 import { PAINT_PALETTES } from '../../shared/planes';
 import type { PaintId, PlaneId, StickerId, TeamId } from '../../shared/types';
@@ -698,6 +700,16 @@ export function buildToyPlane(
   root.add(glueBlobMesh);
 
   disposables.push(shieldGeo, shieldMat, magnetGeo, magnetMat, glueGeo, glueMat);
+
+  // Christmas: a Santa hat on the pilot's seat (hidden in cockpit view, it would sit on the eye)
+  if (festive.christmas) {
+    const santa = buildSantaHat(planeId);
+    if (santa) {
+      bodyGroup.add(santa.hat);
+      cockpitHidden.push(santa.hat);
+      disposables.push(santa);
+    }
+  }
 
   // The boss is the size of a teapot next to the planes
   if (planeId === 'bumblebee') {

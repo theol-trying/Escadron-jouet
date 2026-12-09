@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BookOpen, Gamepad2, GraduationCap, Plane, Play, Settings, Users } from 'lucide-react';
 import { PLANE_ARCHETYPES } from '../../shared/planes';
 import type { PlayerCosmetics } from '../../shared/types';
+import { festive } from '../season';
 import { FR } from '../i18n/fr';
 import type { ControlScheme } from '../settings/gameplaySettings';
 
@@ -267,6 +268,12 @@ export function TitleScreen({
               <span className="whitespace-nowrap">{FR.menu.settings}</span>
             </button>
           </div>
+
+          {festive.christmas && (
+            <div className="mt-3 rounded-xl border-2 border-emerald-700 bg-emerald-50 px-3 py-1.5 text-center text-xs font-bold text-emerald-900">
+              {FR.menu.christmas}
+            </div>
+          )}
 
           <div className="mt-3 flex items-center justify-between text-xs font-medium text-slate-600">
             <span>{selectedPlane.nameFr}</span>

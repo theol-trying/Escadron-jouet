@@ -34,6 +34,7 @@ export const FR = {
       'ZQSD Diriger · Espace/Entrée Tirer · Maj Turbo · Ctrl Objet · A/E Tonneaux · ↑/↓ Gaz',
     connecting: 'Connexion au serveur…',
     connectionError: 'Connexion au serveur impossible. Nouvel essai…',
+    christmas: '🎄 Joyeux Noël ! Guirlandes, cadeaux, neige au jardin et bonnets jusqu’au 6 janvier.',
   },
 
   lobby: {

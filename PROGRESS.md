@@ -197,7 +197,8 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
 ➜ REPRENDRE ICI (8/12) : chantier 23 repris, points 4 (nuit, musiques, jingles), 5 (coup de grâce) et 6 (cartes
   et boss de la Survie), 7 (messages partout, équipe, signaler), 8 (F5, victoires de la soirée), 9 (salon public
   autonome + vote), 10 (réalisateur, carnet de vol + défis du jour, photo / clip), 11 (outils de l'hôte + Maître du
-  jeu, manip Render dans le README) faits. Suite : la liste du 9/12 ci-dessous, en commençant par le décor de Noël.
+  jeu, manip Render dans le README), décor de Noël (src/season.ts + src/engine/christmasDecor.ts : guirlandes,
+  cadeaux, neige au jardin, bonnets ; 1/12 → 6/1, ?noel=1 pour tester) faits. Suite : « Règles du jour ».
   Le message final doit redonner la manip Render (variable MAITRE_DU_JEU_TOKEN).
   7 pièces, 6 avions, 5 modes + Premier vol ; 211 tests ; PROTOCOL 20.
   Ensuite (demandé le 9/12, dans cet ordre) : décor de Noël (jusqu'au 6/1), « Règles du jour », accessibilité

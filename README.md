@@ -70,6 +70,12 @@ pièces ont en plus **leur propre événement** :
 - grenier : des **chauves-souris** sortent de la lucarne et volent sous le toit (elles mordent un peu) ;
 - garage : la porte se relève et **la voiture rentre** se garer au milieu, puis ressort (attention au capot).
 
+**Décor de Noël** (automatique du 1er décembre au 6 janvier, d’après la date de l’ordinateur) : guirlandes
+lumineuses qui clignotent le long des murs (sous les combles au grenier, sur la clôture au jardin), cadeaux emballés
+au sol, neige qui tombe sur le jardin avec des plaques blanches sur la pelouse et sur les meubles, et un bonnet de
+Père Noël sur chaque avion ([`src/engine/christmasDecor.ts`](src/engine/christmasDecor.ts)). Pour le voir hors
+saison : ajouter `?noel=1` à l’adresse (`?noel=0` pour l’enlever).
+
 **Billes dorées** : trois billes dorées sont cachées dans chaque pièce (sous les meubles, derrière un carton, au
 milieu du mobile…). Il suffit de passer dedans pour la ramasser ; trouver les 21 débloque la peinture **Bille d’Or**.
 Le compte est dans le hangar.
