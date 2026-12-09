@@ -8,7 +8,9 @@ import {
   flightKeyAction,
   gamepadStep,
   keyboardFlightStep,
-  mouseAim,
+  mouseStickAim,
+  mouseStickRadius,
+  pushMouseStick,
   type PadState,
 } from './flightControls';
 
@@ -89,17 +91,24 @@ test('key presses: Ctrl = special item, A / E (KeyQ / KeyE) = barrel rolls, Q / 
   assert.equal(FLIGHT_KEYS.has('KeyM'), false, 'M (mute) keeps its own handling');
 });
 
-test('mouse: steer toward the cursor with a small dead zone, clamped, Y inverted on demand', () => {
-  const rect = { left: 0, top: 0, width: 1000, height: 600 };
-  assert.deepEqual(mouseAim(500, 300, rect, 1, false), { aimX: 0, aimY: 0 }, 'centre');
-  assert.deepEqual(mouseAim(505, 297, rect, 1, false), { aimX: 0, aimY: 0 }, 'inside the dead zone');
-  // Half way to a full turn gives a gentle input (soft curve), easier to aim finely
-  const right = mouseAim(500 + 200, 300, rect, 1, false);
-  assert.ok(Math.abs(right.aimX - 0.5 ** 1.45) < 1e-9, `gentle half-way input (${right.aimX})`);
-  assert.ok(right.aimX < 0.4);
-  assert.deepEqual(mouseAim(1000, 0, rect, 1, false), { aimX: 1, aimY: 1 }, 'top right corner = full right and up');
-  assert.ok(Math.abs(mouseAim(500 + 200, 300, rect, 2, false).aimX - 1) < 1e-9, 'sensitivity scales');
-  assert.deepEqual(mouseAim(500, 0, rect, 1, true), { aimX: 0, aimY: -1 }, 'inverted Y');
+test('mouse stick: the farther from the centre, the faster the turn; kept inside its circle', () => {
+  const r = mouseStickRadius(1000, 600, 1);
+  assert.equal(r, 180, '30 % of the smaller side');
+  assert.equal(mouseStickRadius(1000, 600, 2), 90, 'more sensitive: a smaller circle');
+  assert.deepEqual(mouseStickAim({ x: 0, y: 0 }, r, false), { aimX: 0, aimY: 0 }, 'centre');
+  assert.deepEqual(mouseStickAim({ x: 5, y: -3 }, r, false), { aimX: 0, aimY: 0 }, 'inside the dead zone');
+  const half = mouseStickAim({ x: 90, y: 0 }, r, false);
+  assert.ok(Math.abs(half.aimX - 0.5 ** 1.45) < 1e-9, `gentle half-way input (${half.aimX})`);
+  const full = mouseStickAim({ x: 0, y: -180 }, r, false);
+  assert.equal(full.aimY, 1, 'up to the edge: full pitch up');
+  assert.equal(mouseStickAim({ x: 0, y: -180 }, r, true).aimY, -1, 'inverted Y');
+  // Pushing past the edge does not pile up: coming back straightens at once
+  let stick = pushMouseStick({ x: 0, y: 0 }, 1000, 0, r);
+  assert.deepEqual(stick, { x: 180, y: 0 });
+  stick = pushMouseStick(stick, -180, 0, r);
+  assert.deepEqual(stick, { x: 0, y: 0 });
+  const diag = pushMouseStick({ x: 0, y: 0 }, 300, 400, 100);
+  assert.ok(Math.abs(Math.hypot(diag.x, diag.y) - 100) < 1e-9, 'clamped to the circle');
 });
 
 const pad = (axes: number[], pressed: number[] = []): PadState => ({

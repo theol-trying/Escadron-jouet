@@ -90,31 +90,50 @@ export function flightKeyAction(
 }
 
 export const MOUSE_DEADZONE = 0.04;
-/** Share of the screen (from the centre) where the mouse gives a full turn */
-export const MOUSE_FULL_TURN = 0.4;
 /** Response curve: 1 = straight, > 1 = gentle near the centre */
 export const MOUSE_CURVE = 1.45;
+/**
+ * « Clavier + souris »: radius of the virtual stick, as a share of the smaller side of the view
+ * (divided by the sensitivity). At the edge of its circle, the plane turns at full rate.
+ */
+export const MOUSE_STICK_RADIUS = 0.3;
+
+/** Offset of the virtual stick from the centre of the view, in pixels (y down, as on screen) */
+export interface MouseStick {
+  x: number;
+  y: number;
+}
+
+/** Radius (pixels) at which the stick asks for a full turn */
+export function mouseStickRadius(width: number, height: number, sensitivity: number): number {
+  const share = Math.min(0.45, MOUSE_STICK_RADIUS / Math.max(0.25, sensitivity));
+  return Math.max(40, Math.min(width, height) * share);
+}
 
 /**
- * Mouse aim: the plane steers toward the cursor. Offset from the centre of the 3D view, 32 % of
- * the view size = full input (× sensitivity), small dead zone in the middle.
+ * Moves the stick by (dx, dy) and keeps it inside its circle: pushing past the edge does not pile
+ * up, so coming back toward the centre straightens the plane at once.
  */
-export function mouseAim(
-  clientX: number,
-  clientY: number,
-  rect: { left: number; top: number; width: number; height: number },
-  sensitivity: number,
-  invertY: boolean
-): { aimX: number; aimY: number } {
-  const cx = rect.left + rect.width * 0.5;
-  const cy = rect.top + rect.height * 0.5;
-  // Full turn needs the cursor farther out, and small moves turn gently (a soft curve): easier to
-  // line up a shot without overshooting
-  const rawX = ((clientX - cx) / (rect.width * MOUSE_FULL_TURN)) * sensitivity;
-  const rawY = -((clientY - cy) / (rect.height * MOUSE_FULL_TURN)) * sensitivity;
-  const shape = (v: number) => (Math.abs(v) < MOUSE_DEADZONE ? 0 : Math.sign(v) * Math.min(1, Math.abs(v)) ** MOUSE_CURVE);
-  const aimX = shape(rawX);
-  const pitch = shape(rawY);
+export function pushMouseStick(stick: MouseStick, dx: number, dy: number, radius: number): MouseStick {
+  let x = stick.x + dx;
+  let y = stick.y + dy;
+  const d = Math.hypot(x, y);
+  if (d > radius) {
+    x *= radius / d;
+    y *= radius / d;
+  }
+  return { x, y };
+}
+
+const shapeMouse = (v: number) => (Math.abs(v) < MOUSE_DEADZONE ? 0 : Math.sign(v) * Math.min(1, Math.abs(v)) ** MOUSE_CURVE);
+
+/**
+ * Stick → steering: the farther the stick from the centre, the faster the plane turns (gently near
+ * the middle, to line up a shot without overshooting).
+ */
+export function mouseStickAim(stick: MouseStick, radius: number, invertY: boolean): { aimX: number; aimY: number } {
+  const aimX = shapeMouse(stick.x / radius);
+  const pitch = shapeMouse(-stick.y / radius);
   return { aimX, aimY: invertY ? -pitch : pitch };
 }
 

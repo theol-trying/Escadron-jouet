@@ -1,4 +1,6 @@
 import { a11y, hullColor } from '../settings/accessibility';
+import { mouseStick } from '../input/mouseCapture';
+import type { ControlScheme } from '../settings/gameplaySettings';
 import { useImperativeHandle, useRef, useState, forwardRef, type MutableRefObject } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Volume2, VolumeX } from 'lucide-react';
 import { POWERUPS } from '../../shared/powerups';
@@ -37,6 +39,11 @@ interface HudOverlayProps {
   onTogglePause: () => void;
   onResume: () => void;
   onQuitToMenu: () => void;
+  /** Pause menu: steering scheme, settings and keys */
+  controlScheme: ControlScheme;
+  onChangeControlScheme: (scheme: ControlScheme) => void;
+  onOpenSettings: () => void;
+  onOpenControls: () => void;
   onSpectatorCycle: (dir: -1 | 1) => void;
   /** « Revoir l'action »: key name (as set by the player) and the toggle */
   replayKeyLabel: string;
@@ -67,6 +74,10 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
     onTogglePause,
     onResume,
     onQuitToMenu,
+    controlScheme,
+    onChangeControlScheme,
+    onOpenSettings,
+    onOpenControls,
     onSpectatorCycle,
     replayKeyLabel,
     cameraKeyLabel,
@@ -92,6 +103,15 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
   const timerRef = useRef<HTMLSpanElement>(null);
   const livesWrapRef = useRef<HTMLDivElement>(null);
   const reticleRef = useRef<HTMLDivElement>(null);
+  /** « Clavier + souris »: line from the centre to the virtual stick (longer = faster turn) */
+  const stickSvgRef = useRef<SVGSVGElement>(null);
+  const stickLineRef = useRef<SVGLineElement>(null);
+  const stickShadowRef = useRef<SVGLineElement>(null);
+  const stickDotRef = useRef<SVGCircleElement>(null);
+  const stickRingRef = useRef<SVGCircleElement>(null);
+  const captureHintRef = useRef<HTMLDivElement>(null);
+  const pausedNowRef = useRef(paused);
+  pausedNowRef.current = paused;
   /** The real crosshair (where pellets go), its hit marker, damage arrows, low-hull vignette */
   const crosshairRef = useRef<HTMLDivElement>(null);
   const hitMarkRef = useRef<SVGSVGElement>(null);
@@ -319,10 +339,42 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
         vignetteRef.current.style.opacity = String(Math.min(0.75, beat + flash));
       }
 
+      // Mouse steering: a line from the centre to the stick; keyboard / gamepad: the round reticle
+      const stick = mouseStick.active && data.alive;
+      if (stickSvgRef.current) stickSvgRef.current.style.display = stick ? 'block' : 'none';
+      if (stick) {
+        const cx = mouseStick.cx || window.innerWidth / 2;
+        const cy = mouseStick.cy || window.innerHeight / 2;
+        const x2 = cx + mouseStick.x;
+        const y2 = cy + mouseStick.y;
+        const k = Math.min(1, Math.hypot(mouseStick.x, mouseStick.y) / Math.max(1, mouseStick.radius));
+        for (const line of [stickShadowRef.current, stickLineRef.current]) {
+          if (!line) continue;
+          line.setAttribute('x1', String(cx));
+          line.setAttribute('y1', String(cy));
+          line.setAttribute('x2', String(x2));
+          line.setAttribute('y2', String(y2));
+        }
+        // Brighter and warmer as the turn gets sharper
+        stickLineRef.current?.setAttribute('stroke', k > 0.85 ? '#F59E0B' : '#38BDF8');
+        stickLineRef.current?.setAttribute('opacity', String(0.45 + 0.55 * k));
+        stickDotRef.current?.setAttribute('cx', String(x2));
+        stickDotRef.current?.setAttribute('cy', String(y2));
+        stickRingRef.current?.setAttribute('cx', String(cx));
+        stickRingRef.current?.setAttribute('cy', String(cy));
+        stickRingRef.current?.setAttribute('r', String(mouseStick.radius));
+      }
       if (reticleRef.current) {
+        reticleRef.current.style.display = mouseStick.active ? 'none' : '';
         const rx = aimX * 160;
         const ry = -aimY * 110;
         reticleRef.current.style.transform = `translate(calc(-50% + ${rx}px), calc(-50% + ${ry}px))`;
+      }
+      if (captureHintRef.current) {
+        captureHintRef.current.style.display =
+          mouseStick.active && !mouseStick.captured && !mouseStick.unavailable && !pausedNowRef.current && data.alive
+            ? 'block'
+            : 'none';
       }
 
       if (speedLinesRef.current) {
@@ -564,7 +616,27 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
         </svg>
       </div>
 
-      {/* Dynamic Mouse-Aim Steering Reticle */}
+      {/* « Clavier + souris »: line from the centre to the stick, and the edge of a full turn */}
+      <svg
+        ref={stickSvgRef}
+        className="pointer-events-none fixed inset-0 h-full w-full"
+        style={{ display: 'none' }}
+        aria-hidden="true"
+      >
+        <circle ref={stickRingRef} r="200" fill="none" stroke="#FFFFFF" strokeWidth="1.5" strokeDasharray="3 9" opacity="0.22" />
+        <line ref={stickShadowRef} stroke="#0F172A" strokeWidth="6" strokeLinecap="round" opacity="0.35" />
+        <line ref={stickLineRef} stroke="#38BDF8" strokeWidth="3" strokeLinecap="round" />
+        <circle ref={stickDotRef} r="6" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2" />
+      </svg>
+      <div
+        ref={captureHintRef}
+        className="pointer-events-none fixed left-1/2 top-[19%] -translate-x-1/2 rounded-full bg-slate-900/75 px-4 py-1.5 text-sm font-extrabold text-white"
+        style={{ display: 'none' }}
+      >
+        {FR.hud.mouseCaptureHint}
+      </div>
+
+      {/* Keyboard / gamepad steering reticle */}
       <div
         ref={reticleRef}
         className="pointer-events-none fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
@@ -990,7 +1062,16 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
       {showScoreboard && <ScoreboardModal room={room} localPlayerId={localPlayerId} />}
 
       {/* Pause Modal */}
-      {paused && <PauseModal onResume={onResume} onQuitToMenu={onQuitToMenu} />}
+      {paused && (
+        <PauseModal
+          onResume={onResume}
+          onQuitToMenu={onQuitToMenu}
+          scheme={controlScheme}
+          onChangeScheme={onChangeControlScheme}
+          onOpenSettings={onOpenSettings}
+          onOpenControls={onOpenControls}
+        />
+      )}
     </div>
   );
 });

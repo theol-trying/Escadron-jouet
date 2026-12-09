@@ -23,6 +23,7 @@ import { forgetLastRoom, useGameSocket, type QuickChatLine } from './hooks/useGa
 import { useMatchPhase } from './hooks/useMatchPhase';
 import { useTutorial } from './hooks/useTutorial';
 import { keysLabel } from './input/keyLabels';
+import { captureMouse } from './input/mouseCapture';
 import { TutorialPanel } from './components/TutorialPanel';
 import { FR } from './i18n/fr';
 import { MAPS } from '../shared/maps';
@@ -458,8 +459,16 @@ export default function App() {
           }}
           onToggleMute={() => handleChangeAudio({ muted: !audioSettings.muted })}
           onTogglePause={() => setPaused((p) => !p)}
-          onResume={() => setPaused(false)}
+          onResume={() => {
+            setPaused(false);
+            // « Clavier + souris »: the click on « Reprendre » takes the mouse back
+            if (gameplaySettings.controlScheme === 'mouse' && !touchEnabled) captureMouse(canvasMountRef.current);
+          }}
           onQuitToMenu={handleLeaveRoom}
+          controlScheme={gameplaySettings.controlScheme}
+          onChangeControlScheme={(controlScheme) => setGameplaySettings((prev) => ({ ...prev, controlScheme }))}
+          onOpenSettings={() => setShowSettings(true)}
+          onOpenControls={() => setShowControls(true)}
           onSpectatorCycle={(dir) => engineRef.current?.cycleSpectator(dir)}
           replayKeyLabel={keysLabel(gameplaySettings.keyBindings.replay.slice(0, 1))}
           cameraKeyLabel={keysLabel(gameplaySettings.keyBindings.camera.slice(0, 1))}

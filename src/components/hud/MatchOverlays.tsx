@@ -4,6 +4,7 @@ import type { ActiveDayRule } from '../../../shared/dayRules';
 import type { RoomState } from '../../../shared/types';
 import { isTeamMode } from '../../../shared/rules';
 import { FR } from '../../i18n/fr';
+import type { ControlScheme } from '../../settings/gameplaySettings';
 
 /** Full-screen moments of a match: countdown, round winner, Tab scoreboard, pause menu. */
 
@@ -104,7 +105,21 @@ export function ScoreboardModal({ room, localPlayerId }: { room: RoomState; loca
   );
 }
 
-export function PauseModal({ onResume, onQuitToMenu }: { onResume: () => void; onQuitToMenu: () => void }) {
+export function PauseModal({
+  onResume,
+  onQuitToMenu,
+  scheme,
+  onChangeScheme,
+  onOpenSettings,
+  onOpenControls,
+}: {
+  onResume: () => void;
+  onQuitToMenu: () => void;
+  scheme: ControlScheme;
+  onChangeScheme: (scheme: ControlScheme) => void;
+  onOpenSettings: () => void;
+  onOpenControls: () => void;
+}) {
   const { recording } = useSyncExternalStore(capture.subscribe, capture.getState);
   return (
     <div
@@ -123,6 +138,42 @@ export function PauseModal({ onResume, onQuitToMenu }: { onResume: () => void; o
           >
             {FR.hud.resume}
           </button>
+          {/* Steering: keyboard only, or keyboard + mouse (captured, a line shows the turn) */}
+          <div className="text-left">
+            <div className="mb-1.5 text-xs font-extrabold uppercase tracking-wide text-slate-500">{FR.hud.pauseSteering}</div>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={FR.hud.pauseSteering}>
+              {(['keyboard', 'mouse'] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  role="radio"
+                  aria-checked={scheme === s}
+                  onClick={() => onChangeScheme(s)}
+                  className={`toy-btn rounded-xl px-3 py-2 text-sm font-extrabold ${
+                    scheme === s ? 'bg-sky-400 text-slate-950' : 'bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  {s === 'mouse' ? FR.settings.schemeMouse : FR.settings.schemeKeyboard}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="toy-btn rounded-xl bg-violet-300 px-3 py-2.5 text-sm font-extrabold text-slate-950"
+            >
+              {FR.hud.pauseSettings}
+            </button>
+            <button
+              type="button"
+              onClick={onOpenControls}
+              className="toy-btn rounded-xl bg-violet-300 px-3 py-2.5 text-sm font-extrabold text-slate-950"
+            >
+              {FR.hud.pauseKeys}
+            </button>
+          </div>
           {/* Photo of the scene behind the menu; the clip starts and the flight resumes */}
           <div className="grid grid-cols-2 gap-3">
             <button

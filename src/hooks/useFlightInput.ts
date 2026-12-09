@@ -11,8 +11,11 @@ import {
   flightKeyAction,
   gamepadStep,
   keyboardFlightStep,
-  mouseAim,
+  mouseStickAim,
+  mouseStickRadius,
+  pushMouseStick,
 } from '../input/flightControls';
+import { captureMouse, mouseStick, releaseMouse, takeReleaseOnPurpose } from '../input/mouseCapture';
 import { getSocket } from '../net/socketClient';
 import { TEAM_MESSAGE_FIRST } from '../../shared/types';
 import type { GameplaySettings } from '../settings/gameplaySettings';
@@ -72,6 +75,11 @@ export function useFlightInput(deps: FlightInputDeps): void {
   const lastTouchAtRef = useRef(-Infinity);
 
   useEffect(() => {
+    // « Clavier + souris »: the mouse is captured by the view during a match (a click takes it,
+    // Échap frees it and opens the pause menu)
+    const wantsMouseCapture = () => gameplayRef.current.controlScheme === 'mouse' && !touchEnabledRef.current;
+    let lastUncaptureAt = -Infinity;
+
     const clearInputs = () => {
       keysHeldRef.current.clear();
       mouseDownRef.current = false;
@@ -107,6 +115,8 @@ export function useFlightInput(deps: FlightInputDeps): void {
           return;
         }
       }
+      // Settings or keys opened from the pause menu: the game keys wait
+      if (roomRef.current && (showControls || showSettings)) return;
 
       const keys = gameplayRef.current.keyBindings;
       if (keys.mute.includes(e.code)) {
@@ -175,7 +185,15 @@ export function useFlightInput(deps: FlightInputDeps): void {
 
       if (keys.pause.includes(e.code) || e.code === 'Escape') {
         e.preventDefault();
-        setPaused((p) => !p);
+        // The Échap that just freed the mouse already opened the menu
+        if (e.code === 'Escape' && performance.now() - lastUncaptureAt < 500) {
+          setPaused(true);
+          return;
+        }
+        const next = !pausedRef.current;
+        setPaused(next);
+        if (next) releaseMouse();
+        else if (wantsMouseCapture()) captureMouse(canvasMountRef.current);
         return;
       }
 
@@ -222,6 +240,8 @@ export function useFlightInput(deps: FlightInputDeps): void {
       // "Clavier seul": the mouse never steers (ZQSD does)
       if (gameplayRef.current.controlScheme === 'keyboard') return;
       if (touchEnabledRef.current && touchInputRef.current.aimActive) return;
+      // Pause menu: the cursor moves freely, the stick stays where it was
+      if (pausedRef.current) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('[data-touch-control="true"]')) return;
       const engine = engineRef.current;
@@ -230,17 +250,60 @@ export function useFlightInput(deps: FlightInputDeps): void {
       const rect = mount.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
 
-      const aim = mouseAim(e.clientX, e.clientY, rect, gameplayRef.current.mouseSensitivity, gameplayRef.current.invertY);
+      // Virtual stick: captured, the mouse motion pushes it; not captured (yet), it sits under the
+      // cursor. The farther from the centre, the faster the turn
+      const settings = gameplayRef.current;
+      const radius = mouseStickRadius(rect.width, rect.height, settings.mouseSensitivity);
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const next =
+        document.pointerLockElement === mount
+          ? pushMouseStick(mouseStick, e.movementX, e.movementY, radius)
+          : pushMouseStick({ x: 0, y: 0 }, e.clientX - cx, e.clientY - cy, radius);
+      mouseStick.x = next.x;
+      mouseStick.y = next.y;
+      mouseStick.radius = radius;
+      mouseStick.cx = cx;
+      mouseStick.cy = cy;
+      const aim = mouseStickAim(next, radius, settings.invertY);
       engine.inputState.aimX = aim.aimX;
       engine.inputState.aimY = aim.aimY;
     };
 
+    // Mouse captured: the stick starts from the centre. Freed by Échap (or a change of window)
+    // during a match: the pause menu opens, as in any game
+    const onPointerLockChange = () => {
+      const mount = canvasMountRef.current;
+      const captured = !!mount && document.pointerLockElement === mount;
+      mouseStick.captured = captured;
+      if (captured) {
+        mouseStick.x = 0;
+        mouseStick.y = 0;
+        const engine = engineRef.current;
+        if (engine) {
+          engine.inputState.aimX = 0;
+          engine.inputState.aimY = 0;
+        }
+        return;
+      }
+      const onPurpose = takeReleaseOnPurpose();
+      lastUncaptureAt = performance.now();
+      const phase = roomRef.current?.phase;
+      if (!onPurpose && (phase === 'playing' || phase === 'countdown') && !pausedRef.current) {
+        setPaused(true);
+      }
+    };
+
     const onMouseDown = (e: MouseEvent) => {
-      if (roomRef.current?.phase === 'playing' && !pausedRef.current) {
+      const phase = roomRef.current?.phase;
+      if ((phase === 'playing' || phase === 'countdown') && !pausedRef.current) {
         const target = e.target as HTMLElement | null;
         if (target?.closest('button, input, select, [data-touch-control="true"]')) return;
         if (isCompatMouseEvent()) return;
         soundEngine.unlock();
+        // A click in the view takes the mouse (and still fires)
+        if (e.button === 0 && wantsMouseCapture()) captureMouse(canvasMountRef.current);
+        if (phase !== 'playing') return;
         if (e.button === 0) {
           mouseDownRef.current = true;
         } else if (e.button === 2 && engineRef.current) {
@@ -281,10 +344,16 @@ export function useFlightInput(deps: FlightInputDeps): void {
     window.addEventListener('contextmenu', onContextMenu);
     window.addEventListener('blur', clearInputs);
     document.addEventListener('visibilitychange', clearInputs);
+    document.addEventListener('pointerlockchange', onPointerLockChange);
 
     // 30 Hz input step & send loop
     let lastInputTime = performance.now();
     const inputTimer = window.setInterval(() => {
+      // The mouse stays captured only in flight, out of the pause menu, with mouse steering
+      const phaseNow = roomRef.current?.phase;
+      mouseStick.active = wantsMouseCapture() && (phaseNow === 'playing' || phaseNow === 'countdown');
+      if (document.pointerLockElement && (!mouseStick.active || pausedRef.current)) releaseMouse();
+
       const engine = engineRef.current;
       const currentRoom = roomRef.current;
       if (!engine || !currentRoom) return;
@@ -367,6 +436,7 @@ export function useFlightInput(deps: FlightInputDeps): void {
       window.removeEventListener('contextmenu', onContextMenu);
       window.removeEventListener('blur', clearInputs);
       document.removeEventListener('visibilitychange', clearInputs);
+      document.removeEventListener('pointerlockchange', onPointerLockChange);
     };
   }, [joinRoom, showHangar, showControls, showSettings]);
 }
