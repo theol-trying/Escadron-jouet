@@ -212,12 +212,148 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
   server/sockSteal.ts + src/engine/sockVisuals.ts : bases = getSockBases, prise, capture, chute, retour ; RoomState.socks)
   branchés par server/modes.ts ; isTeamMode (shared/rules.ts) remplace les tests « last_plane_teams » : faits.
   Toute la liste du 9/12 est faite. Le message final doit redonner la manip Render (variable MAITRE_DU_JEU_TOKEN).
-  8 pièces, 6 avions, 10 objets, 7 modes + Premier vol ; 223 tests ; PROTOCOL 25.
+  10/12 : repasse fluidité / robustesse faite (005fce9 : tonneau en ligne, plafond de salons, fermeture propre,
+  second onglet ; f82d654 : avions distants sur l'heure du serveur, détail des avions lointains, HUD allégé,
+  ombres et lampes de nuit, Three.js hors du premier chargement). 229 tests, PROTOCOL 26. Propositions et
+  optimisations restantes : « Pistes (10/12) » ci-dessous ; attendre le choix de l'utilisateur.
+  8 pièces, 6 avions, 10 objets, 7 modes + Premier vol ; 229 tests ; PROTOCOL 26.
   Ensuite (demandé le 9/12, dans cet ordre) : décor de Noël (jusqu'au 6/1), « Règles du jour », accessibilité
   (daltoniens, texte plus grand, moins d'effets), 8e pièce « le salon » + klaxons, pouvoir propre à chaque avion
   + nouveaux objets + primes de série / d'aide, modes « Contagion » et « Vole la chaussette ».
   Pas encore essayé à plusieurs sur le site : vérifier le vol (plus de diagonale), la difficulté, la caméra
   qui penche. Hors chantier : décor de Noël (1/12 → 6/1), « Règles du jour » (mutateurs).
+
+Pistes (10/12, repasse par 2 agents : fluidité / robustesse, puis propositions) — rien n'est lancé :
+  Optimisations restantes (mesurées, non faites) :
+  - RoomState complet (~8 Ko) renvoyé à chaque abattage (6 à 8,6 Ko/s par joueur, re-rendu de toute l'App) :
+    un petit message « room:score » (scores seulement) et React.memo sur le HUD.
+  - Pièces : 104 à 276 meshes non fusionnés, jusqu'à 191 porteurs d'ombre (chambre, salon) : fusionner
+    les meubles fixes par matériau et réserver les ombres aux grosses pièces (gros chantier).
+  - Avions : textures d'autocollant et matériaux communs (verrière, garnitures) partagés entre avions ;
+    fusion des pièces fixes d'un avion (6 à 10 appels de dessin au lieu de 16 à 37).
+  - Snapshot : ids, décors cassables et bonus quasi fixes renvoyés à chaque envoi (~33 % du paquet).
+  - Mesures : le serveur a plus de 10 fois de marge (0,1 à 0,55 ms par tick et par salon de 16 avions).
+  Graphismes :
+  - [M] Crépuscule doré : Un troisième moment au salon : Jour / Crépuscule / Nuit / Au hasard.
+  - [M] Effet maquette (tilt-shift) : Flou de profondeur en haut et en bas de l'image et couleurs un peu poussées : la pièce a l'air d'une vraie maquette photographiée.
+  - [S] Souffle au ras du sol : Voler bas soulève de la poussière sur le bureau, des feuilles au jardin, du sable dans le bac, des rides et des gouttes sur l'eau du bain, de la neige à Noël ; plus on est bas et rapide, plus le nuage est fort.
+  - [M] Traces de bataille : Les bombes à eau laissent des auréoles mouillées, la colle des flaques, les explosions des marques noires, les billes de petits impacts sur les meubles, les confettis s'accumulent au sol.
+  - [S] Éclairs de lumière : Chaque explosion, pétard, bombe lourde ou rafale éclaire un instant les meubles alentour ; spectaculaire la nuit, en Nuit noire et pendant la panne, où l'on repère un combat à ses flashs.
+  - [M] Fenêtres vivantes : Dehors, ça bouge : nuages qui passent, oiseaux, branches qui oscillent ; la nuit, des phares de voiture balaient le plafond ; gouttes sur les vitres pendant l'averse du jardin, flocons derrière les vitres à Noël.
+  - [M] Jouets qui réagissent : Le nounours tourne la tête vers l'avion le plus proche, les nains de jardin tremblent quand on les frôle, les pages des livres se soulèvent au passage, les rideaux ondulent au souffle, le canard tangue dans les remous.
+  - [M] Avions qui s'usent : Pendant le match, la carlingue se raye, la peinture s'écaille et noircit, les autocollants se décollent et des impacts de billes apparaissent selon les dégâts ; un scotch réparateur laisse une vraie bande de scotch sur…
+  Modes de jeu :
+  - [S] Pétard à mèche : Un pilote tiré au sort porte un pétard allumé (mèche qui grésille, compte à rebours au-dessus de lui).
+  - [M] Domination : trois zones : Rouges contre Bleus, trois bulles A, B et C fixes dans la pièce.
+  - [L] Ballon de plage : Un grand ballon gonflable au centre et deux paniers à linge en guise de buts.
+  - [M] Château fort : Une équipe défend un château en briques (tours, remparts, donjon avec barre de vie), l'autre l'attaque ; on inverse à la deuxième manche ; l'équipe qui rase le château le plus vite gagne.
+  - [L] Escorte du petit train : Un petit train jouet (ou un bateau en papier tiré par une ficelle au jardin) avance sur un circuit à travers la pièce tant qu'un pilote de l'équipe escorte vole près de lui ; l'autre équipe doit l'arrêter avant le…
+  - [M] Cache-cache dans le noir : Pièce en nuit noire : les cacheurs, feux éteints, se planquent dans les recoins (surplace autorisé) ; les chercheurs ont un phare et tirent.
+  - [M] Tirelire : Chaque avion abattu lâche ses pièces de monnaie ; on les ramasse et il faut les rapporter à la tirelire de son équipe.
+  - [M] Le roi de l'arène : Duels à 1 contre 1 pendant que les autres regardent : le gagnant reste, le suivant de la file entre.
+  - [S] Course armée : La course d'anneaux en 3 tours, mais avec tirs, objets posés le long du parcours et pouvoirs.
+  - [S] Escalade des jouets : Chaque abattage te fait passer à l'avion suivant, du bombardier blindé jusqu'à l'avion en papier fragile ; le premier qui abat quelqu'un avec le dernier avion gagne.
+  - [S] Nouvelles règles du jour : Six variantes de plus au choix de l'hôte : Gravité lunaire (avions flottants), Mini-avions (cibles deux fois plus petites), Turbo infini, Avion surprise (un avion au hasard à chaque vie), Ventilateurs à fond, Tout le…
+  Pièces, événements et décor :
+  - [L] La cage d'escalier : Première pièce verticale : marches géantes, rampe à descendre en piqué, lustre qui se balance, tableaux, chaussons sur les marches, courant d'air de la porte d'entrée en bas, palier en haut.
+  - [L] La cave : Casiers à bouteilles en tunnels, chaudière (courant chaud et flammes fatales), ampoule nue qui se balance et fait bouger les ombres, pots de confiture, vieux vélo, toiles d'araignée ; événement : une souris traverse, la…
+  - [L] La salle de jeux : Piscine à balles (y plonger freine fort et cache l'avion), château gonflable qui fait rebondir au lieu d'abîmer, toboggan, voitures télécommandées qui roulent sur un circuit.
+  - [M] Un événement pour chaque pièce : Bureau : l'imprimante crache des feuilles qui volent (obstacles légers).
+  - [M] Variantes de pièces : Chaque pièce a une seconde disposition : bureau « veille d'examen » (piles de livres, tiroirs ouverts), cuisine « dîner de famille » (table mise), jardin « goûter d'anniversaire » (ballons, gâteau), garage «…
+  - [M] Raccourcis secrets : Chaque pièce cache un passage : tuyau sous l'évier, trou de souris dans la plinthe, intérieur du piano, conduit d'aération du garage, cheminée qui débouche ailleurs.
+  - [L] Deux pièces reliées : Pour les grosses parties (10-12) : la cuisine et le salon réunis par une porte ouverte, ou le garage et le jardin ; on se poursuit d'une pièce à l'autre.
+  Avions et personnalisation :
+  - [M] Fusée à eau : Pas de moteur continu : on pompe (gaz maintenus) pour monter la pression, puis la fusée part comme une flèche ; la jauge de pression remplace le turbo.
+  - [M] Montgolfière jouet : Lente, énorme coque, monte et descend au brûleur, lâche des sacs de sable.
+  - [M] Soucoupe en plastique : Un frisbee volant qui glisse de côté au lieu de virer, en tournant sur lui-même.
+  - [M] Motifs de peinture : En plus de la couleur : damier, rayures de course, flammes, pois, camouflage, dents de requin, nuages, avec une seconde couleur au choix.
+  - [S] Chapeaux et accessoires : Généraliser le bonnet de Noël : casquette, couronne, hélice sur la tête, lunettes d'aviateur, moustache, antennes, écharpe qui flotte au vent.
+  - [M] Blason d'escadrille : Un petit éditeur de pixels (12×12, 4 couleurs) dans le hangar pour dessiner son emblème, peint sur l'aile et la dérive ; on peut copier le blason d'un ami pour former une escadrille.
+  - [S] Klaxon, traînée et explosion au choix : Choisir son klaxon parmi ceux débloqués, la couleur de ses traînées d'ailes et de sa fumée, et le style de son explosion (confettis, plumes, bulles, étoiles).
+  - [M] Atelier : réglages d'avion : Trois réglages par avion, chacun avec un prix : hélice à grand pas (+vitesse, -virage), blindage (+coque, -turbo), canon à grande cadence (+cadence, -dégâts).
+  Objets et pouvoirs :
+  - [S] Paillettes leurres et tonneau d'esquive : Nouvel objet : un nuage de paillettes qui fait changer de cible les missiles élastiques et la toupie qui te suivent.
+  - [M] Nuage de farine : Un sac de farine qui éclate en gros nuage blanc pendant 6 s : on ne voit plus à travers, les bots perdent leur cible ; parfait pour s'échapper ou tendre une embuscade.
+  - [M] Bulle de savon piège : Un tir lent : l'avion touché est enfermé 1,5 s dans une bulle qui flotte vers le haut (on peut lui tirer dessus), puis elle éclate.
+  - [M] Ailier à remontoir : Un mini-avion mécanique t'accompagne 10 s, se place derrière toi et tire sur ce que tu vises.
+  - [S] Boomerang en carton : Il part en arc de cercle et revient vers toi ; il touche à l'aller comme au retour.
+  - [M] Objets propres à chaque pièce : Cuisine : sachet de pop-corn (rafale de grains).
+  - [M] Deux pouvoirs au choix : Chaque avion propose deux pouvoirs (touche G), choisis au hangar : Jet = Rafale ou Postcombustion ; Planeur = Mousse fantôme ou Vol silencieux (moteur muet, absent de la mini-carte) ; Bombardier = Bombe lourde ou…
+  Bots et IA :
+  - [M] Ordres aux bots coéquipiers : Les messages d'équipe 5-8 commandent aussi les bots : « Couvre-moi !
+  - [M] Bots qui se servent de la pièce : Les bots montent dans les courants chauds pour reprendre de la hauteur, se cachent derrière les meubles quand ils sont touchés, attirent leur poursuivant vers le ventilateur, la cuvette ou les flammes, passent sous le…
+  - [S] Bots au niveau « Auto » : Un quatrième niveau qui s'adapte à chaque pilote : les bots visent plus souvent les meilleurs et ménagent ceux qui galèrent (moins précis contre eux).
+  - [S] Bots à caractère : Chaque bot nommé a son avion, sa peinture, son style et ses réactions : Capitaine Brique (bombardier, chasseur, klaxonne quand il abat), Punaise (avion en papier, fuyard, « Oups !
+  - [S] Nouvelles personnalités : En plus de chasseur / fuyard / embusqué : chasseur de primes (vise le pilote en série), ramasseur (fonce sur les objets et les utilise vite), garde du corps (protège le coéquipier le plus faible), casse-cou (rase-mottes…
+  - [L] Survie : un boss par pièce et vagues sans fin : Le boss final change selon la pièce : araignée géante au grenier (descend au bout de son fil, tisse des toiles qui collent), corbeau au jardin (attaques en piqué), canard géant à la salle de bain (crache de l'eau),…
+  - [S] L'As ennemi : De temps en temps (salon public, ou option de l'hôte), un bot d'élite au nom annoncé surgit avec une peinture unique : niveau au-dessus d'Expert, prime de 300 points et un autocollant pour qui l'abat.
+  Progression et récompenses :
+  - [M] Galons de pilote : De l'expérience à chaque partie (abattages, objectifs, aides, défis), 30 grades aux noms de jouets (Pilote en papier → As du coffre à jouets), galon visible à côté du nom au salon et au tableau ; chaque grade donne une…
+  - [M] Exploits : 40 exploits dans le Carnet : abattre quelqu'un avec la toupie, gagner une manche sans tirer, passer le tiroir-tunnel au turbo, survivre à la chasse d'eau, coup de grâce au pétard, sauver 3 coéquipiers… chacun avec son…
+  - [S] Trois étoiles par pièce : Chaque pièce a sa fiche : une étoile pour un match gagné ici, une pour ses 3 billes dorées, une pour un défi propre (casser toutes les tirelires du bureau, battre l'or en course…).
+  - [S] Médailles de course et fantôme de l'auteur : Chaque circuit a ses temps bronze, argent, or et « auteur » ; le fantôme de référence du créateur est fourni pour chaque pièce, à battre.
+  - [S] Maîtrise des avions : Chaque avion a son niveau (1 à 10) gagné en volant avec lui ; récompenses propres : tableau de bord doré, hélice chromée, traînée spéciale, titre « Spécialiste du biplan ».
+  - [S] Défi de la semaine : En plus des 3 défis du jour, un gros défi hebdomadaire identique pour tous (30 abattages au biplan, argent sur 3 circuits, Survie en Expert…) avec un autocollant daté de la semaine.
+  - [S] Bilan de match enrichi : Précision du tir, dégâts infligés, objet favori, distance volée, plus longue série ; nouveaux titres : Tireur d'élite, Pacifiste (gagne sans abattre), Chasseur de primes, Ange gardien (sauvetages).
+  - [S] Sauvegarde transportable : Un bouton du Carnet exporte toute la progression (billes, déblocages, carnet, records et fantômes) dans un petit fichier ou un code, à recharger sur un autre PC ou navigateur.
+  Entre amis :
+  - [S] Revanche ! : Le jeu repère ta « bête noire » (celui qui t'a le plus abattu ce soir) : une petite icône la marque pour toi, et l'abattre rapporte une prime « Revanche » annoncée à tous.
+  - [S] Pronostics des spectateurs : Abattu ou spectateur, tu paries des jetons fictifs sur le vainqueur de la manche (touches 1-4 sur les pilotes proposés) ; les meilleurs pronostiqueurs apparaissent au tableau de la soirée.
+  - [S] Carte souvenir de la soirée : En quittant le salon (ou par un bouton), une belle image : les pilotes, leurs victoires de la soirée, les titres gagnés, la plus belle photo prise automatiquement pendant un coup de grâce.
+  - [S] Saluts en vol : Des touches de salut : battement d'ailes, looping avec traînée en cœur, tonneau à confettis, pouce au-dessus de l'avion ; visibles par tous, et les avions du podium saluent aussi.
+  - [S] Coup de pouce : Option de l'hôte « Équilibrer » : un peu plus de coque ou une bulle d'apparition pour ceux qui gagnent rarement ce soir, un léger handicap pour le vainqueur de la manche précédente ; une icône le signale.
+  - [S] Vote du mode au salon public : Le salon public vote déjà pour la pièce ; on vote aussi pour le mode parmi trois propositions (Contagion, Chaussette, Roi du ciel, Survie…), adaptées au nombre de pilotes.
+  - [S] Lien de partie préréglée : Le lien d'invitation peut emporter les réglages (mode, pièce, bots, règle du jour) : la bande garde en favori « notre partie du vendredi » et retombe toujours sur les mêmes réglages.
+  - [S] Équipes à la carte : L'hôte nomme les équipes (« Les Chaussettes » contre « Les Torchons ») et peut lancer un tirage équilibré selon les victoires de la soirée ; un capitaine voit les signalements en plus grand.
+  - [M] Défi par fantôme : « Bats mon temps au garage » : un fichier ou un lien contient ton fantôme de course ; l'ami le charge et court contre lui, puis renvoie le sien.
+  Spectateur et rediffusions :
+  - [M] Meilleurs moments du match : Au podium, un montage de 20 s des 3-4 plus belles actions détectées automatiquement (doublé, abattage de loin, sauvetage, frôlement du ventilateur, coup de grâce), avec ralentis et nom du pilote.
+  - [L] Rediffusion complète : Enregistrer tout le match (option) et le revoir depuis le Carnet : timeline, pause, ralenti, caméra sur n'importe quel pilote, réalisateur ; fichier à partager.
+  - [M] Caméra libre et mode photo : En spectateur ou en solo : caméra drone (ZQSD + souris), temps figé en solo, profondeur de champ, filtres (sépia, BD), puis C pour la photo.
+  - [S] Vue d'ensemble : Pour les spectateurs, une vue plongeante sur toute la pièce, avec noms, coques et traînées des 5 dernières secondes ; une touche pour basculer.
+  - [S] Bandeaux du réalisateur : En spectateur, des bandeaux façon télé : « Duel serré entre Léa et Capitaine Brique », « Tom n'a plus que 10 % de coque », « Série de 5 pour Punaise !
+  Son et musique :
+  - [M] Musique qui suit l'action : L'air de la pièce a trois couches : calme (on se cherche), combat (ennemi proche, tirs : percussions et basse), danger (coque sous 35 %, aspirateur : tempo et notes plus tendus) ; transitions à la mesure.
+  - [S] Speaker jouet : Une voix d'annonceur (option) : « Doublé !
+  - [S] Musiques de saison : Pendant le décor de Noël, chaque air de pièce passe en version grelots, célesta et cloches ; plus tard orgue et clavecin pour Halloween.
+  - [S] Impacts qui sonnent juste : Une bille ne sonne pas pareil sur le bois du bureau, le métal des étagères, le carrelage, la peluche du nounours ou l'eau du bain ; particules assorties (copeaux, étincelles, gouttes, duvet).
+  - [S] Radio dans la pièce : La musique sort vraiment d'un objet : radio-réveil de la chambre, poste du garage, télé du salon, transistor du jardin ; tirer dessus change de morceau ou la casse jusqu'à la manche suivante.
+  - [S] Jingle de victoire personnel : Chacun choisit (parmi ceux débloqués) l'air qui joue quand il gagne une manche ou monte sur le podium.
+  Ressenti en combat :
+  - [S] Onomatopées de BD : À l'impact surgissent de grands mots dessinés : « PAF !
+  - [S] Chute en vrille et épaves : Un avion abattu ne disparaît plus d'un coup : il part en vrille en fumant une seconde, s'écrase sur le meuble en dessous dans une gerbe de confettis, et son épave grise reste posée jusqu'à la fin de la manche.
+  - [S] Micro-arrêt et flash de touche : Quand tu abats quelqu'un, l'image se fige 60 ms ; l'avion touché clignote en blanc à chaque bille reçue.
+  - [M] Rase-mottes récompensé : Voler tout près d'un meuble, du sol ou entre deux obstacles recharge le turbo plus vite et affiche « Rase-mottes !
+  - [S] Vibrations de la manette : Secousses dosées : tir léger, touché fort, abattage en double, explosion proche, ronronnement au turbo.
+  - [S] Doublé, triplé ! : Abattre 2 ou 3 avions en moins de 4 s déclenche une annonce à tous et une prime (+50 / +100), avec un jingle.
+  - [S] Alerte de verrouillage : Un bip qui s'accélère quand un missile élastique ou une toupie te suit, une flèche dédiée au bord de l'écran, et un voyant qui clignote sur le tableau de bord en vue cockpit.
+  - [S] Départ en catapulte : Pendant le compte à rebours, chaque avion est tendu sur une catapulte à élastique ou un ressort ; au « Partez !
+  - [S] Chiffres de dégâts : Option : de petits chiffres (« -12 ») s'envolent de l'adversaire touché, plus gros et rouges sur un coup critique ou fatal.
+  Prise en main et accessibilité :
+  - [M] École de pilotage : Après le Premier vol, 8 leçons courtes avec médailles : esquiver un missile en tonneau, monter dans un courant chaud, viser en anticipation une cible qui bouge, semer la toupie au turbo, utiliser le pouvoir de chaque…
+  - [S] Stand de tir : Vol libre seul dans n'importe quelle pièce, avec n'importe quel avion et sans chrono : ballons-cibles qui bougent, mannequins d'avions, objets à volonté, compteur de précision.
+  - [M] Pilote assisté : Option pour les débutants et les enfants : l'avion évite tout seul murs et meubles (correction douce), garde son altitude quand on lâche les touches et règle ses gaz.
+  - [S] Astuces selon ta chute : À la réapparition, une astuce liée à ce qui vient d'arriver : crash → « le frein resserre les virages » ; missile → « un tonneau au dernier moment le fait décrocher » ; aspirateur → « reste dans le cercle » ; plus une…
+  - [S] Sous-titres sonores : Pour jouer sans le son : petits pictogrammes au bord de l'écran pour le chat qui arrive, la chasse d'eau, un missile, un klaxon, un avion qui approche par derrière.
+  Événements et saisons :
+  - [M] Calendrier des saisons : Généraliser le décor de Noël : Halloween (citrouilles qui s'allument, toiles, fantômes en drap, bonbons à ramasser), Pâques (œufs cachés comme les billes), été (piscine gonflable au jardin, glaçons, ventilateurs),…
+  - [S] La fève des rois : Du 6 au 31 janvier, une fève est cachée chaque jour dans une pièce.
+  - [S] Week-ends à thème : Chaque week-end, une règle du jour est imposée dans le salon public (« Week-end Pluie d'objets », « Week-end des missiles ») avec un défi et un autocollant datés.
+  - [S] Événements en direct du Maître du jeu : Le Maître du jeu peut déclencher dans un salon : le chat, la panne, une pluie d'objets d'une minute, l'As ennemi, le boss de Survie en invité surprise, ou faire tomber la nuit.
+  Autres : envie de revenir :
+  - [S] Quoi de neuf ? : Après une mise à jour, l'écran titre montre un petit panneau illustré des nouveautés (nouvelle pièce, nouvel objet), avec un bouton « Essayer » qui prépare directement la bonne pièce ou le bon mode.
+  - [S] Album photo du Carnet : Les photos (C) et clips (X) sont aussi rangés dans un album du Carnet, avec la date, la pièce et les pilotes présents ; on les revoit et on les télécharge plus tard.
+  Top 10 (valeur / effort) :
+  1.
+  2.
+  3.
+  4.
+  5.
+  6.
+  7.
+  8.
+  9.
+  10.
 
 Pistes (30/11, revue par 5 agents : jeu, graphismes, multijoueur, technique, contenu) — rien n'est lancé :
   Défauts réels vérifiés :
