@@ -1,3 +1,4 @@
+import { applyAccessibility } from './settings/accessibility';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { KillFeedEntry, PlayerCosmetics, RoomSettings, RoomState, TeamId } from '../shared/types';
 import { DEFAULT_AUDIO_SETTINGS, soundEngine, type AudioSettings } from './audio/soundEngine';
@@ -132,6 +133,11 @@ export default function App() {
   useEffect(() => {
     saveGameplaySettings(gameplaySettings);
   }, [gameplaySettings]);
+
+  // Accessibility: live flags for the engine and the HUD, and the size of the whole interface
+  useEffect(() => {
+    applyAccessibility(gameplaySettings);
+  }, [gameplaySettings.colorBlind, gameplaySettings.reduceEffects, gameplaySettings.textSize]);
 
   // Camera view (chase / cockpit) follows the setting; V toggles it in flight
   useEffect(() => {

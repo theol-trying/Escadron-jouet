@@ -18,7 +18,7 @@ export function QuickChatList({ lines }: { lines: QuickChatLine[] }) {
           }`}
         >
           <span className={teamText(m.team)}>{m.nickname}</span>
-          {m.teamOnly && <span className="ml-1 text-[10px] text-emerald-300">{FR.chat.teamTag}</span>} :{' '}
+          {m.teamOnly && <span className="ml-1 text-[0.625rem] text-emerald-300">{FR.chat.teamTag}</span>} :{' '}
           {m.signalTarget ? (
             <span className="text-amber-300">⚠ {FR.chat.signal(m.signalTarget)}</span>
           ) : (
@@ -46,7 +46,7 @@ export function QuickChatDock({
   const [open, setOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 1280);
   const row = (from: number, label: string, tone: string) => (
     <div className="flex flex-wrap items-center gap-1">
-      <span className="w-12 text-[10px] font-extrabold uppercase tracking-wide text-slate-300">{label}</span>
+      <span className="w-12 text-[0.625rem] font-extrabold uppercase tracking-wide text-slate-300">{label}</span>
       {FR.quickMessages.slice(from, from + TEAM_MESSAGE_FIRST).map((text, i) => (
         <button
           key={text}
@@ -55,7 +55,7 @@ export function QuickChatDock({
             e.currentTarget.blur();
             onSend(from + i);
           }}
-          className={`rounded-lg border-2 border-slate-950 px-1.5 py-0.5 text-[11px] font-bold text-slate-900 shadow-[0_2px_0_#09090b] transition-transform hover:-translate-y-0.5 ${tone}`}
+          className={`rounded-lg border-2 border-slate-950 px-1.5 py-0.5 text-[0.6875rem] font-bold text-slate-900 shadow-[0_2px_0_#09090b] transition-transform hover:-translate-y-0.5 ${tone}`}
         >
           <span className="font-mono-num mr-1 text-slate-500">{from + i + 1}</span>
           {text}
@@ -74,7 +74,7 @@ export function QuickChatDock({
             e.currentTarget.blur();
             setOpen((v) => !v);
           }}
-          className="text-left text-[10px] font-extrabold uppercase tracking-wider text-amber-300 hover:text-amber-200"
+          className="text-left text-[0.625rem] font-extrabold uppercase tracking-wider text-amber-300 hover:text-amber-200"
         >
           💬 {FR.chat.title} {open ? '▾' : '▸'}
         </button>

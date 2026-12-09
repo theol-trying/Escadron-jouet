@@ -265,7 +265,14 @@ Dans **Paramètres** (enregistrés dans le navigateur) :
 - **aide à la visée légère** (corrige un peu la trajectoire quand un adversaire est presque dans le viseur) ;
 - **vue de la caméra** : poursuite ou **cockpit** (tableau de bord propre à chaque avion, avec horizon artificiel),
   et **caméra qui penche dans les virages** (activée par défaut, à couper si ça donne mal au cœur) ;
-- **qualité graphique** : *Auto* (choisie d’après la carte graphique), *Basse*, *Moyenne* ou *Haute* (voir ci-dessous).
+- **qualité graphique** : *Auto* (choisie d’après la carte graphique), *Basse*, *Moyenne* ou *Haute* (voir ci-dessous) ;
+- **accessibilité** ([`src/settings/accessibility.ts`](src/settings/accessibility.ts)) :
+  - **couleurs pour daltoniens** : alliés en bleu avec des repères ronds, ennemis en orange avec des repères pointus
+    (étiquettes, flèches au bord de l’écran, mini-carte), équipe rouge peinte en orange, zone du Roi du ciel et barre
+    de coque sans rouge ni vert ;
+  - **taille du texte** : *Normale*, *Grande* (+15 %) ou *Très grande* (+30 %), pour toute l’interface ;
+  - **réduire les effets** : pas de secousses de caméra ni de flash quand on est touché, environ trois fois moins de
+    particules, pas de traits de vitesse, éclairs adoucis (activé d’office si le système demande moins d’animations).
 
 ---
 

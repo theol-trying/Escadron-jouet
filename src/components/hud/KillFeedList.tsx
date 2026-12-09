@@ -9,7 +9,7 @@ export function KillFeedList({ entries }: { entries: KillFeedEntry[] }) {
       {entries.slice(0, 4).map((kf) => (
         <div
           key={kf.id}
-          className="rounded-lg border border-black bg-slate-900/90 px-2 py-0.5 text-[10px] font-bold text-white sm:px-2.5 sm:py-1 sm:text-xs"
+          className="rounded-lg border border-black bg-slate-900/90 px-2 py-0.5 text-[0.625rem] font-bold text-white sm:px-2.5 sm:py-1 sm:text-xs"
         >
           {kf.reason === 'gun' ? (
             <>

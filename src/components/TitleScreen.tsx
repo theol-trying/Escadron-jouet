@@ -190,7 +190,7 @@ export function TitleScreen({
               <GraduationCap className="h-4 w-4" />
               <span>{FR.tutorial.menuButton}</span>
             </button>
-            {!tutorialDone && <p className="-mt-1 text-center text-[11px] font-semibold text-emerald-800">{FR.tutorial.menuHint}</p>}
+            {!tutorialDone && <p className="-mt-1 text-center text-[0.6875rem] font-semibold text-emerald-800">{FR.tutorial.menuHint}</p>}
           </div>
 
           {showPrivatePanel && (

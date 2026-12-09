@@ -1,4 +1,5 @@
-import type { SurvivalState } from '../../../shared/types';
+import { a11y, isAlly, markerColor, zoneColor } from '../../settings/accessibility';
+import type { SurvivalState, TeamId } from '../../../shared/types';
 import type { HudFrameData, ObjectiveHud, ProjectedLabel } from '../../engine/engineTypes';
 import type { ZoneState } from '../../engine/objectives3d';
 import { FR } from '../../i18n/fr';
@@ -26,13 +27,13 @@ export function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-/** Progress bar colour of the king-of-the-sky panel (same colours as the 3D zone) */
+/** Progress bar colour of the king-of-the-sky panel (same colours as the 3D zone, see accessibility.ts) */
 export const ZONE_BAR_COLORS: Record<ZoneState, string> = {
-  free: '#facc15',
-  mine: '#22c55e',
-  mine_contested: '#84cc16',
-  theirs: '#ef4444',
-  contested: '#f97316',
+  free: zoneColor('free', false),
+  mine: zoneColor('mine', false),
+  mine_contested: zoneColor('mine_contested', false),
+  theirs: zoneColor('theirs', false),
+  contested: zoneColor('contested', false),
 };
 
 /** Objective panel under the round bar: race progress or crown time. */
@@ -65,7 +66,7 @@ export function objectivePanelText(obj: ObjectiveHud): {
     main: `${FR.objectives.crown} ${obj.mine.toFixed(1)} / ${obj.target} s · ${FR.objectives.zone[obj.zoneState]}`,
     sub: `${obj.leaderName ? `${FR.objectives.leader} : ${obj.leaderName} (${obj.leaderValue.toFixed(0)} s) · ` : ''}${FR.objectives.movesIn} ${Math.ceil(obj.movesIn)} s`,
     barPct: (obj.mine / obj.target) * 100,
-    barColor: ZONE_BAR_COLORS[obj.zoneState],
+    barColor: zoneColor(obj.zoneState),
   };
 }
 
@@ -103,22 +104,22 @@ export function statusBadgesHtml(data: Pick<HudFrameData, 'shielded' | 'turboAct
   const parts: string[] = [];
   if (data.shielded) {
     parts.push(
-      `<span class="rounded-lg border border-black bg-purple-600 px-2 py-0.5 text-[11px] font-extrabold text-white">${FR.hud.shieldActive}</span>`
+      `<span class="rounded-lg border border-black bg-purple-600 px-2 py-0.5 text-[0.6875rem] font-extrabold text-white">${FR.hud.shieldActive}</span>`
     );
   }
   if (data.turboActive) {
     parts.push(
-      `<span class="rounded-lg border border-black bg-emerald-500 px-2 py-0.5 text-[11px] font-extrabold text-slate-950">${FR.hud.turboActive}</span>`
+      `<span class="rounded-lg border border-black bg-emerald-500 px-2 py-0.5 text-[0.6875rem] font-extrabold text-slate-950">${FR.hud.turboActive}</span>`
     );
   }
   if (data.magnetActive) {
     parts.push(
-      `<span class="rounded-lg border border-black bg-pink-500 px-2 py-0.5 text-[11px] font-extrabold text-white">${FR.hud.magnetActive}</span>`
+      `<span class="rounded-lg border border-black bg-pink-500 px-2 py-0.5 text-[0.6875rem] font-extrabold text-white">${FR.hud.magnetActive}</span>`
     );
   }
   if (data.glued) {
     parts.push(
-      `<span class="rounded-lg border border-black bg-yellow-400 px-2 py-0.5 text-[11px] font-extrabold text-slate-950">${FR.hud.gluedWarning}</span>`
+      `<span class="rounded-lg border border-black bg-yellow-400 px-2 py-0.5 text-[0.6875rem] font-extrabold text-slate-950">${FR.hud.gluedWarning}</span>`
     );
   }
   return parts.join('');
@@ -131,20 +132,28 @@ export const LABEL_RANGE = 360;
  * Name tags of the other pilots (name + health bar above the plane) and, for planes off-screen or
  * too far, an arrow on a ring near the screen edge pointing toward them.
  */
-export function planeLabelsHtml(labels: readonly ProjectedLabel[], vw: number, vh: number): string {
+export function planeLabelsHtml(
+  labels: readonly ProjectedLabel[],
+  vw: number,
+  vh: number,
+  localTeam: TeamId | null = null,
+  colorBlind = a11y.colorBlind
+): string {
   let html = '';
   for (const lbl of labels) {
-    const badgeColor = lbl.team === 'blue' ? '#2563EB' : lbl.team === 'red' ? '#DC2626' : '#E11D48';
+    const badgeColor = markerColor(lbl.team, localTeam, colorBlind);
+    // Colour-blind players: allies get a round marker, enemies the usual sharp one
+    const allyShape = colorBlind && isAlly(lbl.team, localTeam);
     // Signalled by a teammate: always named, with a yellow « repéré » tag, and a yellow edge arrow
     if (lbl.onScreen && (lbl.distance < LABEL_RANGE || lbl.signaled)) {
       const lx = Math.round(lbl.screenX);
       const ly = Math.round(lbl.screenY - 14);
       const spotted = lbl.signaled
-        ? `<div style="display:inline-block;margin-bottom:2px;padding:0 5px;border:2px solid #09090b;border-radius:6px;background:#facc15;color:#09090b;font-size:10px;font-weight:900;">⚠ ${FR.chat.spotted}</div>`
+        ? `<div style="display:inline-block;margin-bottom:2px;padding:0 5px;border:2px solid #09090b;border-radius:6px;background:#facc15;color:#09090b;font-size:0.625rem;font-weight:900;">⚠ ${FR.chat.spotted}</div>`
         : '';
       html += `<div style="position:absolute;left:${lx}px;top:${ly}px;transform:translate(-50%,-100%);pointer-events:none;text-align:center;">
               ${spotted}
-              <div style="font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 0 #09090b,1px 0 0 #09090b,-1px 0 0 #09090b,0 -1px 0 #09090b;white-space:nowrap;">${escapeHtml(lbl.nickname)}</div>
+              <div style="font-size:0.6875rem;font-weight:800;color:#fff;text-shadow:0 1px 0 #09090b,1px 0 0 #09090b,-1px 0 0 #09090b,0 -1px 0 #09090b;white-space:nowrap;">${escapeHtml(lbl.nickname)}</div>
               <div style="width:42px;height:4px;margin:2px auto 0;background:#18181b;border:1px solid #09090b;border-radius:2px;overflow:hidden;">
                 <div style="width:${Math.round(lbl.hpRatio * 100)}%;height:100%;background:${badgeColor};"></div>
               </div>
@@ -158,6 +167,10 @@ export function planeLabelsHtml(labels: readonly ProjectedLabel[], vw: number, v
       const ey = Math.round(cy + Math.sin(lbl.angle) * rad);
       const deg = Math.round((lbl.angle * 180) / Math.PI + 90);
       const arrow = lbl.signaled ? { half: 10, len: 18, color: '#facc15' } : { half: 7, len: 13, color: badgeColor };
+      if (allyShape && !lbl.signaled) {
+        html += `<div style="position:absolute;left:${ex}px;top:${ey}px;transform:translate(-50%,-50%);pointer-events:none;width:12px;height:12px;border-radius:50%;background:${arrow.color};border:2px solid #09090b;"></div>`;
+        continue;
+      }
       html += `<div style="position:absolute;left:${ex}px;top:${ey}px;transform:translate(-50%,-50%) rotate(${deg}deg);pointer-events:none;">
               <div style="width:0;height:0;border-left:${arrow.half}px solid transparent;border-right:${arrow.half}px solid transparent;border-bottom:${arrow.len}px solid ${arrow.color};filter:drop-shadow(0 1px 0 #09090b);"></div>
             </div>`;

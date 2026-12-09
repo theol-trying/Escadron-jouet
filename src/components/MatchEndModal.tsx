@@ -142,9 +142,9 @@ export function MatchEndModal({
                   >
                     <Icon className="h-4 w-4 shrink-0 text-slate-800" />
                     <div className="text-left leading-tight">
-                      <div className="text-[11px] font-extrabold uppercase text-slate-500">{FR.titles[t.id].name}</div>
+                      <div className="text-[0.6875rem] font-extrabold uppercase text-slate-500">{FR.titles[t.id].name}</div>
                       <div className="text-sm font-extrabold">{t.nickname}</div>
-                      <div className="text-[11px] font-semibold text-slate-600">{FR.titles[t.id].detail(t.value)}</div>
+                      <div className="text-[0.6875rem] font-semibold text-slate-600">{FR.titles[t.id].detail(t.value)}</div>
                     </div>
                   </div>
                 );

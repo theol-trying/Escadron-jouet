@@ -1,3 +1,4 @@
+import { particleCount } from '../settings/accessibility';
 import * as THREE from 'three';
 
 interface Bit {
@@ -48,7 +49,9 @@ export class ConfettiFx {
   }
 
   public burst(x: number, y: number, z: number, count: number, colors: number[], speed = 60): void {
-    for (let n = 0; n < count; n++) {
+    // « Réduire les effets »: far fewer confetti
+    const total = particleCount(count);
+    for (let n = 0; n < total; n++) {
       const i = this.cursor;
       this.cursor = (this.cursor + 1) % MAX_CONFETTI;
       const b = this.bits[i];

@@ -48,7 +48,7 @@ export function TutorialPanel({
       className="toy-panel pointer-events-auto fixed left-1/2 top-[4.6rem] z-30 w-[min(460px,92vw)] -translate-x-1/2 rounded-2xl px-4 py-3 text-slate-900 sm:top-20"
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-emerald-700">
+        <div className="flex items-center gap-1.5 text-[0.6875rem] font-extrabold uppercase tracking-wide text-emerald-700">
           <GraduationCap className="h-4 w-4" />
           {FR.tutorial.title} · {FR.tutorial.stepOf} {stepIndex + 1} / {total}
         </div>

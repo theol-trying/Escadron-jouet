@@ -1,3 +1,4 @@
+import { particleCount } from '../settings/accessibility';
 import * as THREE from 'three';
 import type { GlowFx } from './glowFx';
 
@@ -124,7 +125,9 @@ export class ParticleAndProjectilePool {
     gravity = 35,
     maxLife = 0.55
   ): void {
-    for (let i = 0; i < count; i++) {
+    // « Réduire les effets »: far fewer particles
+    const n = particleCount(count);
+    for (let i = 0; i < n; i++) {
       const p = this.particles[this.cursor];
       this.cursor = (this.cursor + 1) % MAX_PARTICLES;
 

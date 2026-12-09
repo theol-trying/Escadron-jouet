@@ -1,3 +1,4 @@
+import type { TextSize } from '../settings/accessibility';
 import type { DayRuleId } from '../../shared/dayRules';
 import type { ChallengeDef } from '../flightLog';
 import type { GameModeId, KickReason, RoomPhase } from '../../shared/types';
@@ -271,6 +272,13 @@ export const FR = {
     graphicsLevels: { auto: 'Auto', low: 'Basse', medium: 'Moyenne', high: 'Haute' },
     graphicsHint: (current: string) =>
       `Auto part de la carte graphique puis s’ajuste en jouant selon la fluidité (ici : ${current}). Basse retire les ombres et les effets coûteux.`,
+    accessibility: 'Accessibilité',
+    colorBlind: 'Couleurs pour daltoniens',
+    colorBlindHint: 'Alliés en bleu (repères ronds), ennemis en orange (repères pointus), zone du Roi du ciel et barre de coque sans rouge ni vert.',
+    textSize: 'Taille du texte',
+    textSizes: { normal: 'Normale', large: 'Grande', larger: 'Très grande' } satisfies Record<TextSize, string>,
+    reduceEffects: 'Réduire les effets',
+    reduceEffectsHint: 'Pas de secousses de caméra ni de flash quand on est touché, beaucoup moins de particules, pas de traits de vitesse.',
   },
 
   leaveGuard: 'Quitter la partie en cours ?',

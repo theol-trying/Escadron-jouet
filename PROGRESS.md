@@ -200,9 +200,10 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
   jeu, manip Render dans le README), décor de Noël (src/season.ts + src/engine/christmasDecor.ts : guirlandes,
   cadeaux, neige au jardin, bonnets ; 1/12 → 6/1, ?noel=1 pour tester), « Règles du jour » (shared/dayRules.ts :
   coques en verre, pluie d'objets, que des missiles, nuit noire, chat en folie, surprise ; RoomSettings.dayRule,
-  RoomState.dayRule) faits. Suite : accessibilité.
+  RoomState.dayRule), accessibilité (src/settings/accessibility.ts : daltoniens bleu/orange + formes, taille du
+  texte en rem, réduire les effets) faits. Suite : 8e pièce « le salon » + klaxons.
   Le message final doit redonner la manip Render (variable MAITRE_DU_JEU_TOKEN).
-  7 pièces, 6 avions, 5 modes + Premier vol ; 215 tests ; PROTOCOL 21.
+  7 pièces, 6 avions, 5 modes + Premier vol ; 218 tests ; PROTOCOL 21.
   Ensuite (demandé le 9/12, dans cet ordre) : décor de Noël (jusqu'au 6/1), « Règles du jour », accessibilité
   (daltoniens, texte plus grand, moins d'effets), 8e pièce « le salon » + klaxons, pouvoir propre à chaque avion
   + nouveaux objets + primes de série / d'aide, modes « Contagion » et « Vole la chaussette ».

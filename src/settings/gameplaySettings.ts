@@ -1,4 +1,5 @@
 import { DEFAULT_BINDINGS, parseBindings, type KeyBindings } from '../input/keyBindings';
+import { parseTextSize, prefersReducedMotion, type TextSize } from './accessibility';
 import { parseGraphicsQualitySetting, type GraphicsQualitySetting } from './graphicsQuality';
 
 /** Player gameplay settings (saved in the browser under « ej_gameplay »). */
@@ -18,6 +19,12 @@ export interface GameplaySettings {
   keyBindings: KeyBindings;
   /** « Qualité graphique » (auto = chosen from the graphics card), see src/settings/graphicsQuality.ts */
   graphicsQuality: GraphicsQualitySetting;
+  /** Accessibility (src/settings/accessibility.ts): blue / orange allies and enemies… */
+  colorBlind: boolean;
+  /** …bigger interface text… */
+  textSize: TextSize;
+  /** …and fewer effects (no shake, few particles); off by default unless the OS asks for less motion */
+  reduceEffects: boolean;
 }
 
 export const DEFAULT_GAMEPLAY: GameplaySettings = {
@@ -30,6 +37,9 @@ export const DEFAULT_GAMEPLAY: GameplaySettings = {
   cameraTilt: true,
   keyBindings: DEFAULT_BINDINGS,
   graphicsQuality: 'auto',
+  colorBlind: false,
+  textSize: 'normal',
+  reduceEffects: false,
 };
 
 const STORAGE_KEY = 'ej_gameplay';
@@ -49,6 +59,9 @@ export function parseGameplaySettings(value: unknown): GameplaySettings {
     cameraTilt: raw.cameraTilt !== false,
     keyBindings: parseBindings(raw.keyBindings),
     graphicsQuality: parseGraphicsQualitySetting(raw.graphicsQuality),
+    colorBlind: raw.colorBlind === true,
+    textSize: parseTextSize(raw.textSize),
+    reduceEffects: typeof raw.reduceEffects === 'boolean' ? raw.reduceEffects : prefersReducedMotion(),
   };
 }
 

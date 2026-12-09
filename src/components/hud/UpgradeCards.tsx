@@ -15,7 +15,7 @@ export function UpgradeCards({
     <div className="pointer-events-none fixed inset-x-0 bottom-40 flex flex-col items-center gap-2 px-2" data-testid="upgrade-cards">
       <div className="toy-panel-dark rounded-xl px-4 py-1 text-center text-white">
         <span className="text-sm font-extrabold uppercase tracking-wider text-lime-300">{FR.survival.cardsTitle}</span>
-        <span className="ml-2 text-[11px] font-semibold text-slate-300">{FR.survival.cardsKeys}</span>
+        <span className="ml-2 text-[0.6875rem] font-semibold text-slate-300">{FR.survival.cardsKeys}</span>
       </div>
       <div className="flex flex-wrap justify-center gap-3">
         {offer.map((id, i) => {
@@ -36,7 +36,7 @@ export function UpgradeCards({
                 {i + 1}
               </span>
               {n > 0 && (
-                <span className="absolute right-2 top-2 rounded-full bg-lime-300 px-1.5 text-[10px] font-extrabold">×{n}</span>
+                <span className="absolute right-2 top-2 rounded-full bg-lime-300 px-1.5 text-[0.625rem] font-extrabold">×{n}</span>
               )}
               <span className="text-3xl" aria-hidden="true">
                 {card.icon}
@@ -66,7 +66,7 @@ export function OwnedUpgrades({ owned }: { owned: UpgradeId[] }) {
             className="flex items-center gap-0.5 rounded-lg bg-slate-800/90 px-1.5 py-0.5 text-xs font-bold text-white"
           >
             <span aria-hidden="true">{FR.survival.cards[id].icon}</span>
-            {n > 1 && <span className="font-mono-num text-[10px] text-lime-300">×{n}</span>}
+            {n > 1 && <span className="font-mono-num text-[0.625rem] text-lime-300">×{n}</span>}
           </span>
         );
       })}

@@ -100,7 +100,7 @@ export function FlightLogModal({ progress, onClose }: FlightLogModalProps) {
             {TOTAL_KEYS.map((k) => (
               <div key={k} className="rounded-xl border-2 border-slate-200 bg-white px-3 py-2">
                 <div className="font-mono-num text-lg font-extrabold">{log.totals[k]}</div>
-                <div className="text-[11px] font-semibold text-slate-500">{FR.flightLog.totals[k]}</div>
+                <div className="text-[0.6875rem] font-semibold text-slate-500">{FR.flightLog.totals[k]}</div>
               </div>
             ))}
           </div>
@@ -123,7 +123,7 @@ export function FlightLogModal({ progress, onClose }: FlightLogModalProps) {
                   <span className="font-mono-num text-slate-600">{FR.flightLog.points(h.score)}</span>
                   <span className="font-mono-num w-14 text-right font-bold">{FR.flightLog.rank(h.rank, h.pilots)}</span>
                   {h.won && (
-                    <span className="rounded-md bg-amber-300 px-1.5 py-0.5 text-[10px] font-extrabold uppercase">
+                    <span className="rounded-md bg-amber-300 px-1.5 py-0.5 text-[0.625rem] font-extrabold uppercase">
                       {FR.flightLog.won}
                     </span>
                   )}

@@ -184,7 +184,7 @@ export function GameMasterModal({ currentRoomCode, onClose }: GameMasterModalPro
                             type="button"
                             title={FR.gameMaster.start}
                             onClick={() => void run({ type: 'start', roomCode: r.code }, FR.gameMaster.started)}
-                            className="toy-btn flex items-center gap-1 rounded-lg bg-emerald-300 px-2 py-1 text-[11px] font-extrabold"
+                            className="toy-btn flex items-center gap-1 rounded-lg bg-emerald-300 px-2 py-1 text-[0.6875rem] font-extrabold"
                           >
                             <Play className="h-3.5 w-3.5" /> {FR.gameMaster.start}
                           </button>
@@ -193,7 +193,7 @@ export function GameMasterModal({ currentRoomCode, onClose }: GameMasterModalPro
                             type="button"
                             title={FR.gameMaster.lobby}
                             onClick={() => void run({ type: 'lobby', roomCode: r.code }, FR.gameMaster.backToLobby)}
-                            className="toy-btn flex items-center gap-1 rounded-lg bg-sky-200 px-2 py-1 text-[11px] font-extrabold"
+                            className="toy-btn flex items-center gap-1 rounded-lg bg-sky-200 px-2 py-1 text-[0.6875rem] font-extrabold"
                           >
                             <Undo2 className="h-3.5 w-3.5" /> {FR.gameMaster.lobby}
                           </button>
@@ -204,7 +204,7 @@ export function GameMasterModal({ currentRoomCode, onClose }: GameMasterModalPro
                           onClick={() => {
                             if (window.confirm(FR.gameMaster.closeConfirm(r.code))) void run({ type: 'close', roomCode: r.code }, FR.gameMaster.closed);
                           }}
-                          className="toy-btn flex items-center gap-1 rounded-lg bg-rose-300 px-2 py-1 text-[11px] font-extrabold"
+                          className="toy-btn flex items-center gap-1 rounded-lg bg-rose-300 px-2 py-1 text-[0.6875rem] font-extrabold"
                         >
                           <XCircle className="h-3.5 w-3.5" /> {FR.gameMaster.close}
                         </button>
@@ -240,7 +240,7 @@ export function GameMasterModal({ currentRoomCode, onClose }: GameMasterModalPro
                                     if (window.confirm(FR.gameMaster.banConfirm(p.nickname, m)))
                                       void run({ type: 'ban', roomCode: r.code, playerId: p.id, minutes: m }, FR.gameMaster.banned(p.nickname));
                                   }}
-                                  className="rounded bg-rose-600 px-1 text-[10px] font-extrabold text-white hover:bg-rose-700"
+                                  className="rounded bg-rose-600 px-1 text-[0.625rem] font-extrabold text-white hover:bg-rose-700"
                                 >
                                   ⛔ {FR.gameMaster.banShort(m)}
                                 </button>

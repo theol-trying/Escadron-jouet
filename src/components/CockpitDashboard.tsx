@@ -1,3 +1,4 @@
+import { hullColor } from '../settings/accessibility';
 import { forwardRef, useImperativeHandle, useRef } from 'react';
 import { PLANE_ARCHETYPES } from '../../shared/planes';
 import { POWERUPS } from '../../shared/powerups';
@@ -173,7 +174,7 @@ function Bar({
 }) {
   return (
     <div className="w-full">
-      <div className="mb-0.5 text-[10px] font-bold uppercase tracking-wide" style={{ color: theme.dim, fontFamily: theme.font }}>
+      <div className="mb-0.5 text-[0.625rem] font-bold uppercase tracking-wide" style={{ color: theme.dim, fontFamily: theme.font }}>
         {label}
       </div>
       <div className="h-2.5 w-full overflow-hidden rounded-sm border" style={{ borderColor: theme.border, background: theme.face }}>
@@ -229,7 +230,7 @@ export const CockpitDashboard = forwardRef<CockpitHandle, { planeId: PlaneId }>(
       const hullPct = Math.max(0, Math.min(100, (d.hp / Math.max(1, d.maxHp)) * 100));
       if (hullFill.current) {
         hullFill.current.style.width = `${hullPct}%`;
-        hullFill.current.style.background = hullPct > 50 ? '#22c55e' : hullPct > 25 ? '#f59e0b' : '#ef4444';
+        hullFill.current.style.background = hullColor(hullPct / 100);
       }
       if (boostFill.current) boostFill.current.style.width = `${Math.max(0, Math.min(100, d.boost))}%`;
       if (heatFill.current) {
@@ -265,7 +266,7 @@ export const CockpitDashboard = forwardRef<CockpitHandle, { planeId: PlaneId }>(
           ))}
         </>
       )}
-      <div className="mb-1 text-center text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: theme.dim }}>
+      <div className="mb-1 text-center text-[0.6875rem] font-bold uppercase tracking-[0.2em]" style={{ color: theme.dim }}>
         {labels.title}
       </div>
       <div className="flex items-center justify-between gap-3">
@@ -288,7 +289,7 @@ export const CockpitDashboard = forwardRef<CockpitHandle, { planeId: PlaneId }>(
           <span ref={altText} className="mt-0.5 text-xs font-bold" style={{ color: theme.text }}>
             0 cm
           </span>
-          <span className="text-[9px] uppercase tracking-wide" style={{ color: theme.dim }}>
+          <span className="text-[0.5625rem] uppercase tracking-wide" style={{ color: theme.dim }}>
             {labels.altitude}
           </span>
         </div>
@@ -309,7 +310,7 @@ export const CockpitDashboard = forwardRef<CockpitHandle, { planeId: PlaneId }>(
               style={{ background: '#ef4444', opacity: 0.15 }}
             />
           </div>
-          <div className="flex items-baseline justify-between gap-2 text-[10px] font-bold uppercase" style={{ color: theme.dim }}>
+          <div className="flex items-baseline justify-between gap-2 text-[0.625rem] font-bold uppercase" style={{ color: theme.dim }}>
             <span>{labels.item}</span>
             <div ref={itemText} className="truncate text-right normal-case" style={{ color: theme.text }}>
               {FR.cockpit.noItem}

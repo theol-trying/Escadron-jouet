@@ -1,3 +1,4 @@
+import { teamPaint } from '../settings/accessibility';
 import { festive } from '../season';
 import { buildSantaHat } from './christmasDecor';
 import * as THREE from 'three';
@@ -79,10 +80,10 @@ export function buildToyPlane(
   root.add(bodyGroup);
 
   const palette = PAINT_PALETTES[paintId] ?? PAINT_PALETTES.red;
-  const primaryColor =
-    team === 'red' ? '#EF4444' : team === 'blue' ? '#2563EB' : palette.primary;
-  const secondaryColor =
-    team === 'red' ? '#FEE2E2' : team === 'blue' ? '#DBEAFE' : palette.secondary;
+  // Team colours (orange instead of red for colour-blind players)
+  const teamColors = teamPaint(team);
+  const primaryColor = teamColors?.primary ?? palette.primary;
+  const secondaryColor = teamColors?.secondary ?? palette.secondary;
   const accentColor = palette.accent;
 
   const isMetal = planeId === 'diecast_bomber';

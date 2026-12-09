@@ -241,12 +241,12 @@ export function LobbyView({
                           {p.nickname}
                         </span>
                         {p.isHost && (
-                          <span className="shrink-0 whitespace-nowrap rounded border border-amber-700/40 bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-950">
+                          <span className="shrink-0 whitespace-nowrap rounded border border-amber-700/40 bg-amber-200 px-1.5 py-0.5 text-[0.625rem] font-extrabold uppercase text-amber-950">
                             {FR.lobby.hostBadge}
                           </span>
                         )}
                         {p.isBot && (
-                          <span className="shrink-0 whitespace-nowrap rounded border border-slate-700/30 bg-slate-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-slate-700">
+                          <span className="shrink-0 whitespace-nowrap rounded border border-slate-700/30 bg-slate-200 px-1.5 py-0.5 text-[0.625rem] font-extrabold uppercase text-slate-700">
                             {FR.lobby.botBadge}
                           </span>
                         )}
@@ -345,7 +345,7 @@ export function LobbyView({
                   <option value="king_of_sky">{FR.lobby.modeKing}</option>
                   <option value="survival">{FR.lobby.modeSurvival}</option>
                 </select>
-                <p className="mt-1 text-[11px] font-semibold text-slate-500">{FR.lobby.modeHint[room.settings.mode]}</p>
+                <p className="mt-1 text-[0.6875rem] font-semibold text-slate-500">{FR.lobby.modeHint[room.settings.mode]}</p>
               </div>
 
               {/* Map */}
@@ -371,7 +371,7 @@ export function LobbyView({
                       >
                         <span>{m.nameFr}</span>
                         {!m.available && (
-                          <span className="mt-0.5 text-[10px] font-semibold text-slate-500">
+                          <span className="mt-0.5 text-[0.625rem] font-semibold text-slate-500">
                             {FR.lobby.mapSoon}
                           </span>
                         )}
@@ -484,7 +484,7 @@ export function LobbyView({
                           aria-checked={on}
                           title={FR.dayRules.desc[r]}
                           onClick={() => onUpdateSettings({ dayRule: r })}
-                          className={`toy-btn flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-bold leading-tight disabled:opacity-65 ${
+                          className={`toy-btn flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[0.6875rem] font-bold leading-tight disabled:opacity-65 ${
                             on ? (r === 'none' ? 'bg-sky-200 text-slate-950' : 'bg-fuchsia-300 text-slate-950') : 'bg-slate-100 text-slate-600'
                           }`}
                         >
@@ -494,7 +494,7 @@ export function LobbyView({
                       );
                     })}
                   </div>
-                  <p className="mt-1.5 text-[11px] font-semibold text-slate-600">{FR.dayRules.desc[room.settings.dayRule ?? 'none']}</p>
+                  <p className="mt-1.5 text-[0.6875rem] font-semibold text-slate-600">{FR.dayRules.desc[room.settings.dayRule ?? 'none']}</p>
                 </div>
               )}
 

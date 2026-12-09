@@ -1,3 +1,4 @@
+import { zoneColor } from '../settings/accessibility';
 import * as THREE from 'three';
 import type { MapDefinition } from '../../shared/maps/types';
 import { KING_ZONE_RADIUS, RING_RADIUS, getRaceCourse, type KingZone } from '../../shared/objectives';
@@ -110,7 +111,7 @@ export class ObjectiveRenderer {
   public updateZone(zone: KingZone, state: ZoneState, hardMinY: number, hardMaxY: number, time: number): void {
     if (!this.zone) return;
     this.zone.position.set(zone.x, zone.y, zone.z);
-    const color = ZONE_COLORS[state];
+    const color = new THREE.Color(zoneColor(state)).getHex();
     this.zoneShellMat.color.setHex(color);
     this.zoneWireMat.color.setHex(color);
     this.beamMat.color.setHex(color);

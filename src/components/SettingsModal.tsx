@@ -1,3 +1,4 @@
+import { TEXT_SIZES } from '../settings/accessibility';
 import { X } from 'lucide-react';
 import type { AudioSettings } from '../audio/soundEngine';
 import { FR } from '../i18n/fr';
@@ -145,6 +146,54 @@ export function SettingsModal({
                 type="checkbox"
                 checked={gameplay.cameraTilt}
                 onChange={(e) => onChangeGameplay({ cameraTilt: e.target.checked })}
+                className="h-5 w-5 shrink-0 accent-sky-500"
+              />
+            </label>
+          </div>
+
+          {/* Accessibility: colours for colour-blind players, bigger text, fewer effects */}
+          <div data-testid="settings-accessibility">
+            <div className="mb-1.5 text-sm font-semibold">{FR.settings.accessibility}</div>
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border-2 border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold">
+              <span>
+                {FR.settings.colorBlind}
+                <span className="mt-0.5 block text-xs font-medium text-slate-500">{FR.settings.colorBlindHint}</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={gameplay.colorBlind}
+                onChange={(e) => onChangeGameplay({ colorBlind: e.target.checked })}
+                className="h-5 w-5 shrink-0 accent-sky-500"
+              />
+            </label>
+            <div className="mt-2 rounded-xl border-2 border-slate-200 bg-slate-50 px-4 py-3">
+              <div className="mb-1.5 text-sm font-semibold">{FR.settings.textSize}</div>
+              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={FR.settings.textSize}>
+                {TEXT_SIZES.map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    role="radio"
+                    aria-checked={gameplay.textSize === size}
+                    onClick={() => onChangeGameplay({ textSize: size })}
+                    className={`toy-btn rounded-xl px-2 py-2 font-bold ${size === 'normal' ? 'text-sm' : size === 'large' ? 'text-base' : 'text-lg'} ${
+                      gameplay.textSize === size ? 'bg-sky-400 text-slate-950' : 'bg-white text-slate-700'
+                    }`}
+                  >
+                    {FR.settings.textSizes[size]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="mt-2 flex cursor-pointer items-center justify-between gap-3 rounded-xl border-2 border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold">
+              <span>
+                {FR.settings.reduceEffects}
+                <span className="mt-0.5 block text-xs font-medium text-slate-500">{FR.settings.reduceEffectsHint}</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={gameplay.reduceEffects}
+                onChange={(e) => onChangeGameplay({ reduceEffects: e.target.checked })}
                 className="h-5 w-5 shrink-0 accent-sky-500"
               />
             </label>

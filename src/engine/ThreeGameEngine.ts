@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ARENA_SCALE, REMOTE_INTERP_DELAY_MS } from '../../shared/constants';
 import { getHingeDoorAngleAtTime, getPlaneForward, stepPlanePhysics } from '../../shared/flightPhysics';
 import { DARK_RULE_LIGHT, mapForDayRule, type ActiveDayRule } from '../../shared/dayRules';
+import { a11y, teamPaint } from '../settings/accessibility';
 import { MAPS } from '../../shared/maps/index';
 import type { MapDefinition } from '../../shared/maps/types';
 import { isObjectiveMode, roundDuration } from '../../shared/objectives';
@@ -1082,8 +1083,8 @@ export class ThreeGameEngine {
         this.glow.shockwave(pData.x, pData.y, pData.z, 15, 0xfde68a, 0.5);
         // Plastic confetti in the plane's colours and toy-box colours
         const palette = PAINT_PALETTES[paintId] ?? PAINT_PALETTES.red;
-        const own =
-          pData.team === 'red' ? ['#EF4444', '#FEE2E2'] : pData.team === 'blue' ? ['#2563EB', '#DBEAFE'] : [palette.primary, palette.secondary];
+        const tp = teamPaint(pData.team);
+        const own = tp ? [tp.primary, tp.secondary] : [palette.primary, palette.secondary];
         this.confetti.burst(
           pData.x,
           pData.y,
@@ -1942,7 +1943,7 @@ export class ThreeGameEngine {
 
     // Turbo: speed streaks around our own view (not while spectating or replaying)
     this.speedLines.update(
-      this.profile.speedLines && !replay && focusPos === localVisual?.interpPos && isBoosting ? 1 : 0,
+      this.profile.speedLines && !a11y.reduceEffects && !replay && focusPos === localVisual?.interpPos && isBoosting ? 1 : 0,
       dt
     );
 

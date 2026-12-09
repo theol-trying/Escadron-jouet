@@ -59,7 +59,7 @@ export function MapVotePanel({
               }`}
             >
               <span>{MAPS[id]?.nameFr ?? id}</span>
-              <span className="font-mono-num text-[11px] text-slate-600">
+              <span className="font-mono-num text-[0.6875rem] text-slate-600">
                 {'●'.repeat(Math.min(count, 8))}
                 {count === 0 ? FR.lobby.voteNone : ` ${count}`}
               </span>
@@ -67,7 +67,7 @@ export function MapVotePanel({
           );
         })}
       </div>
-      {!mine && <p className="mt-1.5 text-[11px] font-semibold text-slate-600">{FR.lobby.voteHint}</p>}
+      {!mine && <p className="mt-1.5 text-[0.6875rem] font-semibold text-slate-600">{FR.lobby.voteHint}</p>}
     </div>
   );
 }

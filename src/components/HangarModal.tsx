@@ -89,7 +89,7 @@ export function HangarModal({ cosmetics, progress, onChange, onClose }: HangarMo
                 <span className="font-display text-sm font-extrabold leading-tight">
                   {arch.nameFr}
                 </span>
-                <span className="mt-1 text-[11px] font-medium text-slate-700">
+                <span className="mt-1 text-[0.6875rem] font-medium text-slate-700">
                   {arch.materialFeelFr}
                 </span>
               </button>
@@ -181,7 +181,7 @@ export function HangarModal({ cosmetics, progress, onChange, onClose }: HangarMo
                     {st.nameFr}
                   </span>
                   {!unlocked && req && (
-                    <span className="text-[9px] font-semibold text-slate-500">{requirementLabel(progress, req)}</span>
+                    <span className="text-[0.5625rem] font-semibold text-slate-500">{requirementLabel(progress, req)}</span>
                   )}
                 </button>
               );

@@ -1,3 +1,4 @@
+import { a11y } from '../settings/accessibility';
 import * as THREE from 'three';
 import { ARENA_SCALE } from '../../shared/constants';
 import type { MapDefinition } from '../../shared/maps/types';
@@ -56,6 +57,8 @@ export class CameraRig {
 
   /** Adds camera shake (0..1, saturates at 1). */
   public shake(amount: number): void {
+    // « Réduire les effets »: the camera never shakes
+    if (a11y.reduceEffects) return;
     this.trauma = Math.min(1, this.trauma + amount);
   }
 

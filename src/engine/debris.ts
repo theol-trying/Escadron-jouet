@@ -1,3 +1,4 @@
+import { particleCount } from '../settings/accessibility';
 import * as THREE from 'three';
 
 const MAX_PIECES = 220;
@@ -75,7 +76,7 @@ export class DebrisField {
   }
 
   public burst(x: number, y: number, z: number, radius: number, colors: number[]): void {
-    const count = Math.round(Math.min(34, 14 + radius * 0.8));
+    const count = particleCount(Math.round(Math.min(34, 14 + radius * 0.8)));
     const floor = y - radius * 0.85;
     for (let n = 0; n < count; n++) {
       const i = this.cursor;

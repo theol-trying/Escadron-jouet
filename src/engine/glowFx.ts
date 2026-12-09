@@ -1,3 +1,4 @@
+import { a11y } from '../settings/accessibility';
 import * as THREE from 'three';
 
 const MAX_GLOWS = 420;
@@ -133,6 +134,11 @@ export class GlowFx {
   public flash(x: number, y: number, z: number, size: number, hex: number, life = 0.3, growth = 1.2): void {
     if (this.flashes.length >= MAX_FLASHES) this.flashes.shift();
     this.color.setHex(hex);
+    // « Réduire les effets »: smaller, dimmer flashes
+    if (a11y.reduceEffects) {
+      size *= 0.55;
+      this.color.multiplyScalar(0.6);
+    }
     this.flashes.push({ x, y, z, size, growth, life, maxLife: life, r: this.color.r, g: this.color.g, b: this.color.b });
   }
 

@@ -1,3 +1,4 @@
+import { a11y, hullColor } from '../settings/accessibility';
 import { useImperativeHandle, useRef, useState, forwardRef, type MutableRefObject } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Volume2, VolumeX } from 'lucide-react';
 import { POWERUPS } from '../../shared/powerups';
@@ -71,6 +72,8 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
   ref
 ) {
   const survivalMe = room.settings.mode === 'survival' ? room.players.find((p) => p.id === localPlayerId) : undefined;
+  // Our team (allies / enemies of the markers for colour-blind players)
+  const localTeam = room.players.find((p) => p.id === localPlayerId)?.team ?? null;
   const bossBarRef = useRef<HTMLDivElement>(null);
   const bossFillRef = useRef<HTMLDivElement>(null);
   const hpFillRef = useRef<HTMLDivElement>(null);
@@ -218,8 +221,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
       const hpPct = Math.max(0, Math.min(100, (data.hp / Math.max(1, data.maxHp)) * 100));
       if (hpFillRef.current) {
         hpFillRef.current.style.width = `${hpPct}%`;
-        hpFillRef.current.style.backgroundColor =
-          hpPct > 50 ? '#22C55E' : hpPct > 25 ? '#F59E0B' : '#EF4444';
+        hpFillRef.current.style.backgroundColor = hullColor(hpPct / 100);
       }
       if (hpTextRef.current) {
         hpTextRef.current.textContent = `${data.hp}/${data.maxHp}`;
@@ -283,8 +285,10 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
       // Low hull: a red vignette beating like a heart (and a flash when hit)
       if (vignetteRef.current) {
         const low = data.alive && data.maxHp > 0 && data.hp / data.maxHp < 0.35;
-        const flash = data.damageArrows.length > 0 && data.alive ? Math.max(0, 1 - data.damageArrows[data.damageArrows.length - 1].age / 0.25) * 0.35 : 0;
-        const beat = low ? 0.32 + 0.18 * Math.max(0, Math.sin(performance.now() / 1000 * 6.5)) ** 3 : 0;
+        // (« Réduire les effets »: no flash on hits, a steady vignette instead of the heartbeat)
+        const calm = a11y.reduceEffects;
+        const flash = !calm && data.damageArrows.length > 0 && data.alive ? Math.max(0, 1 - data.damageArrows[data.damageArrows.length - 1].age / 0.25) * 0.35 : 0;
+        const beat = low ? (calm ? 0.3 : 0.32 + 0.18 * Math.max(0, Math.sin(performance.now() / 1000 * 6.5)) ** 3) : 0;
         vignetteRef.current.style.opacity = String(Math.min(0.75, beat + flash));
       }
 
@@ -397,12 +401,12 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
       }
 
       if (minimapCanvasRef.current) {
-        drawMinimap(minimapCanvasRef.current, room.settings.mapId, data.minimapBlips);
+        drawMinimap(minimapCanvasRef.current, room.settings.mapId, data.minimapBlips, localTeam);
       }
 
       // Projected name tags & off-screen arrows of the other pilots
       if (labelsContainerRef.current) {
-        labelsContainerRef.current.innerHTML = planeLabelsHtml(data.labels, window.innerWidth, window.innerHeight);
+        labelsContainerRef.current.innerHTML = planeLabelsHtml(data.labels, window.innerWidth, window.innerHeight, localTeam);
       }
     },
   }));
@@ -512,7 +516,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
             <div className="absolute right-[-10px] top-1/2 h-0 w-0 -translate-y-1/2 border-y-[7px] border-l-[11px] border-y-transparent border-l-amber-300" />
           </div>
         </div>
-        <span ref={objDistRef} className="font-mono-num mt-0.5 rounded bg-slate-900/80 px-1 text-[10px] font-bold text-amber-200" />
+        <span ref={objDistRef} className="font-mono-num mt-0.5 rounded bg-slate-900/80 px-1 text-[0.625rem] font-bold text-amber-200" />
       </div>
 
       {/* Room event banner (cat, blackout, fridge) */}
@@ -528,12 +532,12 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
         className="toy-panel-dark pointer-events-none fixed left-1/2 top-[4.6rem] w-[min(420px,90vw)] -translate-x-1/2 rounded-2xl px-4 py-2 text-center text-white sm:top-20"
         style={{ display: 'none' }}
       >
-        <div ref={objTitleRef} className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300" />
+        <div ref={objTitleRef} className="text-[0.625rem] font-extrabold uppercase tracking-wider text-amber-300" />
         <div ref={objMainRef} className="text-sm font-extrabold" />
         <div className="mt-1 h-1.5 w-full overflow-hidden rounded bg-slate-700">
           <div ref={objBarRef} className="h-full w-0 rounded" />
         </div>
-        <div ref={objSubRef} className="font-mono-num mt-0.5 text-[11px] font-semibold text-slate-300" />
+        <div ref={objSubRef} className="font-mono-num mt-0.5 text-[0.6875rem] font-semibold text-slate-300" />
       </div>
 
       {/* « Survie »: health of the giant bumblebee */}
@@ -562,7 +566,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
           className="toy-panel-dark flex items-center gap-2 rounded-2xl px-2.5 py-1.5 text-white sm:fixed sm:left-1/2 sm:top-4 sm:-translate-x-1/2 sm:gap-4 sm:px-4 sm:py-2"
         >
           <div className="text-center">
-            <div className="text-[9px] font-bold uppercase text-slate-400 sm:text-[10px]">
+            <div className="text-[0.5625rem] font-bold uppercase text-slate-400 sm:text-[0.625rem]">
               {FR.hud.round}
             </div>
             <div className="font-mono-num text-xs font-extrabold text-amber-300 sm:text-sm">
@@ -580,7 +584,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
             </div>
           ) : (
             <div className="text-center">
-              <div className="text-[9px] font-bold uppercase text-slate-400 sm:text-[10px]">
+              <div className="text-[0.5625rem] font-bold uppercase text-slate-400 sm:text-[0.625rem]">
                 {FR.hud.alive}
               </div>
               <div className="font-mono-num text-xs font-extrabold text-emerald-400 sm:text-sm">
@@ -597,7 +601,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
 
           <div className="h-5 w-px bg-slate-700 sm:h-6" />
 
-          <span className="font-mono-num whitespace-nowrap text-[11px] font-bold text-slate-300 sm:text-xs">
+          <span className="font-mono-num whitespace-nowrap text-[0.6875rem] font-bold text-slate-300 sm:text-xs">
             {ping} {FR.hud.pingUnit}
           </span>
         </div>
@@ -638,7 +642,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
         className="toy-panel-dark fixed left-2 top-14 flex w-36 flex-col gap-1.5 rounded-2xl p-2 text-white sm:left-4 sm:top-4 sm:w-56 sm:gap-2 sm:p-3"
       >
         <div className="flex items-center justify-between gap-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300 sm:text-[11px]">
+          <span className="text-[0.625rem] font-bold uppercase tracking-wider text-amber-300 sm:text-[0.6875rem]">
             {FR.hud.lives}
           </span>
           <div ref={livesWrapRef} className="flex items-center gap-0.5 sm:gap-1">
@@ -657,7 +661,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
 
         {/* HP */}
         <div>
-          <div className="mb-0.5 flex justify-between text-[10px] font-bold sm:text-[11px]">
+          <div className="mb-0.5 flex justify-between text-[0.625rem] font-bold sm:text-[0.6875rem]">
             <span className="text-slate-300">{FR.hud.hp}</span>
             <span ref={hpTextRef} className="font-mono-num">
               100/100
@@ -670,7 +674,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
 
         {/* Boost */}
         <div>
-          <div className="mb-0.5 flex justify-between text-[10px] font-bold sm:text-[11px]">
+          <div className="mb-0.5 flex justify-between text-[0.625rem] font-bold sm:text-[0.6875rem]">
             <span className="text-sky-300">{FR.hud.boost}</span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-md border border-black bg-slate-800 sm:h-2.5">
@@ -680,9 +684,9 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
 
         {/* Heat */}
         <div>
-          <div className="mb-0.5 flex items-center justify-between text-[10px] font-bold sm:text-[11px]">
+          <div className="mb-0.5 flex items-center justify-between text-[0.625rem] font-bold sm:text-[0.6875rem]">
             <span className="text-orange-300">{FR.hud.heat}</span>
-            <span ref={overheatBadgeRef} className="hidden text-[9px] font-extrabold text-red-400 sm:text-[10px]">
+            <span ref={overheatBadgeRef} className="hidden text-[0.5625rem] font-extrabold text-red-400 sm:text-[0.625rem]">
               {FR.hud.overheated}
             </span>
           </div>
@@ -693,7 +697,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
         {survivalMe?.upgrades && survivalMe.upgrades.length > 0 && <OwnedUpgrades owned={survivalMe.upgrades} />}
         {room.dayRule && (
           <div
-            className="rounded-lg border border-fuchsia-300/60 bg-fuchsia-500/25 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-100 sm:text-[11px]"
+            className="rounded-lg border border-fuchsia-300/60 bg-fuchsia-500/25 px-1.5 py-0.5 text-[0.625rem] font-bold text-fuchsia-100 sm:text-[0.6875rem]"
             title={FR.dayRules.desc[room.dayRule]}
             data-testid="hud-day-rule"
           >
@@ -712,7 +716,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
           <span ref={mobileSpeedRef} className="font-mono-num text-sm font-extrabold text-amber-300">
             95
           </span>
-          <span className="text-[9px] font-bold uppercase text-slate-400">{FR.hud.speedUnit}</span>
+          <span className="text-[0.5625rem] font-bold uppercase text-slate-400">{FR.hud.speedUnit}</span>
         </div>
 
         <div
@@ -798,7 +802,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
               </div>
               <span
                 ref={secondaryUsesRef}
-                className="mt-0.5 hidden text-[10px] font-bold uppercase tracking-wide text-slate-300"
+                className="mt-0.5 hidden text-[0.625rem] font-bold uppercase tracking-wide text-slate-300"
               />
             </div>
           </div>
@@ -806,7 +810,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
             <span ref={speedRef} className="font-mono-num block text-xl font-extrabold text-amber-300">
               95
             </span>
-            <div className="text-[10px] font-bold uppercase text-slate-400">{FR.hud.speedUnit}</div>
+            <div className="text-[0.625rem] font-bold uppercase text-slate-400">{FR.hud.speedUnit}</div>
           </div>
         </div>
       </div>
@@ -830,7 +834,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
         <div className="font-display text-sm font-extrabold uppercase tracking-wide text-amber-200 sm:text-base">
           {FR.hud.vacuumWarning}
         </div>
-        <div className="text-[10px] font-semibold text-rose-100 sm:text-[11px]">
+        <div className="text-[0.625rem] font-semibold text-rose-100 sm:text-[0.6875rem]">
           {FR.hud.vacuumDangerSub}
         </div>
       </div>
@@ -843,7 +847,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
         <div className="font-display text-base font-extrabold sm:text-lg">
           {FR.hud.outOfBounds} <span ref={oobCountdownRef} className="font-mono-num">4.0s</span>
         </div>
-        <div className="text-[11px] font-semibold text-red-100 sm:text-xs">{FR.hud.outOfBoundsSub}</div>
+        <div className="text-[0.6875rem] font-semibold text-red-100 sm:text-xs">{FR.hud.outOfBoundsSub}</div>
       </div>
 
       {/* Spectator Mode Bar */}
@@ -860,14 +864,14 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
           <ChevronLeft className="h-4 w-4" />
         </button>
         <div className="text-center">
-          <div ref={spectatorModeRef} className="text-[11px] font-bold uppercase text-amber-300">
+          <div ref={spectatorModeRef} className="text-[0.6875rem] font-bold uppercase text-amber-300">
             {FR.hud.spectatorMode}
           </div>
           <div className="text-sm font-extrabold">
             {FR.hud.spectating} <span ref={spectatorNameRef}>—</span>
           </div>
-          <div ref={spectatorHintRef} className="text-[10px] font-semibold text-sky-200" />
-          <div className="text-[10px] font-semibold text-slate-300">{FR.hud.spectatorNextRound}</div>
+          <div ref={spectatorHintRef} className="text-[0.625rem] font-semibold text-sky-200" />
+          <div className="text-[0.625rem] font-semibold text-slate-300">{FR.hud.spectatorNextRound}</div>
         </div>
         <button
           type="button"

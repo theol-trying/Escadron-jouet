@@ -1,12 +1,18 @@
 import { MAPS } from '../../../shared/maps/index';
-import type { MapId } from '../../../shared/types';
+import type { MapId, TeamId } from '../../../shared/types';
+import { a11y, isAlly, markerColor } from '../../settings/accessibility';
 import type { MinimapBlip } from '../../engine/engineTypes';
 
 /**
  * Minimap (seen from above): a few landmarks of the room and one blip per plane — our own as a
  * yellow arrow pointing where we fly, the others as dots in their team colour.
  */
-export function drawMinimap(canvas: HTMLCanvasElement, mapId: MapId, blips: readonly MinimapBlip[]): void {
+export function drawMinimap(
+  canvas: HTMLCanvasElement,
+  mapId: MapId,
+  blips: readonly MinimapBlip[],
+  localTeam: TeamId | null = null
+): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const w = canvas.width;
@@ -104,6 +110,11 @@ export function drawMinimap(canvas: HTMLCanvasElement, mapId: MapId, blips: read
       ctx.moveTo(0, -6);
       ctx.lineTo(4.5, 5);
       ctx.lineTo(-4.5, 5);
+    } else if (a11y.colorBlind) {
+      // Colour-blind players: allies blue and round, enemies orange and square
+      ctx.fillStyle = markerColor(b.team, localTeam);
+      if (isAlly(b.team, localTeam)) ctx.arc(0, 0, 3.4, 0, Math.PI * 2);
+      else ctx.rect(-3.2, -3.2, 6.4, 6.4);
     } else {
       ctx.fillStyle = b.team === 'red' ? '#EF4444' : b.team === 'blue' ? '#38BDF8' : '#FB7185';
       ctx.arc(0, 0, 3.2, 0, Math.PI * 2);

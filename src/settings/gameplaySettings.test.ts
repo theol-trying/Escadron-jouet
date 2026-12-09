@@ -14,8 +14,13 @@ test('gameplay settings: saved values are kept', () => {
     cameraTilt: false,
     keyBindings: { ...DEFAULT_BINDINGS, fire: ['KeyF'] },
     graphicsQuality: 'low',
+    colorBlind: true,
+    textSize: 'larger',
+    reduceEffects: true,
   };
   assert.deepEqual(parseGameplaySettings(saved), saved);
+  // Unknown text size: normal
+  assert.equal(parseGameplaySettings({ ...saved, textSize: 'huge' }).textSize, 'normal');
 });
 
 test('gameplay settings: missing, broken or out-of-range values fall back safely', () => {

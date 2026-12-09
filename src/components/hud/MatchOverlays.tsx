@@ -16,7 +16,7 @@ export function CountdownOverlay({ roundNumber, dayRule = null }: { roundNumber:
         <div className="mt-1 text-lg font-extrabold text-sky-800">{FR.hud.countdownGo}</div>
         {dayRule && (
           <div className="mt-3 max-w-xs rounded-2xl border-2 border-slate-950 bg-fuchsia-200 px-4 py-2" data-testid="countdown-day-rule">
-            <div className="text-[10px] font-bold uppercase text-fuchsia-800">{FR.dayRules.inForce}</div>
+            <div className="text-[0.625rem] font-bold uppercase text-fuchsia-800">{FR.dayRules.inForce}</div>
             <div className="font-display text-xl font-extrabold">
               {FR.dayRules.icon[dayRule]} {FR.dayRules.name[dayRule]}
             </div>

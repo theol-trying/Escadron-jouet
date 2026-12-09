@@ -13,7 +13,7 @@ export function EveningBoard({ entries, localPlayerId }: { entries: EveningEntry
           <Trophy className="h-4 w-4 text-amber-600" />
           {FR.lobby.eveningTitle}
         </h3>
-        <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{FR.lobby.eveningHint}</span>
+        <span className="text-[0.625rem] font-bold uppercase tracking-wide text-slate-500">{FR.lobby.eveningHint}</span>
       </div>
       <ol className="flex flex-col gap-1">
         {entries.map((e, i) => {
@@ -28,12 +28,12 @@ export function EveningBoard({ entries, localPlayerId }: { entries: EveningEntry
               <span className="w-6 text-center font-extrabold">{e.wins > 0 && i < 3 ? MEDALS[i] : i + 1}</span>
               <span className={`min-w-0 flex-1 truncate font-extrabold ${e.playerId ? 'text-slate-900' : 'text-slate-500'}`}>
                 {e.name}
-                {me && <span className="ml-1 text-[10px] font-bold uppercase text-sky-700">({FR.lobby.eveningYou})</span>}
-                {e.isBot && <span className="ml-1 text-[10px] font-bold uppercase text-slate-500">{FR.lobby.botBadge}</span>}
-                {!e.playerId && <span className="ml-1 text-[10px] font-bold text-slate-400">· {FR.lobby.eveningGone}</span>}
+                {me && <span className="ml-1 text-[0.625rem] font-bold uppercase text-sky-700">({FR.lobby.eveningYou})</span>}
+                {e.isBot && <span className="ml-1 text-[0.625rem] font-bold uppercase text-slate-500">{FR.lobby.botBadge}</span>}
+                {!e.playerId && <span className="ml-1 text-[0.625rem] font-bold text-slate-400">· {FR.lobby.eveningGone}</span>}
               </span>
               <span className="font-mono-num shrink-0 text-xs font-extrabold text-amber-800">🏆 {FR.lobby.eveningWins(e.wins)}</span>
-              <span className="font-mono-num w-16 shrink-0 text-right text-[11px] text-slate-500">
+              <span className="font-mono-num w-16 shrink-0 text-right text-[0.6875rem] text-slate-500">
                 {FR.lobby.eveningMatches(e.matches)}
               </span>
             </li>
