@@ -10,6 +10,13 @@ import { ITEM_RAIN_MAX, MISSILES_REFILL_SECONDS, MISSILES_START } from '../share
 import { initRoundEntities, spawnPlayerAtIndex, stepRoomTick, type LoopCallbacks } from './gameLoop';
 import { stepItemRain } from './loop/powerUps';
 import { SPINNING_TOP_SPEED } from '../shared/powerups';
+import { CONTAGION_FLY_HP, CONTAGION_STING, contagionOutcome, patientZeroCount } from '../shared/contagion';
+import { prepareContagionRound, restoreHomePlanes } from './contagion';
+import { resetSocks } from './sockSteal';
+import { sockOutcome } from '../shared/sockSteal';
+import { getSockBases, roundDuration } from '../shared/objectives';
+import { canDamageTarget } from '../shared/rules';
+import { MAP_ORDER } from '../shared/maps/index';
 import { segmentHitsCollider } from './loop/geometry';
 import { applyCombatDamage, handlePlaneCrashDamage } from './loop/damage';
 import { ASSIST_POINTS, RESCUE_POINTS, SHUTDOWN_POINTS, streakBonus, type MatchBonus } from '../shared/bounties';
@@ -783,4 +790,122 @@ test('bonuses: streaks with a little repair, end of a streak, assists, rescue of
   red2.streak = 4;
   handlePlaneCrashDamage(r2, red2, 999, 'crash', cb);
   assert.equal(red2.streak, 0);
+});
+
+test('contagion: patients zéro start as flies, pilots stung down come back as flies, the flies win when nobody is left', () => {
+  assert.deepEqual([1, 2, 5, 6, 9, 12].map(patientZeroCount), [0, 1, 1, 1, 2, 2]);
+  const feed: KillFeedEntry[] = [];
+  const cb = makeCallbacks(feed);
+  const players = [0, 1, 2, 3, 4, 5].map((i) => makePlayer(`p${i}`, { sim: { ...makePlayer(`p${i}`).sim, x: i * 60 - 150 } }));
+  const room = makeRoom(players);
+  room.settings = { ...room.settings, mode: 'contagion' };
+  room.roundTimer = roundDuration('contagion');
+  prepareContagionRound(room, () => 0);
+  const zero = players[0];
+  assert.equal(zero.team, 'red');
+  assert.equal(zero.cosmetics.planeId, 'fly');
+  assert.equal(zero.homePlaneId, 'plastic_jet');
+  assert.ok(players.slice(1).every((p) => p.team === 'blue' && p.cosmetics.planeId === 'plastic_jet'));
+  spawnPlayerAtIndex(zero, 0, 'desk', 99);
+  assert.equal(zero.sim.maxHp, CONTAGION_FLY_HP, 'a sturdier fly');
+  for (const p of players) p.sim.invulnTimer = 0;
+
+  // Pilots cannot hurt each other; a fly stings a pilot it flies into
+  assert.equal(canDamageTarget('contagion', false, 'p1', 'blue', 'p2', 'blue'), false);
+  const victim = players[1];
+  Object.assign(zero.sim, { x: victim.sim.x, y: victim.sim.y, z: victim.sim.z + 2 });
+  stepRoomTick(room, 1 / 30, cb);
+  assert.ok(victim.sim.hp <= victim.sim.maxHp - CONTAGION_STING + 0.01, 'stung');
+
+  // Shot down by the fly: infected, and a fly at its next take-off
+  applyCombatDamage(room, victim, zero, 999, 0, 0, 0, 'gun', undefined, cb);
+  assert.equal(victim.team, 'red');
+  assert.ok(feed.some((e) => e.infection && e.victimName === 'p1'));
+  stepRoomTick(room, 1 / 30, cb);
+  assert.equal(victim.cosmetics.planeId, 'fly');
+  for (let i = 0; i < 30 * 4 && !victim.sim.alive; i++) stepRoomTick(room, 1 / 30, cb);
+  assert.ok(victim.sim.alive, 'back in the air');
+  assert.equal(victim.sim.maxHp, CONTAGION_FLY_HP);
+
+  // A crash infects too; the last pilot down → the flies win, the patient zéro gets the round
+  for (const p of players.slice(2)) handlePlaneCrashDamage(room, p, 9999, 'crash', cb);
+  assert.ok(players.every((p) => p.team === 'red'));
+  stepRoomTick(room, 1 / 30, cb);
+  assert.equal(room.phase, 'round_end');
+  assert.equal(room.lastRoundWinner?.winnerTeam, 'red');
+  assert.equal(zero.roundWins, 1);
+  assert.equal(victim.roundWins, 0);
+
+  // Timer over with pilots still flying: the pilots win
+  assert.equal(contagionOutcome(['blue', 'red', 'red'], 0).winnerTeam, 'blue');
+  assert.equal(contagionOutcome(['blue', 'red'], 30).finished, false);
+  // Everyone back in their own plane afterwards
+  restoreHomePlanes(room);
+  assert.ok(players.every((p) => p.cosmetics.planeId === 'plastic_jet' && !p.homePlaneId));
+});
+
+test('vole la chaussette: bases far apart in every room, grab, capture, drop, return', () => {
+  for (const id of MAP_ORDER) {
+    const map = MAPS[id];
+    const b = getSockBases(map);
+    const span = Math.hypot(b.red.x - b.blue.x, b.red.z - b.blue.z);
+    assert.ok(span > 150 * (map.arenaScale ?? 1), `${id}: bases ${span.toFixed(0)} apart`);
+    assert.ok(b.red.x <= b.blue.x, `${id}: red on the -X side`);
+  }
+  const feed: KillFeedEntry[] = [];
+  const cb = makeCallbacks(feed);
+  const red = makePlayer('red', { team: 'red' });
+  const blue = makePlayer('blue', { team: 'blue', sim: { ...makePlayer('blue').sim, x: 0, y: 150, z: 0 } });
+  const room = makeRoom([red, blue]);
+  room.settings = { ...room.settings, mode: 'sock_steal' };
+  room.roundTimer = roundDuration('sock_steal');
+  resetSocks(room, MAPS.desk);
+  const bases = getSockBases(MAPS.desk);
+  for (const p of [red, blue]) p.sim.invulnTimer = 0;
+  const put = (p: ServerPlayer, at: { x: number; y: number; z: number }) => Object.assign(p.sim, { x: at.x, y: at.y, z: at.z });
+
+  // Red flies through the blue sock: it carries it, without turbo
+  put(red, bases.blue);
+  stepRoomTick(room, 1 / 30, cb);
+  assert.equal(room.socks?.blue.carrierId, 'red');
+  assert.ok(feed.some((e) => e.reason === 'sock' && e.sockEvent === 'take' && e.sockTeam === 'blue'));
+  red.sim.boost = 100;
+  stepRoomTick(room, 1 / 30, cb);
+  assert.equal(red.sim.boost, 0);
+
+  // Back home with its own sock there: a capture
+  put(red, bases.red);
+  stepRoomTick(room, 1 / 30, cb);
+  assert.equal(room.socks?.captures.red, 1);
+  assert.equal(room.socks?.blue.home, true);
+  assert.equal(red.objective, 1);
+
+  // Taken again, the carrier is shot down: the sock falls; a blue plane touching it sends it home
+  put(red, bases.blue);
+  stepRoomTick(room, 1 / 30, cb);
+  assert.equal(room.socks?.blue.carrierId, 'red');
+  const fallAt = { x: red.sim.x, y: red.sim.y, z: red.sim.z };
+  applyCombatDamage(room, red, blue, 999, 0, 0, 0, 'gun', undefined, cb);
+  stepRoomTick(room, 1 / 30, cb);
+  assert.equal(room.socks?.blue.carrierId, null);
+  assert.equal(room.socks?.blue.home, false);
+  put(blue, room.socks!.blue);
+  stepRoomTick(room, 1 / 30, cb);
+  assert.equal(room.socks?.blue.home, true, 'returned by its team');
+  void fallAt;
+
+  // A dropped sock goes home by itself after a while
+  room.socks!.red = { ...room.socks!.red, home: false, x: 0, y: 40, z: 0, returnIn: 0.05 };
+  put(blue, { x: 200, y: 150, z: 100 });
+  stepRoomTick(room, 1 / 30, cb);
+  stepRoomTick(room, 1 / 30, cb);
+  assert.equal(room.socks?.red.home, true);
+
+  // Three captures win the round for the team
+  room.socks!.captures.red = 3;
+  stepRoomTick(room, 1 / 30, cb);
+  assert.equal(room.phase, 'round_end');
+  assert.equal(room.lastRoundWinner?.winnerTeam, 'red');
+  assert.equal(room.teamRoundWins.red, 1);
+  assert.deepEqual(sockOutcome({ red: 1, blue: 1 }, 0).winnerTeam, 'none');
 });

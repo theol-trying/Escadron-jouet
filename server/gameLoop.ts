@@ -21,6 +21,7 @@ import { settleRound, stepRespawn, stepRoundEnd } from './loop/round';
 import { stepSecondaryProjectiles } from './loop/secondary';
 import { applySuddenDeath } from './loop/suddenDeath';
 import { stepSurvival, survivalOutcome } from './survival';
+import { modeRoundOutcome, stepModes } from './modes';
 import type { ServerRoom } from './types';
 
 export type { LoopCallbacks } from './loop/callbacks';
@@ -108,7 +109,9 @@ export function stepRoomTick(
     const latestInput = stepPlayerFlight(room, player, allPlayers, map, arch, dt, callbacks);
     stepPlanePower(player, dt);
     applyMagnet(room, player, allPlayers, dt);
-    pickUpPowerUp(room, player);
+    // A fly (« Contagion ») carries nothing and has no gun: it stings
+    const unarmed = arch.damage <= 0;
+    if (!unarmed) pickUpPowerUp(room, player);
     // « Que des missiles »: no gun for the pilots, the fire key launches the missiles that reload alone
     const missilesOnly = room.dayRule === 'missiles' && !player.enemyKind;
     if (missilesOnly) reloadMissiles(player, dt);
@@ -120,7 +123,7 @@ export function stepRoomTick(
 
     // Activate secondary power-up
     const wantsItem = latestInput?.useSecondary || (missilesOnly && latestInput?.fire);
-    if (player.sim.alive && wantsItem && canShoot(room.settings.mode)) {
+    if (player.sim.alive && wantsItem && canShoot(room.settings.mode) && !unarmed) {
       activateSecondaryPowerUp(room, player, callbacks);
     }
 
@@ -130,13 +133,15 @@ export function stepRoomTick(
     }
 
     // Firing primary pellet/dart gun
-    if (player.sim.alive && latestInput?.fire && canShoot(room.settings.mode) && !missilesOnly) {
+    if (player.sim.alive && latestInput?.fire && canShoot(room.settings.mode) && !missilesOnly && !unarmed) {
       firePrimary(room, player, arch);
     }
   }
 
   // « Survie »: waves of flies and drones, fly stings
   if (isSurvival(room.settings.mode)) stepSurvival(room, map, dt, callbacks);
+  // « Contagion » (stings, flies), « Vole la chaussette » (socks)
+  stepModes(room, allPlayers, map, dt, callbacks);
 
   // Sudden Death giant cartoon vacuum suction & shrinking safe zone
   applySuddenDeath(room, allPlayers, map, dt, callbacks);
@@ -151,5 +156,5 @@ export function stepRoomTick(
   // 4. Objectives (rings, zone), then the end of the round
   const roundElapsed = roundDuration(room.settings.mode) - room.roundTimer;
   scoreObjectives(room, allPlayers, map, dt, roundElapsed, callbacks);
-  settleRound(room, allPlayers, map, roundElapsed, callbacks, isSurvival(room.settings.mode) ? survivalOutcome(room) : undefined);
+  settleRound(room, allPlayers, map, roundElapsed, callbacks, isSurvival(room.settings.mode) ? survivalOutcome(room) : modeRoundOutcome(room));
 }

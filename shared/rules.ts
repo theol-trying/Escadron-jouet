@@ -6,6 +6,11 @@ import type {
   TeamId,
 } from './types';
 
+/** Modes played in two teams chosen in the lobby (red / blue). */
+export function isTeamMode(mode: GameModeId): boolean {
+  return mode === 'last_plane_teams' || mode === 'sock_steal';
+}
+
 /**
  * Winners of a finished match (« Victoires de la soirée »): the whole winning team in teams, the pilots
  * of « Survie » if they beat the last wave, otherwise the top pilot (round wins, then score, then
@@ -17,7 +22,7 @@ export function matchWinnerIds(
   pilots: { playerId: string; team: TeamId; roundWins: number; score: number; kills: number }[]
 ): string[] {
   if (mode === 'tutorial' || pilots.length === 0) return [];
-  if (mode === 'last_plane_teams' || mode === 'survival') {
+  if (isTeamMode(mode) || mode === 'survival') {
     const team: TeamId | null =
       teamRoundWins.red > teamRoundWins.blue ? 'red' : teamRoundWins.blue > teamRoundWins.red ? 'blue' : null;
     if (!team || (mode === 'survival' && team !== 'blue')) return [];
@@ -93,7 +98,7 @@ export function pickBotToRemoveForBalance<T extends { isBot: boolean; team: Team
 ): T | undefined {
   const bots = players.filter((p) => p.isBot);
   if (bots.length === 0) return undefined;
-  if (mode !== 'last_plane_teams') return bots[bots.length - 1];
+  if (!isTeamMode(mode)) return bots[bots.length - 1];
 
   let redCount = 0;
   let blueCount = 0;
@@ -248,11 +253,11 @@ export function canDamageTarget(
   if (attackerId === targetId) return false;
   // Ring race: planes cannot hurt each other
   if (mode === 'ring_race') return false;
-  if (mode === 'last_plane_teams' && !friendlyFire && attackerTeam !== 'none' && attackerTeam === targetTeam) {
+  if (isTeamMode(mode) && !friendlyFire && attackerTeam !== 'none' && attackerTeam === targetTeam) {
     return false;
   }
-  // Survival: pilots never hurt each other, nor do the flies and drones
-  if (mode === 'survival' && attackerTeam === targetTeam) return false;
+  // Survival, Contagion: pilots never hurt each other, nor do the flies (and drones)
+  if ((mode === 'survival' || mode === 'contagion') && attackerTeam === targetTeam) return false;
   return true;
 }
 
@@ -304,7 +309,7 @@ export function isMatchOver(
   scoreboard: Pick<MatchScoreEntry, 'roundWins'>[]
 ): boolean {
   const winsNeeded = Math.ceil(maxRounds / 2); // 2 for best of 3
-  if (mode === 'last_plane_teams') {
+  if (isTeamMode(mode)) {
     if (teamRoundWins.red >= winsNeeded || teamRoundWins.blue >= winsNeeded) {
       return true;
     }

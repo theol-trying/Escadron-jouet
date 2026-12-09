@@ -249,6 +249,7 @@ export function useGameSocket(deps: GameSocketDeps) {
       lastSnapshotAt = performance.now();
       setRoom(nextRoom);
       engineRef.current?.syncRoomPlayers(nextRoom.players);
+      engineRef.current?.setSocks(nextRoom.socks ?? null);
       if (nextRoom.phase === 'countdown') {
         setPaused(false);
         setShowHangar(false);

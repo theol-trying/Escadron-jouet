@@ -1,5 +1,5 @@
 import { Bomb, Crosshair, Hammer, Package, RotateCcw, Shield, Trophy } from 'lucide-react';
-import { computeMatchTitles, type MatchTitleId } from '../../shared/rules';
+import { computeMatchTitles, isTeamMode, type MatchTitleId } from '../../shared/rules';
 import type { MapId, RoomState } from '../../shared/types';
 import { MapVotePanel, useSecondsLeft } from './hud/MapVote';
 import { FR } from '../i18n/fr';
@@ -67,7 +67,7 @@ export function MatchEndModal({
           </div>
         )}
 
-        {room.settings.mode === 'last_plane_teams' && (
+        {isTeamMode(room.settings.mode) && (
           <div className="mt-3 text-center font-display text-xl font-extrabold">
             <span className="text-red-600">
               {FR.lobby.teamRed} {room.teamRoundWins.red}

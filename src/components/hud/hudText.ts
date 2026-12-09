@@ -61,12 +61,49 @@ export function objectivePanelText(obj: ObjectiveHud): {
       barColor: '#facc15',
     };
   }
+  if (obj.kind === 'sock') {
+    const o = FR.objectives;
+    const mine = obj.myTeam === 'red' ? obj.red : obj.myTeam === 'blue' ? obj.blue : Math.max(obj.red, obj.blue);
+    const hint = {
+      carrying: o.sockCarrying,
+      waitHome: o.sockWaitHome,
+      stolen: o.sockStolen,
+      dropped: o.sockDropped,
+      mate: o.sockMateCarrying,
+      go: o.sockGo,
+    }[obj.status];
+    return {
+      title: o.sockTitle,
+      main: o.sockScore(obj.red, obj.blue, obj.target),
+      sub: hint,
+      barPct: (mine / Math.max(1, obj.target)) * 100,
+      barColor: obj.myTeam === 'red' ? '#ef4444' : '#3b82f6',
+    };
+  }
   return {
     title: FR.objectives.kingTitle,
     main: `${FR.objectives.crown} ${obj.mine.toFixed(1)} / ${obj.target} s · ${FR.objectives.zone[obj.zoneState]}`,
     sub: `${obj.leaderName ? `${FR.objectives.leader} : ${obj.leaderName} (${obj.leaderValue.toFixed(0)} s) · ` : ''}${FR.objectives.movesIn} ${Math.ceil(obj.movesIn)} s`,
     barPct: (obj.mine / obj.target) * 100,
     barColor: zoneColor(obj.zoneState),
+  };
+}
+
+/** « Contagion »: pilots and flies left (in the objective panel place), from the room state. */
+export function contagionPanelText(
+  players: ReadonlyArray<{ id: string; team: TeamId; isEnemy?: boolean }>,
+  localPlayerId: string
+): { title: string; main: string; sub: string; barPct: number; barColor: string } {
+  const o = FR.objectives;
+  const pilots = players.filter((p) => !p.isEnemy && p.team === 'blue').length;
+  const flies = players.filter((p) => !p.isEnemy && p.team === 'red').length;
+  const iAmFly = players.find((p) => p.id === localPlayerId)?.team === 'red';
+  return {
+    title: o.contagionTitle,
+    main: o.contagionCount(pilots, flies),
+    sub: iAmFly ? o.contagionFlyHint : o.contagionPilotHint,
+    barPct: (pilots / Math.max(1, pilots + flies)) * 100,
+    barColor: '#38bdf8',
   };
 }
 

@@ -8,7 +8,8 @@ import { powerUpIconUrl } from '../engine/powerUpIcons';
 import { FR } from '../i18n/fr';
 import { CockpitDashboard, type CockpitHandle } from './CockpitDashboard';
 import { drawMinimap } from './hud/drawMinimap';
-import { formatTimer, objectivePanelText, planeLabelsHtml, statusBadgesHtml, survivalPanelText } from './hud/hudText';
+import { contagionPanelText, formatTimer, objectivePanelText, planeLabelsHtml, statusBadgesHtml, survivalPanelText } from './hud/hudText';
+import { isTeamMode } from '../../shared/rules';
 import { KillFeedList } from './hud/KillFeedList';
 import { OwnedUpgrades, UpgradeCards } from './hud/UpgradeCards';
 import { QuickChatList } from './hud/QuickChat';
@@ -197,6 +198,16 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
       const surv = room.settings.mode === 'survival' ? room.survival : null;
       if (surv && objectivePanelRef.current && objTitleRef.current && objMainRef.current && objSubRef.current && objBarRef.current) {
         const t = survivalPanelText(surv, data.roundTimer);
+        objectivePanelRef.current.style.display = 'block';
+        objTitleRef.current.textContent = t.title;
+        objMainRef.current.textContent = t.main;
+        objSubRef.current.textContent = t.sub;
+        objBarRef.current.style.width = `${t.barPct}%`;
+        objBarRef.current.style.backgroundColor = t.barColor;
+      }
+      // « Contagion »: pilots and flies left, in the same place
+      if (room.settings.mode === 'contagion' && objectivePanelRef.current && objTitleRef.current && objMainRef.current && objSubRef.current && objBarRef.current) {
+        const t = contagionPanelText(room.players, localPlayerId);
         objectivePanelRef.current.style.display = 'block';
         objTitleRef.current.textContent = t.title;
         objMainRef.current.textContent = t.main;
@@ -613,7 +624,7 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
 
           <div className="h-5 w-px bg-slate-700 sm:h-6" />
 
-          {room.settings.mode === 'last_plane_teams' ? (
+          {isTeamMode(room.settings.mode) ? (
             <div className="flex items-center gap-1.5 font-mono-num text-xs font-extrabold sm:gap-2.5 sm:text-sm">
               <span className="text-red-400">{room.teamRoundWins.red}</span>
               <span className="text-slate-500">-</span>

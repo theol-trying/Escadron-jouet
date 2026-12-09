@@ -206,10 +206,13 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
   3 billes) et klaxons de jouets (touche H, chat:honk, un son par avion), pouvoir propre à chaque avion
   (shared/planePowers.ts + server/loop/planePower.ts, touche G / Y manette, jauge HUD, hangar), objets
   « Fléchettes » et « Toupie volante » (dart, spinning_top) et primes (shared/bounties.ts +
-  server/loop/bounties.ts : séries, fin de série, aides, sauvetages ; game:bonus, colonne « Aides ») faits.
-  Suite : modes « Contagion » (les abattus deviennent des mouches) et « Vole la chaussette » (capture en équipes).
-  Le message final doit redonner la manip Render (variable MAITRE_DU_JEU_TOKEN).
-  8 pièces, 6 avions, 10 objets, 5 modes + Premier vol ; 221 tests ; PROTOCOL 24.
+  server/loop/bounties.ts : séries, fin de série, aides, sauvetages ; game:bonus, colonne « Aides ») et modes
+  « Contagion » (shared/contagion.ts + server/contagion.ts + server/loop/infection.ts : patients zéro, piqûres,
+  abattus changés en mouches, pilotes gagnants au bout de 2 min 30) et « Vole la chaussette » (shared/sockSteal.ts +
+  server/sockSteal.ts + src/engine/sockVisuals.ts : bases = getSockBases, prise, capture, chute, retour ; RoomState.socks)
+  branchés par server/modes.ts ; isTeamMode (shared/rules.ts) remplace les tests « last_plane_teams » : faits.
+  Toute la liste du 9/12 est faite. Le message final doit redonner la manip Render (variable MAITRE_DU_JEU_TOKEN).
+  8 pièces, 6 avions, 10 objets, 7 modes + Premier vol ; 223 tests ; PROTOCOL 25.
   Ensuite (demandé le 9/12, dans cet ordre) : décor de Noël (jusqu'au 6/1), « Règles du jour », accessibilité
   (daltoniens, texte plus grand, moins d'effets), 8e pièce « le salon » + klaxons, pouvoir propre à chaque avion
   + nouveaux objets + primes de série / d'aide, modes « Contagion » et « Vole la chaussette ».

@@ -2,6 +2,28 @@ import { POWERUPS } from '../../../shared/powerups';
 import type { KillFeedEntry } from '../../../shared/types';
 import { FR } from '../../i18n/fr';
 
+/** « Vole la chaussette »: a sock taken, dropped, sent home or brought back. */
+function SockLine({ kf }: { kf: KillFeedEntry }) {
+  const color = FR.objectives.sockColor[kf.sockTeam ?? 'red'];
+  const sockClass = kf.sockTeam === 'blue' ? 'text-sky-300' : 'text-rose-300';
+  const who = kf.killerTeam === 'blue' ? 'text-sky-300' : kf.killerTeam === 'red' ? 'text-rose-300' : 'text-amber-300';
+  if (kf.sockEvent === 'return' && !kf.killerName) return <span className={sockClass}>{FR.hud.sockHome(color)}</span>;
+  const text =
+    kf.sockEvent === 'take'
+      ? FR.hud.sockTake(color)
+      : kf.sockEvent === 'drop'
+        ? FR.hud.sockDrop(color)
+        : kf.sockEvent === 'return'
+          ? FR.hud.sockReturn(color)
+          : FR.hud.sockCapture(color);
+  return (
+    <>
+      <span className={who}>{kf.killerName}</span>{' '}
+      <span className={kf.sockEvent === 'capture' ? 'text-amber-300' : 'text-slate-300'}>{text}</span>
+    </>
+  );
+}
+
 /** Last eliminations, newest first (who, how, whom). */
 export function KillFeedList({ entries }: { entries: KillFeedEntry[] }) {
   return (
@@ -11,7 +33,9 @@ export function KillFeedList({ entries }: { entries: KillFeedEntry[] }) {
           key={kf.id}
           className="rounded-lg border border-black bg-slate-900/90 px-2 py-0.5 text-[0.625rem] font-bold text-white sm:px-2.5 sm:py-1 sm:text-xs"
         >
-          {kf.reason === 'bonus' ? (
+          {kf.reason === 'sock' ? (
+            <SockLine kf={kf} />
+          ) : kf.reason === 'bonus' ? (
             kf.bonusKind === 'shutdown' ? (
               <>
                 <span className="text-amber-300">{kf.killerName}</span>{' '}
@@ -28,7 +52,7 @@ export function KillFeedList({ entries }: { entries: KillFeedEntry[] }) {
           ) : kf.reason === 'gun' ? (
             <>
               <span className="text-amber-300">{kf.killerName}</span>{' '}
-              <span className="text-slate-300">{FR.hud.killGun}</span>{' '}
+              <span className="text-slate-300">{kf.infection ? `🪰 ${FR.hud.killInfection}` : FR.hud.killGun}</span>{' '}
               <span className="text-rose-300">{kf.victimName}</span>
             </>
           ) : kf.reason === 'secondary' ? (

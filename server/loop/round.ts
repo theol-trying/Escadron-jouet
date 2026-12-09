@@ -16,7 +16,10 @@ import {
   roundDuration,
 } from '../../shared/objectives';
 import { PLANE_ARCHETYPES } from '../../shared/planes';
-import { checkRoundWinner, ensureBothTeams, isMatchOver, type RoundOutcome } from '../../shared/rules';
+import { checkRoundWinner, ensureBothTeams, isMatchOver, isTeamMode, type RoundOutcome } from '../../shared/rules';
+import { CONTAGION_FLY_HP } from '../../shared/contagion';
+import { afterRespawn, afterRoundSpawns, beforeRoundSpawns } from '../modes';
+import { restoreHomePlanes } from '../contagion';
 import type { PlaneSimState } from '../../shared/types';
 import type { ServerPlayer, ServerRoom } from '../types';
 import type { LoopCallbacks } from './callbacks';
@@ -81,7 +84,11 @@ export function spawnPlayerAtIndex(
 
   const lives = resetLives !== null ? resetLives : player.sim.lives;
   // « Survie »: « coque renforcée » cards keep their extra hull after a crash
-  const baseHp = arch.maxHp + (player.upgrades?.length ? upgradeStats(player.upgrades).maxHpBonus : 0);
+  // (« Contagion »: a pilot flying a fly gets a sturdier one than the flies of « Survie »)
+  const contagionFly = player.cosmetics.planeId === 'fly' && !player.enemyKind;
+  const baseHp = contagionFly
+    ? CONTAGION_FLY_HP
+    : arch.maxHp + (player.upgrades?.length ? upgradeStats(player.upgrades).maxHpBonus : 0);
   // « Coques en verre » (règle du jour): pilots only get a third of their hull (not the waves' enemies)
   const pilot = !player.enemyKind;
   const maxHp = rule === 'glass' && pilot ? Math.max(1, Math.round(baseHp * GLASS_HULL_FACTOR)) : baseHp;
@@ -147,12 +154,14 @@ export function stepRoundEnd(room: ServerRoom, dt: number, callbacks: LoopCallba
       room.teamRoundWins,
       sb
     );
-    const isTeams = room.settings.mode === 'last_plane_teams';
+    const isTeams = isTeamMode(room.settings.mode);
     // A team emptied mid-match (player left, bots off): refill it from the other team, or end
     // the match when a single pilot remains — otherwise the next round could only end on the timer.
     const teamsPlayable =
       matchOver || !isTeams || ensureBothTeams(Array.from(room.players.values()));
     if (matchOver || !teamsPlayable) {
+      // (« Contagion »: everyone back in their own plane for the podium)
+      restoreHomePlanes(room);
       room.phase = 'match_end';
       recordEveningResult(room);
     } else {
@@ -166,12 +175,14 @@ export function stepRoundEnd(room: ServerRoom, dt: number, callbacks: LoopCallba
       // « Règles du jour »: same rule, or a new one drawn for « surprise »
       room.dayRule = resolveDayRule(room.settings.dayRule, room.settings.mode, room.dayRule ?? null);
       initRoundEntities(room);
+      beforeRoundSpawns(room);
       let idx = 0;
       for (const player of room.players.values()) {
         player.objective = 0;
         player.finishTime = null;
         spawnPlayerAtIndex(player, idx++, room.settings.mapId, roundLives(room.settings), room.dayRule);
       }
+      afterRoundSpawns(room, MAPS[room.settings.mapId] ?? MAPS.desk);
       room.phase = 'countdown';
       room.countdownTimer = 2.4;
     }
@@ -195,6 +206,7 @@ export function stepRespawn(
     if (player.sim.respawnTimer <= 0) {
       spawnPlayerAtIndex(player, spawnIndex, room.settings.mapId, null, room.dayRule ?? null);
       if (isRace && player.objective > 0) placeAtLastRing(player, map);
+      afterRespawn(room, player, map, spawnIndex);
     }
   }
 }
@@ -271,7 +283,9 @@ export function settleRound(
     const elimination =
       room.settings.mode === 'last_plane_ffa' ||
       room.settings.mode === 'last_plane_teams' ||
-      (room.settings.mode === 'survival' && !!last && last.victimId === room.survival?.bossId && outcome.winnerTeam === 'blue');
+      (room.settings.mode === 'survival' && !!last && last.victimId === room.survival?.bossId && outcome.winnerTeam === 'blue') ||
+      // (« Contagion »: the last pilot stung down)
+      (room.settings.mode === 'contagion' && outcome.winnerTeam === 'red');
     room.finalBlow =
       elimination && last && room.elapsedTime - last.at < FINAL_BLOW_WINDOW
         ? { victimId: last.victimId, killerId: last.killerId }
@@ -283,7 +297,17 @@ export function settleRound(
       winnerName: outcome.winnerName,
     };
 
-    if (room.settings.mode === 'last_plane_teams' || room.settings.mode === 'survival') {
+    if (room.settings.mode === 'contagion') {
+      // Pilots still flying when the timer ends, or the patients zéro when nobody is left
+      for (const p of allPlayers) {
+        if (p.enemyKind) continue;
+        const won = outcome.winnerTeam === 'blue' ? p.team === 'blue' : outcome.winnerTeam === 'red' && !!p.patientZero;
+        if (won) {
+          p.roundWins++;
+          p.score += 200;
+        }
+      }
+    } else if (isTeamMode(room.settings.mode) || room.settings.mode === 'survival') {
       if (outcome.winnerTeam === 'red') room.teamRoundWins.red++;
       else if (outcome.winnerTeam === 'blue') room.teamRoundWins.blue++;
       for (const p of allPlayers) {

@@ -1,4 +1,5 @@
 import type { RoomState } from '../../shared/types';
+import { isTeamMode } from '../../shared/rules';
 
 /**
  * Short jingles of the match moments (played over the music, which ducks for them): the countdown
@@ -151,7 +152,8 @@ export function roundJingle(room: RoomState, localPlayerId: string): JingleId | 
   const me = room.players.find((p) => p.id === localPlayerId);
   const w = room.lastRoundWinner;
   if (!me || me.isEnemy || !w) return null;
-  if (room.settings.mode === 'last_plane_teams') {
+  // (« Contagion »: the pilots' team against the flies' team)
+  if (isTeamMode(room.settings.mode) || room.settings.mode === 'contagion') {
     if (w.winnerTeam === 'none') return null;
     return w.winnerTeam === me.team ? 'round_win' : 'round_lose';
   }

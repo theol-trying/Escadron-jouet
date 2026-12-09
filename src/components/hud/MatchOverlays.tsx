@@ -2,6 +2,7 @@ import { useSyncExternalStore, type Ref } from 'react';
 import { capture } from '../../capture/captureController';
 import type { ActiveDayRule } from '../../../shared/dayRules';
 import type { RoomState } from '../../../shared/types';
+import { isTeamMode } from '../../../shared/rules';
 import { FR } from '../../i18n/fr';
 
 /** Full-screen moments of a match: countdown, round winner, Tab scoreboard, pause menu. */
@@ -56,7 +57,7 @@ export function RoundEndBanner({ winnerName, compact = false }: { winnerName: st
 }
 
 export function ScoreboardModal({ room, localPlayerId }: { room: RoomState; localPlayerId: string }) {
-  const teams = room.settings.mode === 'last_plane_teams';
+  const teams = isTeamMode(room.settings.mode);
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/60 p-4">
       <div className="toy-panel w-full max-w-2xl rounded-2xl p-5 text-slate-900">

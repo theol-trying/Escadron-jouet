@@ -10,7 +10,8 @@ import type { VacuumState } from '../shared/powerups';
 import { FLUSH_CENTER, FLUSH_RADIUS, getEventColliders, getRoomEvent } from '../shared/roomEvents';
 import type { MapCollider, MapDefinition } from '../shared/maps/types';
 import { PLANE_ARCHETYPES, PAINT_ORDER, PLANE_ORDER, STICKER_ORDER } from '../shared/planes';
-import { RING_RADIUS, getKingZone, getRaceCourse } from '../shared/objectives';
+import { RING_RADIUS, getKingZone, getRaceCourse, getSockBases } from '../shared/objectives';
+import { isSockTeam, otherTeam, type SockRoomState } from '../shared/sockSteal';
 import { canDamageTarget } from '../shared/rules';
 import { planePower, powersAllowed } from '../shared/planePowers';
 import type { BotDifficulty, PlayerCosmetics, PlayerInputState, RoomSettings } from '../shared/types';
@@ -135,8 +136,12 @@ export function computeBotInput(
   /** Seconds since the round started (objective modes: zone schedule) */
   roundElapsed = 0,
   /** Sudden death: the giant vacuum (its safe circle shrinks, its nozzle sucks planes in) */
-  vacuum: VacuumState | null = null
+  vacuum: VacuumState | null = null,
+  /** « Vole la chaussette »: where the socks are */
+  socks: SockRoomState | null = null
 ): PlayerInputState {
+  // A fly: the « Survie » enemy, or a pilot turned into a fly in « Contagion »: it rams and stings
+  const isFly = bot.enemyKind === 'fly' || bot.cosmetics.planeId === 'fly';
   const sim = bot.sim;
   const fwd = getPlaneForward(sim);
   const right = getPlaneRight(sim);
@@ -187,7 +192,7 @@ export function computeBotInput(
 
   // Seek nearby power-up if empty
   let soughtPickup: ServerPowerUpPickup | null = null;
-  if (!bot.enemyKind && !sim.secondaryPowerUp && powerUps.length > 0) {
+  if (!bot.enemyKind && !isFly && !sim.secondaryPowerUp && powerUps.length > 0) {
     let bestPuDist = 95;
     for (const pu of powerUps) {
       const d = Math.hypot(pu.x - sim.x, pu.y - sim.y, pu.z - sim.z);
@@ -241,7 +246,7 @@ export function computeBotInput(
   }
 
   // Fly: buzzes around while diving at its target (hard to hit, it stings by flying into you)
-  if (bot.enemyKind === 'fly' && targetIsEnemy) {
+  if (isFly && targetIsEnemy) {
     const buzz = Math.min(25, enemyDist * 0.25);
     targetX += Math.sin(elapsedTime * 6.1 + botPhase * 3) * buzz;
     targetY += Math.cos(elapsedTime * 4.7 + botPhase) * buzz * 0.6;
@@ -300,6 +305,47 @@ export function computeBotInput(
       targetY = zone.y;
       targetZ = zone.z + Math.sin(ang) * orbit;
       if (rLen > orbit * 0.6) throttleOverride = -0.7;
+    }
+  } else if (settings.mode === 'sock_steal' && socks && isSockTeam(bot.team)) {
+    // Bring the enemy sock home; chase the thief of ours; pick ours up when it lies around; else go
+    // and steal theirs (the evaders keep guard near home while ours is there)
+    const bases = getSockBases(map);
+    const mine = socks[bot.team];
+    const theirs = socks[otherTeam(bot.team)];
+    const carrying = theirs.carrierId === bot.id;
+    let goal: { x: number; y: number; z: number } | null = null;
+    let chase = false;
+    if (carrying) {
+      goal = bases[bot.team];
+    } else if (mine.carrierId) {
+      const thief = allPlayers.find((p) => p.id === mine.carrierId && p.sim.alive);
+      if (thief) {
+        goal = thief.sim;
+        chase = true;
+      }
+    } else if (!mine.home) {
+      goal = mine;
+    } else if (personality === 'evader') {
+      const home = bases[bot.team];
+      const ang = elapsedTime * 0.6 + botPhase;
+      goal = { x: home.x + Math.cos(ang) * 35, y: home.y, z: home.z + Math.sin(ang) * 35 };
+    } else if (!theirs.carrierId) {
+      goal = theirs;
+    } else {
+      // A teammate carries it: escort it home
+      const mate = allPlayers.find((p) => p.id === theirs.carrierId);
+      if (mate) goal = mate.sim;
+    }
+    const enemyClose = nearestEnemy !== null && enemyDist < 45;
+    if (goal && (carrying || chase || !enemyClose)) {
+      targetIsEnemy = chase;
+      targetX = goal.x;
+      targetY = goal.y;
+      targetZ = goal.z;
+      if (!carrying && !chase) {
+        const d = Math.hypot(goal.x - sim.x, goal.y - sim.y, goal.z - sim.z);
+        wantsBoost = sim.boost > 40 && d > 140;
+      }
     }
   }
 
@@ -519,7 +565,7 @@ export function computeBotInput(
     else if (power.id === 'tailwind') wantsPower = enemyDist > 160 || sim.hp < sim.maxHp * 0.35;
   }
 
-  if (settings.mode === 'ring_race' || bot.enemyKind === 'fly') {
+  if (settings.mode === 'ring_race' || isFly) {
     // No shooting in the race; flies have no gun
     wantsFire = false;
     wantsSecondary = false;
@@ -527,7 +573,7 @@ export function computeBotInput(
   // Flies never brake (they ram), drones stop in mid-air to shoot when close
   const throttle =
     throttleOverride ??
-    (bot.enemyKind === 'fly'
+    (isFly
       ? 0.7
       : bot.enemyKind === 'drone'
         ? enemyDist < 130

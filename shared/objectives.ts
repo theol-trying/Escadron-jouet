@@ -2,6 +2,8 @@ import { resolveSphereVsCollider } from './flightPhysics';
 import { moverSweepColliders } from './maps/movers';
 import type { MapCollider, MapDefinition } from './maps/types';
 import type { GameModeId } from './types';
+import { CONTAGION_DURATION } from './contagion';
+import { SOCK_DURATION } from './sockSteal';
 
 /**
  * Objective modes (no "last plane standing"):
@@ -36,9 +38,19 @@ export function isTutorial(mode: GameModeId): boolean {
   return mode === 'tutorial';
 }
 
+/** « Contagion »: the pilots shot down come back as flies (shared/contagion.ts). */
+export function isContagion(mode: GameModeId): boolean {
+  return mode === 'contagion';
+}
+
+/** « Vole la chaussette »: capture the other team's sock (shared/sockSteal.ts). */
+export function isSockSteal(mode: GameModeId): boolean {
+  return mode === 'sock_steal';
+}
+
 /** Modes where a plane always comes back (unlimited respawns, no sudden death, newcomers fly at once). */
 export function respawnsFreely(mode: GameModeId): boolean {
-  return isObjectiveMode(mode) || isTutorial(mode);
+  return isObjectiveMode(mode) || isTutorial(mode) || isContagion(mode) || isSockSteal(mode);
 }
 
 export const TUTORIAL_DURATION = 900;
@@ -54,7 +66,10 @@ export function hasNoSuddenDeath(mode: GameModeId): boolean {
 
 /** Round length: elimination modes keep 4 minutes (+ sudden death), objective modes 3 minutes. */
 export function roundDuration(mode: GameModeId): number {
-  return isTutorial(mode) || isSurvival(mode) ? TUTORIAL_DURATION : isObjectiveMode(mode) ? 180 : 240;
+  if (isTutorial(mode) || isSurvival(mode)) return TUTORIAL_DURATION;
+  if (isContagion(mode)) return CONTAGION_DURATION;
+  if (isSockSteal(mode)) return SOCK_DURATION;
+  return isObjectiveMode(mode) ? 180 : 240;
 }
 
 export function canShoot(mode: GameModeId): boolean {
@@ -204,6 +219,52 @@ export function getKingZoneSpots(map: MapDefinition): Array<{ x: number; y: numb
   const result = spots.length >= 3 ? spots : [{ x: cx, y: (sb.minY + sb.maxY) / 2, z: cz }, ...spots];
   zoneSpotCache.set(key, result);
   return result;
+}
+
+/** Free air required around a sock base */
+export const SOCK_BASE_CLEARANCE = 22;
+const sockBaseCache = new Map<string, { red: { x: number; y: number; z: number }; blue: { x: number; y: number; z: number } }>();
+
+/**
+ * « Vole la chaussette »: the two bases, the pair of open-air spots (power-up spots and spawn points
+ * pulled a little toward the middle) farthest apart across the room; red takes the one on the -X side.
+ */
+export function getSockBases(map: MapDefinition): { red: { x: number; y: number; z: number }; blue: { x: number; y: number; z: number } } {
+  const key = `${map.id}:${map.arenaScale ?? 1}`;
+  const cached = sockBaseCache.get(key);
+  if (cached) return cached;
+  const sb = map.softBounds;
+  const cx = (sb.minX + sb.maxX) / 2;
+  const cz = (sb.minZ + sb.maxZ) / 2;
+  let candidates = [
+    ...map.powerUpSpots.map((p) => ({ x: p.x, y: p.y, z: p.z })),
+    ...map.spawns.map((p) => ({ x: cx + (p.x - cx) * 0.85, y: p.y, z: cz + (p.z - cz) * 0.85 })),
+  ].filter((p) => hasClearance(map, p, SOCK_BASE_CLEARANCE) && !inUpdraft(map, p, SOCK_BASE_CLEARANCE));
+  if (candidates.length < 2) candidates = map.spawns.map((p) => ({ x: p.x, y: p.y, z: p.z }));
+  let best: [{ x: number; y: number; z: number }, { x: number; y: number; z: number }] = [candidates[0], candidates[candidates.length - 1]];
+  let bestD = -1;
+  for (let i = 0; i < candidates.length; i++) {
+    for (let j = i + 1; j < candidates.length; j++) {
+      const d = Math.hypot(candidates[i].x - candidates[j].x, candidates[i].z - candidates[j].z);
+      if (d > bestD) {
+        bestD = d;
+        best = [candidates[i], candidates[j]];
+      }
+    }
+  }
+  const [a, b] = best;
+  const aFirst = a.x < b.x || (a.x === b.x && a.z < b.z);
+  const result = { red: { ...(aFirst ? a : b) }, blue: { ...(aFirst ? b : a) } };
+  sockBaseCache.set(key, result);
+  return result;
+}
+
+/** Spawn points of the room from the closest to `base` to the farthest (respawns near one's base). */
+export function spawnsNear(map: MapDefinition, base: { x: number; y: number; z: number }): number[] {
+  return map.spawns
+    .map((s, i) => ({ i, d: Math.hypot(s.x - base.x, s.y - base.y, s.z - base.z) }))
+    .sort((p, q) => p.d - q.d)
+    .map((p) => p.i);
 }
 
 /** The zone cycles through the open-sky spots of the room every KING_ZONE_PERIOD. */

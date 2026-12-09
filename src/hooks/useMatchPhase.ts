@@ -1,5 +1,6 @@
 import { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { PlayerCosmetics, RoomState } from '../../shared/types';
+import { isTeamMode } from '../../shared/rules';
 import { music } from '../audio/music';
 import { matchJingle, roundJingle, survivalJingle } from '../audio/jingleScores';
 import { soundEngine } from '../audio/soundEngine';
@@ -114,7 +115,7 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
           const won =
             room.settings.mode === 'survival'
               ? wins.blue > 0
-              : room.settings.mode === 'last_plane_teams'
+              : isTeamMode(room.settings.mode)
               ? (me.team === 'red' && wins.red > wins.blue) || (me.team === 'blue' && wins.blue > wins.red)
               : room.scoreboard[0]?.playerId === me.playerId;
           wonMatch = won;
@@ -155,7 +156,7 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
         if (j) music.playJingle(j);
         else soundEngine.playVictoryFanfare();
         // 3D podium with the top-3 planes in their own colours
-        const teams = room.settings.mode === 'last_plane_teams';
+        const teams = isTeamMode(room.settings.mode);
         engine?.showPodium(
           room.scoreboard.slice(0, 3).map((e) => ({
             planeId: e.planeId,

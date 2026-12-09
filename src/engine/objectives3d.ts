@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import type { MapDefinition } from '../../shared/maps/types';
 import { KING_ZONE_RADIUS, RING_RADIUS, getRaceCourse, type KingZone } from '../../shared/objectives';
 import type { GameModeId } from '../../shared/types';
+import type { SockRoomState } from '../../shared/sockSteal';
+import { SockRenderer } from './sockVisuals';
 
 /**
  * free: nobody inside · mine: I score alone (full rate) · mine_contested: shared zone, I am the closest
@@ -45,6 +47,8 @@ export class ObjectiveRenderer {
   private disposables: Array<{ dispose: () => void }> = [];
   private mode: GameModeId | null = null;
   private mapKey = '';
+  /** « Vole la chaussette »: bases and socks */
+  private sockRenderer: SockRenderer | null = null;
 
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
@@ -82,6 +86,9 @@ export class ObjectiveRenderer {
       this.disposables.push(shellGeo, wireGeo, beamGeo);
       this.group.add(zone);
       this.zone = zone;
+    } else if (mode === 'sock_steal') {
+      this.sockRenderer = new SockRenderer(map);
+      this.group.add(this.sockRenderer.group);
     }
   }
 
@@ -92,6 +99,13 @@ export class ObjectiveRenderer {
       this.group.remove(this.zone);
       this.zone = null;
     }
+    this.sockRenderer?.dispose();
+    this.sockRenderer = null;
+  }
+
+  /** « Vole la chaussette »: socks at home, dropped or under their carrier. */
+  public updateSocks(state: SockRoomState | null, carrierPos: (id: string) => THREE.Vector3 | null, time: number): void {
+    this.sockRenderer?.update(state, carrierPos, time);
   }
 
   /** Race: highlight the next ring of the local pilot. */
@@ -122,7 +136,7 @@ export class ObjectiveRenderer {
   }
 
   public setVisible(visible: boolean): void {
-    this.group.visible = visible && this.mode !== null && (this.rings.length > 0 || this.zone !== null);
+    this.group.visible = visible && this.mode !== null && (this.rings.length > 0 || this.zone !== null || this.sockRenderer !== null);
   }
 
   public dispose(): void {

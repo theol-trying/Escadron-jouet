@@ -1,5 +1,6 @@
 import type { ActiveDayRule, DayRuleId } from './dayRules';
 import type { MatchBonus } from './bounties';
+import type { SockRoomState } from './sockSteal';
 import type { PlanePowerId } from './planePowers';
 import type { WireSnapshot } from './snapshotCodec';
 import type { UpgradeId } from './survivalUpgrades';
@@ -60,7 +61,11 @@ export type GameModeId =
   | 'king_of_sky'
   | 'tutorial'
   /** « Survie »: every pilot together against waves of flies and toy drones */
-  | 'survival';
+  | 'survival'
+  /** « Contagion »: the pilots shot down come back as flies (shared/contagion.ts) */
+  | 'contagion'
+  /** « Vole la chaussette »: capture the other team's sock (shared/sockSteal.ts) */
+  | 'sock_steal';
 
 export type MapId = 'desk' | 'kitchen' | 'garden' | 'attic' | 'bedroom' | 'bathroom' | 'garage' | 'living_room';
 
@@ -173,6 +178,8 @@ export interface RoomState {
   mapVote?: MapVoteState | null;
   /** « Règles du jour »: the rule in force this round (« surprise » resolved), null when none */
   dayRule?: ActiveDayRule | null;
+  /** « Vole la chaussette »: both socks and the captures (null in the other modes) */
+  socks?: SockRoomState | null;
 }
 
 /** The vote for the next room of the public room. */
@@ -378,7 +385,12 @@ export interface KillFeedEntry {
   victimName: string;
   victimTeam: TeamId;
   /** bonus = a streak reached or ended (shared/bounties.ts), not a plane shot down */
-  reason: 'gun' | 'crash' | 'oob' | 'secondary' | 'vacuum' | 'hazard' | 'bonus';
+  reason: 'gun' | 'crash' | 'oob' | 'secondary' | 'vacuum' | 'hazard' | 'bonus' | 'sock';
+  /** « Vole la chaussette »: what happened to which team's sock (killerName = who did it, '' = by itself) */
+  sockEvent?: 'take' | 'drop' | 'return' | 'capture';
+  sockTeam?: 'red' | 'blue';
+  /** « Contagion »: a pilot stung down by a fly (it comes back as a fly) */
+  infection?: boolean;
   bonusKind?: 'streak' | 'shutdown';
   /** Kills in a row (streak) or length of the streak ended (shutdown) */
   bonusCount?: number;

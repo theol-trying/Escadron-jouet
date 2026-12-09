@@ -5,7 +5,8 @@ import { DARK_RULE_LIGHT, mapForDayRule, type ActiveDayRule } from '../../shared
 import { a11y, teamPaint } from '../settings/accessibility';
 import { MAPS } from '../../shared/maps/index';
 import type { MapDefinition } from '../../shared/maps/types';
-import { isObjectiveMode, roundDuration } from '../../shared/objectives';
+import { isObjectiveMode, isSockSteal, roundDuration } from '../../shared/objectives';
+import type { SockRoomState } from '../../shared/sockSteal';
 import { PLANE_ARCHETYPES } from '../../shared/planes';
 import { getCatPaw, getCatPose, getRoomEvent } from '../../shared/roomEvents';
 import type {
@@ -207,6 +208,7 @@ export class ThreeGameEngine {
 
   // Active gameplay state
   private localPlayerId: string | null = null;
+  private socks: SockRoomState | null = null;
   private localSim: PlaneSimState | null = null;
   private localCosmetics: PlayerCosmetics = {
     planeId: 'plastic_jet',
@@ -700,6 +702,11 @@ export class ThreeGameEngine {
     }
   }
 
+  /** « Vole la chaussette »: where the socks are (from the room state). */
+  public setSocks(socks: SockRoomState | null): void {
+    this.socks = socks;
+  }
+
   /** Game mode of the room (objective modes show rings / the king zone). */
   public setGameMode(mode: GameModeId): void {
     this.gameMode = mode;
@@ -725,7 +732,7 @@ export class ThreeGameEngine {
       this.roomQualityStale = false;
       if (this.sceneBuilders.has(this.currentMapId)) this.applyMapScene(this.currentMapId);
     }
-    this.objectives3d.setVisible(mode === 'playing' && isObjectiveMode(this.gameMode));
+    this.objectives3d.setVisible(mode === 'playing' && (isObjectiveMode(this.gameMode) || isSockSteal(this.gameMode)));
     if (mode !== 'podium' && this.podium) {
       this.podium.dispose();
       this.podium = null;
@@ -1922,6 +1929,8 @@ export class ThreeGameEngine {
       width,
       height,
       elapsedTime: this.elapsedTime,
+      socks: this.socks,
+      localTeam: this.roomPlayersMeta.get(this.localPlayerId ?? '')?.team ?? 'none',
     });
 
     // Room events (same clock as the server): cat crossing, blackout, fridge opening by itself

@@ -1,9 +1,11 @@
 import type { ActiveDayRule } from '../shared/dayRules';
 import type { DestructiblePropConfig } from '../shared/maps/types';
 import type { UpgradeId } from '../shared/survivalUpgrades';
+import type { SockRoomState } from '../shared/sockSteal';
 import type {
   GameModeId,
   MapId,
+  PlaneId,
   PlaneSimState,
   PlayerCosmetics,
   PlayerInputState,
@@ -119,6 +121,10 @@ export interface ServerPlayer {
   upgradeOffer?: UpgradeId[] | null;
   /** Fly: seconds before it can sting again */
   stingCooldown?: number;
+  /** « Contagion »: the hangar plane while flying a fly, drawn as a fly at the round start, round seen */
+  homePlaneId?: PlaneId;
+  patientZero?: boolean;
+  contagionRound?: number;
   botThinkTimer?: number;
   botTargetId?: string | null;
   ready: boolean;
@@ -203,6 +209,8 @@ export interface ServerRoom {
   votedAfterMatch?: boolean;
   /** « Victoires de la soirée »: matches and wins of every pilot seen in the room (server/evening.ts) */
   evening?: Map<string, { name: string; isBot: boolean; wins: number; matches: number }>;
+  /** « Vole la chaussette »: both socks and the captures of the round */
+  socks?: SockRoomState | null;
   /** « Survie »: wave in progress (0 before the first) and when the next one comes (room clock), if waiting */
   survival?: {
     wave: number;

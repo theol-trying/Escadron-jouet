@@ -5,11 +5,14 @@ import {
   RACE_LAPS,
   getKingZone,
   getRaceCourse,
+  getSockBases,
   getZoneControl,
   isObjectiveMode,
+  isSockSteal,
   roundDuration,
 } from '../../shared/objectives';
-import type { GameModeId, MapId, SnapshotPayload } from '../../shared/types';
+import { isSockTeam, otherTeam, type SockRoomState } from '../../shared/sockSteal';
+import type { GameModeId, MapId, SnapshotPayload, TeamId } from '../../shared/types';
 import type { ObjectiveHud, ScreenMarker } from './engineTypes';
 import { screenEdgeMarker } from './hudProjection';
 import type { ObjectiveRenderer, ZoneState } from './objectives3d';
@@ -28,6 +31,9 @@ export interface ObjectiveFrameInput {
   width: number;
   height: number;
   elapsedTime: number;
+  /** « Vole la chaussette »: the socks (room state) and the local pilot's team */
+  socks?: SockRoomState | null;
+  localTeam?: TeamId;
 }
 
 /**
@@ -47,7 +53,7 @@ export class ObjectiveTracker {
 
   public update(f: ObjectiveFrameInput): { hud: ObjectiveHud | null; marker: ScreenMarker | null } {
     const snap = f.snapshot;
-    const active = isObjectiveMode(f.gameMode) && f.playing && !!snap;
+    const active = (isObjectiveMode(f.gameMode) || isSockSteal(f.gameMode)) && f.playing && !!snap;
     this.markers.setVisible(active);
     if (!active || !snap) return { hud: null, marker: null };
 
@@ -85,6 +91,43 @@ export class ObjectiveTracker {
         finished,
         best: this.raceResult?.best ?? this.storedBest?.best ?? null,
         newRecord: this.raceResult?.newRecord ?? false,
+      };
+    } else if (f.gameMode === 'sock_steal') {
+      const socks = f.socks ?? null;
+      const carrierPos = (id: string) => f.livingPlanes.find((pv) => pv.id === id)?.interpPos ?? null;
+      this.markers.updateSocks(socks, carrierPos, f.elapsedTime);
+      const team = f.localTeam ?? 'none';
+      let status: Extract<ObjectiveHud, { kind: 'sock' }>['status'] = 'go';
+      if (socks && isSockTeam(team)) {
+        const bases = getSockBases(f.map);
+        const mine = socks[team];
+        const theirs = socks[otherTeam(team)];
+        const at = (p: { x: number; y: number; z: number }) => this._target.set(p.x, p.y, p.z);
+        if (theirs.carrierId === f.localPlayerId) {
+          status = mine.home ? 'carrying' : 'waitHome';
+          target = at(bases[team]);
+        } else if (mine.carrierId) {
+          status = 'stolen';
+          const pos = carrierPos(mine.carrierId);
+          target = pos ? this._target.copy(pos) : null;
+        } else if (!mine.home) {
+          status = 'dropped';
+          target = at(mine);
+        } else if (theirs.carrierId) {
+          status = 'mate';
+          const pos = carrierPos(theirs.carrierId);
+          target = pos ? this._target.copy(pos) : at(bases[team]);
+        } else {
+          target = at(theirs);
+        }
+      }
+      hud = {
+        kind: 'sock',
+        red: socks?.captures.red ?? 0,
+        blue: socks?.captures.blue ?? 0,
+        target: socks?.target ?? 3,
+        myTeam: isSockTeam(team) ? team : 'none',
+        status,
       };
     } else {
       const zone = getKingZone(f.map, roundElapsed);

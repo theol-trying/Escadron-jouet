@@ -63,7 +63,8 @@ export function stepPlayerFlight(
       room.elapsedTime,
       room.powerUps,
       roundDuration(room.settings.mode) - room.roundTimer,
-      room.suddenDeath ? computeVacuumState(room.suddenDeathElapsed, map) : null
+      room.suddenDeath ? computeVacuumState(room.suddenDeathElapsed, map) : null,
+      room.socks ?? null
     );
     if (autopilot) latestInput = { ...latestInput, fire: false, useSecondary: false, usePower: false, barrelRollDir: 0 };
     else player.lastProcessedSeq = latestInput.seq;

@@ -7,6 +7,7 @@ import type { LoopCallbacks } from './callbacks';
 import { round2 } from './geometry';
 import { isGhost } from './planePower';
 import { awardKillBonuses, noteDamage } from './bounties';
+import { onContagionDeath } from './infection';
 import type { PlanePowerId } from '../../shared/planePowers';
 
 /** Damage to props and planes: hits, kills, crashes, kill feed. */
@@ -107,6 +108,9 @@ export function applyCombatDamage(
     }
     // Streaks, end of streak, assists, rescue (after the line of the kill itself)
     const killer = attacker && attacker.id !== target.id ? attacker : null;
+    // « Contagion »: stung down by a fly, the pilot comes back as a fly
+    const infection = room.settings.mode === 'contagion' && !!killer && killer.team === 'red' && target.team === 'blue';
+    onContagionDeath(room, target);
     callbacks.emitKillFeed(room, {
       id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
       killerName: attacker?.nickname ?? 'Inconnu',
@@ -116,6 +120,7 @@ export function applyCombatDamage(
       reason,
       powerUpId,
       ...(powerId ? { powerId } : {}),
+      ...(infection ? { infection: true } : {}),
       timestamp: now,
     });
     awardKillBonuses(room, killer, target, now, callbacks);
@@ -138,6 +143,7 @@ export function handlePlaneCrashDamage(
     const now = Date.now();
     player.deaths++;
     player.crashes++;
+    onContagionDeath(room, player);
     const recentAttacker =
       player.lastHitBy && now - player.lastHitAt < 5000
         ? room.players.get(player.lastHitBy)

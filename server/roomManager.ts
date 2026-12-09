@@ -15,10 +15,13 @@ import {
   assignBalancedTeam,
   autoBalanceTeams,
   generateRoomCode,
+  isTeamMode,
   pickBotToRemoveForBalance,
   rebalanceBotTeams,
   sanitizeNickname,
 } from '../shared/rules';
+import { afterRoundSpawns, beforeRoundSpawns } from './modes';
+import { restoreHomePlanes } from './contagion';
 import type {
   ClientToServerEvents,
   MatchScoreEntry,
@@ -358,7 +361,7 @@ export class RoomManager {
       const binding = this.socketToRoom.get(socket.id);
       if (!binding) return;
       const room = this.rooms.get(binding.roomCode);
-      if (!room || room.phase !== 'lobby' || room.settings.mode !== 'last_plane_teams') return;
+      if (!room || room.phase !== 'lobby' || !isTeamMode(room.settings.mode)) return;
       const player = room.players.get(binding.playerId);
       if (!player) return;
       player.team = team;
@@ -864,12 +867,11 @@ export class RoomManager {
     const playerId = `p_${Math.random().toString(36).slice(2, 10)}`;
     const hasHumanHost = Array.from(room.players.values()).some((p) => !p.isBot && p.isHost && p.connected);
 
-    const team: TeamId =
-      room.settings.mode === 'last_plane_teams'
-        ? assignBalancedTeam(Array.from(room.players.values()))
-        : room.settings.mode === 'survival'
-          ? 'blue'
-          : 'none';
+    const team: TeamId = isTeamMode(room.settings.mode)
+      ? assignBalancedTeam(Array.from(room.players.values()))
+      : room.settings.mode === 'survival' || room.settings.mode === 'contagion'
+        ? 'blue'
+        : 'none';
 
     const newPlayer: ServerPlayer = {
       id: playerId,
@@ -1055,6 +1057,8 @@ export class RoomManager {
       partial.mode === 'ring_race' ||
       partial.mode === 'king_of_sky' ||
       partial.mode === 'survival' ||
+      partial.mode === 'contagion' ||
+      partial.mode === 'sock_steal' ||
       // The guided first flight only in a private room (never the shared quick-play room)
       (partial.mode === 'tutorial' && room.settings.isPrivate)
     ) {
@@ -1096,11 +1100,12 @@ export class RoomManager {
     }
 
     if (prevMode !== room.settings.mode) {
-      if (room.settings.mode === 'last_plane_teams') {
+      restoreHomePlanes(room);
+      if (isTeamMode(room.settings.mode)) {
         autoBalanceTeams(Array.from(room.players.values()));
       } else {
-        // Survival: every pilot in the same (blue) team
-        const team: TeamId = room.settings.mode === 'survival' ? 'blue' : 'none';
+        // Survival, Contagion: every pilot in the same (blue) team
+        const team: TeamId = room.settings.mode === 'survival' || room.settings.mode === 'contagion' ? 'blue' : 'none';
         for (const p of room.players.values()) p.team = team;
       }
     }
@@ -1140,12 +1145,11 @@ export class RoomManager {
       const name = pickBotName(usedNames, botIndex);
       usedNames.add(name);
       const cosmetics = pickBotCosmetics(botIndex);
-      const team: TeamId =
-        room.settings.mode === 'last_plane_teams'
-          ? assignBalancedTeam(Array.from(room.players.values()))
-          : room.settings.mode === 'survival'
-            ? 'blue'
-            : 'none';
+      const team: TeamId = isTeamMode(room.settings.mode)
+        ? assignBalancedTeam(Array.from(room.players.values()))
+        : room.settings.mode === 'survival' || room.settings.mode === 'contagion'
+          ? 'blue'
+          : 'none';
       const arch = PLANE_ARCHETYPES[cosmetics.planeId];
 
       const botPlayer: ServerPlayer = {
@@ -1219,7 +1223,7 @@ export class RoomManager {
       botIndex++;
     }
 
-    if (room.settings.mode === 'last_plane_teams') {
+    if (isTeamMode(room.settings.mode)) {
       rebalanceBotTeams(Array.from(room.players.values()));
     }
   }
@@ -1230,6 +1234,8 @@ export class RoomManager {
    */
   private returnToLobby(room: ServerRoom): void {
     removeEnemies(room);
+    restoreHomePlanes(room);
+    room.socks = null;
     room.phase = 'lobby';
     room.projectiles.length = 0;
     room.secondaryProjectiles.length = 0;
@@ -1255,7 +1261,7 @@ export class RoomManager {
       for (const p of room.players.values()) p.team = 'blue';
     }
 
-    if (room.settings.mode === 'last_plane_teams') {
+    if (isTeamMode(room.settings.mode)) {
       const roster = Array.from(room.players.values());
       let hasRed = roster.some((p) => p.team === 'red');
       let hasBlue = roster.some((p) => p.team === 'blue');
@@ -1269,7 +1275,7 @@ export class RoomManager {
           .to(room.code)
           .emit(
             'room:error',
-            'Il faut au moins deux pilotes (un dans chaque équipe) pour lancer en mode Équipes.'
+            'Il faut au moins deux pilotes (un dans chaque équipe) pour lancer une partie en équipes.'
           );
         return;
       }
@@ -1291,6 +1297,7 @@ export class RoomManager {
     // « Règles du jour »: the host's rule (« surprise » draws one now, then at each round)
     room.dayRule = resolveDayRule(room.settings.dayRule, room.settings.mode);
     initRoundEntities(room);
+    beforeRoundSpawns(room);
 
     let idx = 0;
     for (const player of room.players.values()) {
@@ -1310,6 +1317,7 @@ export class RoomManager {
       spawnPlayerAtIndex(player, idx++, room.settings.mapId, roundLives(room.settings), room.dayRule);
     }
 
+    afterRoundSpawns(room, MAPS[room.settings.mapId] ?? MAPS.desk);
     resetSurvival(room);
     room.night = resolveNight(room.settings);
     room.phase = 'countdown';
@@ -1352,7 +1360,7 @@ export class RoomManager {
         cosmetics: p.cosmetics,
         ping: p.ping,
         ...(p.enemyKind ? { isEnemy: true } : {}),
-        ...(room.settings.mode === 'survival'
+        ...(room.settings.mode === 'survival' || room.settings.mode === 'contagion'
           ? {
               maxHp: p.sim.maxHp,
               ...(p.upgrades ? { upgrades: p.upgrades } : {}),
@@ -1403,6 +1411,7 @@ export class RoomManager {
       dayRule: room.phase === 'lobby' || room.phase === 'match_end' ? null : (room.dayRule ?? null),
       finalBlow: room.phase === 'round_end' ? (room.finalBlow ?? null) : null,
       evening: eveningBoard(room),
+      socks: room.settings.mode === 'sock_steal' && room.phase !== 'lobby' ? (room.socks ?? null) : null,
       ...publicRoomState(room, Date.now()),
     };
   }

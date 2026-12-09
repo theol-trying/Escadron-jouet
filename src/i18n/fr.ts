@@ -11,6 +11,8 @@ const MODE_SHORT: Record<GameModeId, string> = {
   king_of_sky: 'Roi du ciel',
   tutorial: 'Entraînement',
   survival: 'Survie',
+  contagion: 'Contagion',
+  sock_steal: 'Vole la chaussette',
 };
 
 const plural = (n: number, one: string, many: string) => (n > 1 ? `${n} ${many}` : `${n} ${one}`);
@@ -76,6 +78,8 @@ export const FR = {
     modeRace: 'Course d’anneaux — 2 tours, sans tir (jouable seul)',
     modeKing: 'Roi du ciel — tenir la zone 30 s',
     modeSurvival: 'Survie — tous ensemble contre les mouches et les drones',
+    modeContagion: 'Contagion — les abattus deviennent des mouches',
+    modeSock: 'Vole la chaussette — capture en équipes',
     modeHint: {
       last_plane_ffa: 'Le dernier avion encore en vol gagne la manche.',
       last_plane_teams: 'La dernière équipe encore en vol gagne la manche.',
@@ -83,6 +87,10 @@ export const FR = {
       survival:
         'Tout le monde dans la même équipe (bots compris) contre 8 vagues de mouches qui piquent et de drones qui tirent. Les vies se perdent : tenez jusqu’au bout !',
       tutorial: 'Premier vol guidé : on apprend les commandes en douceur, seul dans le bureau.',
+      contagion:
+        'Un ou deux « patients zéro » partent en mouche. Les mouches n’ont pas de canon : elles piquent en fonçant sur les pilotes. Un pilote abattu revient en mouche. Les pilotes encore en vol au bout de 2 min 30 gagnent ; s’il n’en reste aucun, les mouches gagnent.',
+      sock_steal:
+        'Deux équipes, une chaussette chacune à sa base. Traverse la chaussette adverse pour la prendre et rapporte-la à ta base pendant que la tienne y est. Le porteur n’a pas de turbo ; abattu, il la lâche (un coéquipier de son équipe la renvoie en la touchant). Première équipe à 3 captures. Réapparitions illimitées.',
       king_of_sky:
         'Marque dans la zone : plein tarif seul, moitié si elle est disputée (seul le plus proche du centre marque). Premier à 30 s ; la zone change de place toutes les 30 s. Réapparitions illimitées.',
     },
@@ -624,6 +632,19 @@ export const FR = {
     survivalPickCard: 'Choisissez une amélioration',
     survivalWon: 'Les pilotes ont vaincu le Bourdon géant !',
     survivalLost: 'Les mouches et les drones ont gagné…',
+    contagionTitle: 'Contagion',
+    contagionCount: (pilots: number, flies: number) => `✈️ ${pilots} pilote${pilots > 1 ? 's' : ''} · 🪰 ${flies} mouche${flies > 1 ? 's' : ''}`,
+    contagionPilotHint: 'Tiens jusqu’au bout : abats les mouches avant qu’elles te piquent !',
+    contagionFlyHint: 'Tu es une mouche : fonce sur les pilotes pour les piquer !',
+    sockTitle: 'Vole la chaussette',
+    sockScore: (red: number, blue: number, target: number) => `🧦 Rouges ${red} – ${blue} Bleus · premier à ${target}`,
+    sockCarrying: 'Tu as la chaussette : rapporte-la à ta base !',
+    sockWaitHome: 'Ta chaussette n’est pas à ta base : il faut la récupérer pour marquer !',
+    sockStolen: 'Ta chaussette a été volée : abats le voleur !',
+    sockDropped: 'Ta chaussette est tombée : touche-la pour la renvoyer !',
+    sockMateCarrying: 'Un coéquipier a la chaussette : escorte-le !',
+    sockGo: 'Va voler la chaussette adverse !',
+    sockColor: { red: 'rouge', blue: 'bleue' },
     crown: 'Couronne',
     leader: 'En tête',
     movesIn: 'La zone bouge dans',
@@ -692,6 +713,12 @@ export const FR = {
     killOob: 'est sorti de la zone',
     killVacuum: 'a été aspiré par l’aspirateur',
     killHazard: 'a percuté',
+    killInfection: 'a contaminé',
+    sockTake: (color: string) => `prend la chaussette ${color} 🧦`,
+    sockDrop: (color: string) => `lâche la chaussette ${color}`,
+    sockReturn: (color: string) => `renvoie la chaussette ${color} à sa base`,
+    sockHome: (color: string) => `La chaussette ${color} est revenue à sa base`,
+    sockCapture: (color: string) => `rapporte la chaussette ${color} ! 🧦`,
     roundEndTitle: 'Fin de la manche',
     roundWinnerPrefix: 'Vainqueur :',
     nextRoundSoon: 'Prochaine manche dans un instant…',

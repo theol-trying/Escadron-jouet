@@ -133,6 +133,15 @@ export type ObjectiveHud =
       leaderValue: number;
       zoneState: ZoneState;
       movesIn: number;
+    }
+  | {
+      /** « Vole la chaussette »: captures and what the local pilot should do now */
+      kind: 'sock';
+      red: number;
+      blue: number;
+      target: number;
+      myTeam: 'red' | 'blue' | 'none';
+      status: 'carrying' | 'waitHome' | 'stolen' | 'dropped' | 'mate' | 'go';
     };
 
 export interface RemoteBufferEntry {

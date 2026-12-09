@@ -7,6 +7,8 @@ import { MAP_ORDER, MAPS } from '../../shared/maps/index';
 import { PAINT_PALETTES, PLANE_ARCHETYPES } from '../../shared/planes';
 import type { RoomSettings, RoomState, TeamId, MapId } from '../../shared/types';
 import { FR } from '../i18n/fr';
+import { isTeamMode } from '../../shared/rules';
+import { respawnsFreely } from '../../shared/objectives';
 
 interface LobbyViewProps {
   room: RoomState;
@@ -47,9 +49,9 @@ export function LobbyView({
   const [copied, setCopied] = useState(false);
   const localPlayer = room.players.find((p) => p.id === localPlayerId);
   const isHost = Boolean(localPlayer?.isHost);
-  const isTeams = room.settings.mode === 'last_plane_teams';
+  const isTeams = isTeamMode(room.settings.mode);
   // Objective modes respawn without limit: the lives setting does not apply
-  const isObjective = room.settings.mode === 'ring_race' || room.settings.mode === 'king_of_sky';
+  const isObjective = respawnsFreely(room.settings.mode);
 
   const [inviteState, setInviteState] = useState<'idle' | 'copied' | 'failed'>('idle');
 
@@ -344,6 +346,8 @@ export function LobbyView({
                   <option value="ring_race">{FR.lobby.modeRace}</option>
                   <option value="king_of_sky">{FR.lobby.modeKing}</option>
                   <option value="survival">{FR.lobby.modeSurvival}</option>
+                  <option value="contagion">{FR.lobby.modeContagion}</option>
+                  <option value="sock_steal">{FR.lobby.modeSock}</option>
                 </select>
                 <p className="mt-1 text-[0.6875rem] font-semibold text-slate-500">{FR.lobby.modeHint[room.settings.mode]}</p>
               </div>
