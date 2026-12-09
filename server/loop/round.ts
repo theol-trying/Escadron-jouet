@@ -1,3 +1,4 @@
+import { joinEscalationLadder } from '../escalation';
 import { GLASS_HULL_FACTOR, MISSILES_START, resolveDayRule, surprisePlane, type ActiveDayRule } from '../../shared/dayRules';
 import { quatFromYaw } from '../../shared/flightPhysics';
 import { upgradeStats } from '../../shared/survivalUpgrades';
@@ -6,7 +7,7 @@ import { MAPS } from '../../shared/maps/index';
 import type { MapDefinition } from '../../shared/maps/types';
 import {
   OBJECTIVE_LIVES,
-  RACE_LAPS,
+  raceLaps,
   RACE_RESPAWN_DELAY,
   checkObjectiveRound,
   getRaceCourse,
@@ -33,7 +34,8 @@ export const ROUND_END_WITH_REPLAY = 6.4;
 
 /** Lives at round start: objective modes respawn without limit. */
 export function roundLives(settings: ServerRoom['settings']): number {
-  return respawnsFreely(settings.mode) ? OBJECTIVE_LIVES : settings.livesPerRound;
+  // (« Pétard à mèche »: a crash costs only a respawn, the firecracker puts you out)
+  return respawnsFreely(settings.mode) || settings.mode === 'firecracker_tag' ? OBJECTIVE_LIVES : settings.livesPerRound;
 }
 
 export function initRoundEntities(room: ServerRoom): void {
@@ -60,7 +62,12 @@ export function initRoundEntities(room: ServerRoom): void {
     rewardPool: d.rewardPool,
   }));
 
-  room.powerUpSpots = map.powerUpSpots.map((sp, i) => ({
+  // « Course armée »: more items laid along the track, halfway between the rings
+  const spots =
+    room.settings.mode === 'armed_race'
+      ? [...map.powerUpSpots, ...raceTrackItemSpots(map)]
+      : map.powerUpSpots;
+  room.powerUpSpots = spots.map((sp, i) => ({
     id: sp.id,
     x: sp.x,
     y: sp.y,
@@ -221,6 +228,8 @@ export function stepRespawn(
     if (player.sim.respawnTimer <= 0) {
       // « Avion surprise » (règle du jour): another plane for this life (everyone sees it change)
       if (room.dayRule === 'random_plane' && drawSurprisePlane(player)) callbacks?.emitRoomState(room);
+      // « Escalade des jouets »: a newcomer starts at the bottom of the ladder
+      if (joinEscalationLadder(room, player)) callbacks?.emitRoomState(room);
       spawnPlayerAtIndex(player, spawnIndex, room.settings.mapId, null, room.dayRule ?? null);
       if (isRace && player.objective > 0) placeAtLastRing(player, map);
       afterRespawn(room, player, map, spawnIndex);
@@ -273,7 +282,7 @@ export function settleRound(
           })),
           room.roundTimer,
           roundElapsed,
-          getRaceCourse(map).length * RACE_LAPS,
+          getRaceCourse(map).length * raceLaps(room.settings.mode),
           room.raceFirstFinishAt
         ),
       }
@@ -343,4 +352,16 @@ export function settleRound(
 
     callbacks.emitRoomState(room);
   }
+}
+
+/** « Course armée »: an item spot halfway between each ring and the next one (every other gap). */
+export function raceTrackItemSpots(map: MapDefinition): Array<{ id: string; x: number; y: number; z: number }> {
+  const course = getRaceCourse(map);
+  const out: Array<{ id: string; x: number; y: number; z: number }> = [];
+  for (let i = 0; i < course.length; i += 2) {
+    const a = course[i];
+    const b = course[(i + 1) % course.length];
+    out.push({ id: `track_${i}`, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 });
+  }
+  return out;
 }

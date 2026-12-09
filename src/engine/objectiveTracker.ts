@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { MapDefinition } from '../../shared/maps/types';
 import {
   KING_TARGET,
-  RACE_LAPS,
+  isRaceMode,
+  raceLaps,
   getKingZone,
   getRaceCourse,
   getSockBases,
@@ -63,9 +64,10 @@ export class ObjectiveTracker {
     let target: THREE.Vector3 | null = null;
     let hud: ObjectiveHud;
 
-    if (f.gameMode === 'ring_race') {
+    if (isRaceMode(f.gameMode)) {
       const course = getRaceCourse(f.map);
-      const total = course.length * RACE_LAPS;
+      const laps = raceLaps(f.gameMode);
+      const total = course.length * laps;
       const finished = localObjective >= total;
       const newRound = localObjective < this.prevLocalObjective;
       if (newRound) this.raceResult = null;
@@ -85,8 +87,8 @@ export class ObjectiveTracker {
         kind: 'race',
         ringsPassed: Math.min(localObjective, total),
         ringsTotal: total,
-        lap: Math.min(RACE_LAPS, Math.floor(localObjective / course.length) + 1),
-        laps: RACE_LAPS,
+        lap: Math.min(laps, Math.floor(localObjective / course.length) + 1),
+        laps,
         time: this.raceResult?.time ?? roundElapsed,
         finished,
         best: this.raceResult?.best ?? this.storedBest?.best ?? null,

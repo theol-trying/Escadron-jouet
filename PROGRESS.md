@@ -194,6 +194,32 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
               GameMasterModal depuis Paramètres et le 🎩 du salon : salons en direct, retirer / bannir / lever,
               lancer / retour au salon / fermer, prendre la main, message à tous) ; PROTOCOL 20
 
+➜ REPRENDRE ICI (9/12, suite) : chantier « Go pour » du 9/12 arrêté à la demande de l'utilisateur après le point
+  « S : objets, modes et règles du jour » ; on reprendra une prochaine fois au point 7 ci-dessous.
+  Fait et en ligne : souris capturée (trait de visée, virage selon l'écart, Clavier seul / Clavier + souris dans la
+  pause) d812829 ; scores seuls après un abattage fb82b45 ; meubles fixes regroupés par matériau 47fabee ; matériaux
+  d'avions partagés + pièces fixes fusionnées e49ccd9 ; ressenti en combat (onomatopées, épaves, doublés, alerte
+  missile, catapulte, vibrations manette) f0690a0 ; six règles du jour (lune, mini-avions, turbo infini, avion
+  surprise, ventilateurs à fond, aimants) 2cbc284 ; objets paillettes leurres, tonneau d'esquive, boomerang en carton
+  3fb13e0 ; modes « Course armée » (armed_race, isRaceMode/raceLaps dans shared/objectives.ts), « Escalade des jouets »
+  (toy_escalation : shared/escalation.ts + server/escalation.ts) et « Pétard à mèche » (firecracker_tag :
+  shared/firecracker.ts + server/firecracker.ts + src/engine/firecracker3d.ts, RoomState.firecracker).
+  235 tests, PROTOCOL 31. 12 objets, 10 modes + Premier vol, 13 réglages de règle du jour.
+  Reste à faire, dans cet ordre (détail de chaque piste : « Pistes (9/12 soir) » plus bas) :
+  7. S bots : Bots Auto, Bots à caractère, Nouvelles personnalités, L'As ennemi.
+  8. S entre amis / spectateurs : Revanche, Pronostics, Carte souvenir, Saluts en vol, Coup de pouce, Vote du mode
+     au salon public, Lien de partie préréglée, Équipes à la carte, Vue d'ensemble, Bandeaux du réalisateur.
+  9. S progression : Trois étoiles par pièce, Médailles de course + fantôme de l'auteur, Maîtrise des avions, Défi
+     de la semaine, Bilan de match enrichi, Sauvegarde transportable.
+  10. S son, prise en main, saisons, divers : Speaker jouet, Musiques de saison, Impacts qui sonnent juste, Radio
+      dans la pièce, Jingle de victoire personnel, Stand de tir, Astuces selon ta chute, Sous-titres sonores, La fève
+      des rois, Week-ends à thème, Événements en direct du MJ, Quoi de neuf ?, Album photo du Carnet, Souffle au ras
+      du sol, Éclairs de lumière, Klaxon / traînée / explosion au choix.
+  11. Graphismes : crépuscule doré, effet maquette (tilt-shift), traces de bataille sur les meubles, fenêtres où il
+      se passe quelque chose, avions qui s'usent pendant le match.
+  12. Personnalisation : motifs de peinture, chapeaux et accessoires, blason d'escadrille dessiné au pixel (12×12).
+  Le message final doit redonner la manip Render (variable MAITRE_DU_JEU_TOKEN).
+
 ➜ REPRENDRE ICI (8/12) : chantier 23 repris, points 4 (nuit, musiques, jingles), 5 (coup de grâce) et 6 (cartes
   et boss de la Survie), 7 (messages partout, équipe, signaler), 8 (F5, victoires de la soirée), 9 (salon public
   autonome + vote), 10 (réalisateur, carnet de vol + défis du jour, photo / clip), 11 (outils de l'hôte + Maître du

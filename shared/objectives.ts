@@ -1,3 +1,5 @@
+import { FIRECRACKER_DURATION, isFirecrackerTag } from './firecracker';
+import { ESCALATION_DURATION, isEscalation } from './escalation';
 import { resolveSphereVsCollider } from './flightPhysics';
 import { moverSweepColliders } from './maps/movers';
 import type { MapCollider, MapDefinition } from './maps/types';
@@ -15,6 +17,18 @@ import { SOCK_DURATION } from './sockSteal';
  * Both are computed identically on the server (authority) and the client (visuals, HUD).
  */
 export const RACE_LAPS = 2;
+/** « Course armée »: one more lap (shots and items slow everyone down) */
+export const ARMED_RACE_LAPS = 3;
+
+/** The ring races: « Course d'anneaux » and « Course armée » (same rings, laps and finish). */
+export function isRaceMode(mode: GameModeId): boolean {
+  return mode === 'ring_race' || mode === 'armed_race';
+}
+
+/** Laps of a race in this mode. */
+export function raceLaps(mode: GameModeId): number {
+  return mode === 'armed_race' ? ARMED_RACE_LAPS : RACE_LAPS;
+}
 export const RING_RADIUS = 15;
 /** Free air required around a ring centre (ring radius + tube + room to fly through it) */
 export const RING_CLEARANCE = 26;
@@ -30,7 +44,7 @@ export const RACE_RESPAWN_DELAY = 1.5;
 export const RACE_FINISH_GRACE = 20; // seconds left to the others after the first finisher
 
 export function isObjectiveMode(mode: GameModeId): boolean {
-  return mode === 'ring_race' || mode === 'king_of_sky';
+  return isRaceMode(mode) || mode === 'king_of_sky';
 }
 
 /** « Premier vol »: the guided first flight (solo, no bots, unlimited respawns, no end of round). */
@@ -50,7 +64,7 @@ export function isSockSteal(mode: GameModeId): boolean {
 
 /** Modes where a plane always comes back (unlimited respawns, no sudden death, newcomers fly at once). */
 export function respawnsFreely(mode: GameModeId): boolean {
-  return isObjectiveMode(mode) || isTutorial(mode) || isContagion(mode) || isSockSteal(mode);
+  return isObjectiveMode(mode) || isTutorial(mode) || isContagion(mode) || isSockSteal(mode) || isEscalation(mode);
 }
 
 export const TUTORIAL_DURATION = 900;
@@ -61,7 +75,7 @@ export function isSurvival(mode: GameModeId): boolean {
 
 /** No giant vacuum at the end of the timer (objective modes, first flight, survival). */
 export function hasNoSuddenDeath(mode: GameModeId): boolean {
-  return respawnsFreely(mode) || isSurvival(mode);
+  return respawnsFreely(mode) || isSurvival(mode) || isFirecrackerTag(mode);
 }
 
 /** Round length: elimination modes keep 4 minutes (+ sudden death), objective modes 3 minutes. */
@@ -69,6 +83,8 @@ export function roundDuration(mode: GameModeId): number {
   if (isTutorial(mode) || isSurvival(mode)) return TUTORIAL_DURATION;
   if (isContagion(mode)) return CONTAGION_DURATION;
   if (isSockSteal(mode)) return SOCK_DURATION;
+  if (isEscalation(mode)) return ESCALATION_DURATION;
+  if (isFirecrackerTag(mode)) return FIRECRACKER_DURATION;
   return isObjectiveMode(mode) ? 180 : 240;
 }
 
@@ -346,7 +362,7 @@ export function checkObjectiveRound(
   const best = (list: ObjectivePlayer[]) =>
     [...list].sort((a, b) => b.objective - a.objective)[0];
 
-  if (mode === 'ring_race') {
+  if (isRaceMode(mode)) {
     const finishers = players
       .filter((p) => p.finishTime !== null)
       .sort((a, b) => (a.finishTime ?? 0) - (b.finishTime ?? 0));

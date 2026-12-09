@@ -1,6 +1,6 @@
 import { mapForDayRule } from '../shared/dayRules';
 import { MAPS } from '../shared/maps/index';
-import { canShoot, hasNoSuddenDeath, isSurvival, roundDuration } from '../shared/objectives';
+import { canShoot, hasNoSuddenDeath, isRaceMode, isSurvival, roundDuration } from '../shared/objectives';
 import { PLANE_ARCHETYPES } from '../shared/planes';
 import type { LoopCallbacks } from './loop/callbacks';
 import { handlePlaneCrashDamage } from './loop/damage';
@@ -75,7 +75,9 @@ export function stepRoomTick(
 
   // Round timer & Sudden Death ("L'aspirateur arrive !")
   const objectiveMode = hasNoSuddenDeath(room.settings.mode);
-  const isRace = room.settings.mode === 'ring_race';
+  const isRace = isRaceMode(room.settings.mode);
+  // (« Course armée »: items along the track like everywhere else)
+  const itemsOn = (!isRace || room.settings.mode === 'armed_race') && room.settings.mode !== 'firecracker_tag';
   if (room.roundTimer > 0 || objectiveMode) {
     // Objective modes have no vacuum sudden death: the round simply ends on the timer
     room.roundTimer = Math.max(0, room.roundTimer - dt);
@@ -91,9 +93,9 @@ export function stepRoomTick(
   const allPlayers = Array.from(room.players.values());
 
   // 0. Contested glowing power-up spawn zones (none in the race)
-  if (!isRace) respawnSpotPowerUps(room, dt);
+  if (itemsOn) respawnSpotPowerUps(room, dt);
   // « Pluie d'objets »: more items falling from the ceiling
-  if (room.dayRule === 'item_rain' && !isRace) stepItemRain(room, map, dt);
+  if (room.dayRule === 'item_rain' && itemsOn) stepItemRain(room, map, dt);
 
   // 1. Step each player / bot
   let spawnCounter = 0;

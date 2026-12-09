@@ -100,9 +100,11 @@ export function surprisePlane(current: PlaneId, draw: () => number = Math.random
 /** Can this rule be played in this mode? (no missiles where nobody shoots, nothing in the first flight) */
 export function dayRuleFits(rule: ActiveDayRule, mode: GameModeId): boolean {
   if (isTutorial(mode)) return false;
+  // (« Pétard à mèche »: no items to rain or to change)
+  if (mode === 'firecracker_tag' && (rule === 'missiles' || rule === 'magnets' || rule === 'item_rain')) return false;
   if (rule === 'missiles' || rule === 'magnets') return canShoot(mode);
   // (the flies of « Contagion » and the waves of « Survie » keep their own planes)
-  if (rule === 'random_plane') return mode !== 'contagion' && mode !== 'survival';
+  if (rule === 'random_plane') return mode !== 'contagion' && mode !== 'survival' && mode !== 'toy_escalation';
   return true;
 }
 

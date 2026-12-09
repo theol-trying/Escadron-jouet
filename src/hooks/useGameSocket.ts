@@ -256,6 +256,7 @@ export function useGameSocket(deps: GameSocketDeps) {
       setRoom(nextRoom);
       engineRef.current?.syncRoomPlayers(nextRoom.players);
       engineRef.current?.setSocks(nextRoom.socks ?? null);
+      engineRef.current?.setFirecracker(nextRoom.firecracker ?? null);
       // Once per countdown (several room states arrive during it: rebuilding every plane each time
       // cost tens of ms and new textures)
       const countdownStarts = nextRoom.phase === 'countdown' && (phaseSeen !== 'countdown' || codeSeen !== nextRoom.code);
@@ -296,6 +297,8 @@ export function useGameSocket(deps: GameSocketDeps) {
         showMultiKill(entry.killerName, entry.bonusCount ?? 2);
         soundEngine.playMultiKill(entry.bonusCount ?? 2);
       }
+      // « Pétard à mèche »: a boing when it changes hands
+      if (entry.reason === 'bonus' && (entry.bonusKind === 'firecracker' || entry.bonusKind === 'firecracker_lit')) soundEngine.playBoing();
     };
 
     const showChatLine = (line: QuickChatLine) => {

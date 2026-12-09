@@ -1,5 +1,7 @@
 import { a11y, isAlly, markerColor, zoneColor } from '../../settings/accessibility';
-import type { SurvivalState, TeamId } from '../../../shared/types';
+import type { PlaneId, SurvivalState, TeamId } from '../../../shared/types';
+import { ESCALATION_LADDER, escalationStep, nextEscalationPlane } from '../../../shared/escalation';
+import { FIRECRACKER_FUSE_MAX, type FirecrackerRoomState } from '../../../shared/firecracker';
 import type { HudFrameData, ObjectiveHud, ProjectedLabel } from '../../engine/engineTypes';
 import type { ZoneState } from '../../engine/objectives3d';
 import { FR } from '../../i18n/fr';
@@ -248,4 +250,49 @@ export function planeLabelPieces(
     }
   }
   return pieces;
+}
+
+/** « Escalade des jouets »: the local pilot's step on the ladder and the next plane. */
+export function escalationPanelText(
+  players: ReadonlyArray<{ id: string; cosmetics: { planeId: PlaneId } }>,
+  localPlayerId: string,
+  planeName: (id: PlaneId) => string
+): { title: string; main: string; sub: string; barPct: number; barColor: string } {
+  const o = FR.objectives;
+  const me = players.find((p) => p.id === localPlayerId);
+  const step = me ? Math.max(0, escalationStep(me.cosmetics.planeId)) : 0;
+  const total = ESCALATION_LADDER.length;
+  const next = nextEscalationPlane(step);
+  return {
+    title: o.escalationTitle,
+    main: o.escalationStep(step + 1, total),
+    sub: next ? o.escalationNext(planeName(next)) : o.escalationLast,
+    barPct: ((step + 1) / total) * 100,
+    barColor: next ? '#f59e0b' : '#ef4444',
+  };
+}
+
+/** « Pétard à mèche »: who carries it, the fuse left, how many pilots are still in. */
+export function firecrackerPanelText(
+  state: FirecrackerRoomState | null | undefined,
+  players: ReadonlyArray<{ id: string; nickname: string; isEnemy?: boolean }>,
+  localPlayerId: string,
+  roundTimer: number,
+  stillIn: number
+): { title: string; main: string; sub: string; barPct: number; barColor: string } {
+  const o = FR.objectives;
+  const carrierId = state?.carrierId ?? null;
+  const left = state?.blowsAtTimer != null ? Math.max(0, roundTimer - state.blowsAtTimer) : 0;
+  if (!carrierId) {
+    return { title: o.firecrackerTitle, main: o.firecrackerWaiting, sub: o.firecrackerLeft(stillIn), barPct: 0, barColor: '#f97316' };
+  }
+  const mine = carrierId === localPlayerId;
+  const name = players.find((p) => p.id === carrierId)?.nickname ?? '?';
+  return {
+    title: o.firecrackerTitle,
+    main: mine ? o.firecrackerMine : o.firecrackerOther(name),
+    sub: mine ? o.firecrackerMineHint : `${o.firecrackerFlee} · ${o.firecrackerLeft(stillIn)}`,
+    barPct: Math.min(100, (left / FIRECRACKER_FUSE_MAX) * 100),
+    barColor: left < 5 ? '#ef4444' : '#f97316',
+  };
 }

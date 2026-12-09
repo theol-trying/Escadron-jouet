@@ -13,6 +13,9 @@ const MODE_SHORT: Record<GameModeId, string> = {
   survival: 'Survie',
   contagion: 'Contagion',
   sock_steal: 'Vole la chaussette',
+  armed_race: 'Course armée',
+  toy_escalation: 'Escalade des jouets',
+  firecracker_tag: 'Pétard à mèche',
 };
 
 const plural = (n: number, one: string, many: string) => (n > 1 ? `${n} ${many}` : `${n} ${one}`);
@@ -76,6 +79,9 @@ export const FR = {
     modeFfa: 'Dernier avion en vol — Chacun pour soi',
     modeTeams: 'Dernier avion en vol — Équipes',
     modeRace: 'Course d’anneaux — 2 tours, sans tir (jouable seul)',
+    modeArmedRace: 'Course armée — 3 tours, avec tirs, objets et pouvoirs',
+    modeEscalation: 'Escalade des jouets — chaque abattage te fait changer d’avion',
+    modeFirecracker: 'Pétard à mèche — refile-le avant qu’il n’explose',
     modeKing: 'Roi du ciel — tenir la zone 30 s',
     modeSurvival: 'Survie — tous ensemble contre les mouches et les drones',
     modeContagion: 'Contagion — les abattus deviennent des mouches',
@@ -91,6 +97,12 @@ export const FR = {
         'Un ou deux « patients zéro » partent en mouche. Les mouches n’ont pas de canon : elles piquent en fonçant sur les pilotes. Un pilote abattu revient en mouche. Les pilotes encore en vol au bout de 2 min 30 gagnent ; s’il n’en reste aucun, les mouches gagnent.',
       sock_steal:
         'Deux équipes, une chaussette chacune à sa base. Traverse la chaussette adverse pour la prendre et rapporte-la à ta base pendant que la tienne y est. Le porteur n’a pas de turbo ; abattu, il la lâche (un coéquipier de son équipe la renvoie en la touchant). Première équipe à 3 captures. Réapparitions illimitées.',
+      armed_race:
+        'La course d’anneaux en 3 tours, mais tout est permis : on tire, on ramasse les objets posés le long du parcours et on lance son pouvoir. Abattu, tu repars de ton dernier anneau.',
+      toy_escalation:
+        'Tout le monde part en bombardier blindé. Chaque avion abattu te fait passer au suivant : biplan, hélicoptère, jet, planeur, puis l’avion en papier, tout fragile. Le premier qui abat quelqu’un avec l’avion en papier gagne la manche. Réapparitions illimitées.',
+      firecracker_tag:
+        'Un pilote porte un pétard allumé. Il le refile en touchant un autre avion ou en lui tirant dessus (les tirs ne font pas de dégâts) ; impossible de le rendre tout de suite à celui qui vient de te le passer. Quand la mèche arrive au bout, le porteur explose et sort de la manche. Le dernier pilote en lice gagne.',
       king_of_sky:
         'Marque dans la zone : plein tarif seul, moitié si elle est disputée (seul le plus proche du centre marque). Premier à 30 s ; la zone change de place toutes les 30 s. Réapparitions illimitées.',
     },
@@ -659,6 +671,17 @@ export const FR = {
     survivalPickCard: 'Choisissez une amélioration',
     survivalWon: 'Les pilotes ont vaincu le Bourdon géant !',
     survivalLost: 'Les mouches et les drones ont gagné…',
+    escalationTitle: 'Escalade des jouets',
+    firecrackerTitle: 'Pétard à mèche',
+    firecrackerMine: '🧨 C’est toi qui l’as !',
+    firecrackerMineHint: 'Touche un avion ou tire-lui dessus pour le refiler',
+    firecrackerOther: (name: string) => `🧨 ${name} a le pétard`,
+    firecrackerFlee: 'Garde tes distances !',
+    firecrackerWaiting: 'Un pétard va s’allumer…',
+    firecrackerLeft: (n: number) => `${n} pilote${n > 1 ? 's' : ''} encore en lice`,
+    escalationStep: (step: number, total: number) => `Échelon ${step}/${total}`,
+    escalationNext: (plane: string) => `Prochain avion : ${plane}`,
+    escalationLast: 'Avion en papier : encore un abattage et tu gagnes !',
     contagionTitle: 'Contagion',
     contagionCount: (pilots: number, flies: number) => `✈️ ${pilots} pilote${pilots > 1 ? 's' : ''} · 🪰 ${flies} mouche${flies > 1 ? 's' : ''}`,
     contagionPilotHint: 'Tiens jusqu’au bout : abats les mouches avant qu’elles te piquent !',
@@ -740,6 +763,9 @@ export const FR = {
     killSecondary: 'a éliminé avec',
     killCrash: 's’est écrasé',
     bonusStreak: (n: number) => `🔥 série de ${n} !`,
+    bonusLadder: 'passe à l’avion en papier : encore un et c’est gagné ! 📄',
+    firecrackerPass: 'refile le pétard à',
+    firecrackerLit: 'reçoit un pétard allumé ! 🧨',
     missileAlert: '⚠ Missile en approche',
     bonusMulti: (n: number) => (n >= 4 ? `💥 Quadruplé !` : n === 3 ? '💥 Triplé !' : '💥 Doublé !'),
     multiWord: (n: number) => (n >= 4 ? 'Quadruplé !' : n === 3 ? 'Triplé !' : 'Doublé !'),

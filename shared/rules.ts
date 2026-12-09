@@ -253,6 +253,8 @@ export function canDamageTarget(
   if (attackerId === targetId) return false;
   // Ring race: planes cannot hurt each other
   if (mode === 'ring_race') return false;
+  // « Pétard à mèche »: the pellets only pass the firecracker on (server/firecracker.ts)
+  if (mode === 'firecracker_tag') return false;
   if (isTeamMode(mode) && !friendlyFire && attackerTeam !== 'none' && attackerTeam === targetTeam) {
     return false;
   }

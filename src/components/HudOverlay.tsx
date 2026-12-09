@@ -1,3 +1,4 @@
+import { PLANE_ARCHETYPES } from '../../shared/planes';
 import { a11y, hullColor } from '../settings/accessibility';
 import { mouseStick } from '../input/mouseCapture';
 import type { ControlScheme } from '../settings/gameplaySettings';
@@ -10,7 +11,7 @@ import { powerUpIconUrl } from '../engine/powerUpIconDraw';
 import { FR } from '../i18n/fr';
 import { CockpitDashboard, type CockpitHandle } from './CockpitDashboard';
 import { drawMinimap } from './hud/drawMinimap';
-import { contagionPanelText, formatTimer, objectivePanelText, planeLabelPieces, statusBadgesHtml, survivalPanelText } from './hud/hudText';
+import { contagionPanelText, escalationPanelText, firecrackerPanelText, formatTimer, objectivePanelText, planeLabelPieces, statusBadgesHtml, survivalPanelText } from './hud/hudText';
 import { isTeamMode } from '../../shared/rules';
 import { KillFeedList } from './hud/KillFeedList';
 import { OwnedUpgrades, UpgradeCards } from './hud/UpgradeCards';
@@ -232,6 +233,26 @@ export const HudOverlay = forwardRef<HudHandle, HudOverlayProps>(function HudOve
       // « Contagion »: pilots and flies left, in the same place
       if (room.settings.mode === 'contagion' && objectivePanelRef.current && objTitleRef.current && objMainRef.current && objSubRef.current && objBarRef.current) {
         const t = contagionPanelText(room.players, localPlayerId);
+        objectivePanelRef.current.style.display = 'block';
+        objTitleRef.current.textContent = t.title;
+        objMainRef.current.textContent = t.main;
+        objSubRef.current.textContent = t.sub;
+        objBarRef.current.style.width = `${t.barPct}%`;
+        objBarRef.current.style.backgroundColor = t.barColor;
+      }
+      // « Escalade des jouets »: our step on the ladder, in the same place
+      if (room.settings.mode === 'toy_escalation' && objectivePanelRef.current && objTitleRef.current && objMainRef.current && objSubRef.current && objBarRef.current) {
+        const t = escalationPanelText(room.players, localPlayerId, (id) => PLANE_ARCHETYPES[id].nameFr);
+        objectivePanelRef.current.style.display = 'block';
+        objTitleRef.current.textContent = t.title;
+        objMainRef.current.textContent = t.main;
+        objSubRef.current.textContent = t.sub;
+        objBarRef.current.style.width = `${t.barPct}%`;
+        objBarRef.current.style.backgroundColor = t.barColor;
+      }
+      // « Pétard à mèche »: who has it and the fuse left
+      if (room.settings.mode === 'firecracker_tag' && objectivePanelRef.current && objTitleRef.current && objMainRef.current && objSubRef.current && objBarRef.current) {
+        const t = firecrackerPanelText(room.firecracker, room.players, localPlayerId, data.roundTimer, room.firecracker?.stillIn ?? 0);
         objectivePanelRef.current.style.display = 'block';
         objTitleRef.current.textContent = t.title;
         objMainRef.current.textContent = t.main;

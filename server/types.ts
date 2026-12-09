@@ -205,6 +205,10 @@ export interface ServerRoom {
   night: boolean;
   /** « Règles du jour »: the rule in force this round (settings.dayRule, « surprise » drawn each round) */
   dayRule?: ActiveDayRule | null;
+  /** « Escalade des jouets »: who shot someone down with the last plane of the ladder this round */
+  escalationWinner?: string | null;
+  /** « Pétard à mèche »: the lit firecracker (null in the other modes) */
+  firecracker?: ServerFirecracker | null;
   /** « Pluie d'objets »: seconds before the next item falls from the ceiling */
   itemRainTimer?: number;
   /** Latest plane eliminated in the round (room clock), for the « coup de grâce » replay */
@@ -245,3 +249,14 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
   timeOfDay: 'day',
   dayRule: 'none',
 };
+
+/** « Pétard à mèche »: who carries the firecracker and how much fuse is left (server/firecracker.ts). */
+export interface ServerFirecracker {
+  carrierId: string | null;
+  fuse: number;
+  /** Seconds before the next one is lit (while nobody carries one) */
+  relight: number;
+  /** The previous carrier, who cannot get it straight back */
+  lastCarrierId: string | null;
+  noReturn: number;
+}

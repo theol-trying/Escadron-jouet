@@ -1,3 +1,4 @@
+import { firecrackerState } from './firecracker';
 import type { Server, Socket } from 'socket.io';
 import { scoreRow, type ScoreRow, type ScoresUpdate } from '../shared/scores';
 import { MAPS } from '../shared/maps/index';
@@ -1127,6 +1128,9 @@ export class RoomManager {
       partial.mode === 'survival' ||
       partial.mode === 'contagion' ||
       partial.mode === 'sock_steal' ||
+      partial.mode === 'armed_race' ||
+      partial.mode === 'toy_escalation' ||
+      partial.mode === 'firecracker_tag' ||
       // The guided first flight only in a private room (never the shared quick-play room)
       (partial.mode === 'tutorial' && room.settings.isPrivate)
     ) {
@@ -1304,6 +1308,7 @@ export class RoomManager {
     removeEnemies(room);
     restoreHomePlanes(room);
     room.socks = null;
+    room.firecracker = null;
     room.phase = 'lobby';
     room.projectiles.length = 0;
     room.secondaryProjectiles.length = 0;
@@ -1483,6 +1488,7 @@ export class RoomManager {
       finalBlow: room.phase === 'round_end' ? (room.finalBlow ?? null) : null,
       evening: eveningBoard(room),
       socks: room.settings.mode === 'sock_steal' && room.phase !== 'lobby' ? (room.socks ?? null) : null,
+      firecracker: room.settings.mode === 'firecracker_tag' && room.phase !== 'lobby' ? firecrackerState(room) : null,
       ...publicRoomState(room, Date.now()),
     };
   }

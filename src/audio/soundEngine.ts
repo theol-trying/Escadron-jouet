@@ -708,6 +708,11 @@ class SoundEngine {
     this.blip('square', urgent ? 2100 : 1600, urgent ? 2100 : 1600, 0.05, 0.05);
   }
 
+  /** « Pétard à mèche »: the fuse sizzling (louder and sharper close to the end) */
+  public playFuseTick(urgency: number): void {
+    this.noiseBurst('highpass', 2600 + urgency * 2400, 4200 + urgency * 3000, 0.05 + urgency * 0.07, 0.06);
+  }
+
   /** « Départ en catapulte »: the rubber band snapping */
   public playBoing(): void {
     this.blip('sine', 110, 520, 0.16, 0.22);

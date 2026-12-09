@@ -60,6 +60,8 @@ import { MatchExtrasRenderer } from './m3Visuals';
 import { buildDeskScene } from './maps/buildDeskScene';
 import type { MapSceneHandles } from './maps/types';
 import { ObjectiveRenderer } from './objectives3d';
+import { FirecrackerMarker } from './firecracker3d';
+import type { FirecrackerRoomState } from '../../shared/firecracker';
 import { ObjectiveTracker } from './objectiveTracker';
 import { ParticleAndProjectilePool } from './particlePool';
 import { buildToyPlane, type BuiltPlaneRig } from './planeBuilder';
@@ -219,6 +221,10 @@ export class ThreeGameEngine {
   // Active gameplay state
   private localPlayerId: string | null = null;
   private socks: SockRoomState | null = null;
+  /** « Pétard à mèche » */
+  private firecracker: FirecrackerRoomState | null = null;
+  private firecrackerMarker: FirecrackerMarker;
+  private fuseTickIn = 0;
   private localSim: PlaneSimState | null = null;
   private localCosmetics: PlayerCosmetics = {
     planeId: 'plastic_jet',
@@ -460,6 +466,7 @@ export class ThreeGameEngine {
     this.trails = new WingTrails(this.scene);
     this.debris = new DebrisField(this.scene);
     this.objectives3d = new ObjectiveRenderer(this.scene);
+    this.firecrackerMarker = new FirecrackerMarker(this.scene);
     this.objectiveTracker = new ObjectiveTracker(this.objectives3d);
     this.extrasRenderer = new MatchExtrasRenderer(this.scene);
     this.titleTour = new TitleTour(this.scene);
@@ -749,6 +756,31 @@ export class ThreeGameEngine {
   /** « Vole la chaussette »: where the socks are (from the room state). */
   public setSocks(socks: SockRoomState | null): void {
     this.socks = socks;
+  }
+
+  /** « Pétard à mèche »: who carries the firecracker (from the room state). */
+  public setFirecracker(state: FirecrackerRoomState | null): void {
+    this.firecracker = state;
+  }
+
+  /** « Pétard à mèche »: the firecracker on top of its carrier; our own fuse sizzles. */
+  private updateFirecracker(dt: number): void {
+    const f = this.firecracker;
+    const pv = f?.carrierId && this.mode === 'playing' ? this.planeVisuals.get(f.carrierId) : undefined;
+    if (!f || !pv || !pv.rig.root.visible || f.blowsAtTimer == null) {
+      this.firecrackerMarker.update(null, 0, this.elapsedTime);
+      return;
+    }
+    const left = Math.max(0, (this.latestSnapshot?.roundTimer ?? 0) - f.blowsAtTimer);
+    const urgency = 1 - Math.min(1, left / 20);
+    this.firecrackerMarker.update(pv.rig.root.position, urgency, this.elapsedTime);
+    if (f.carrierId === this.localPlayerId) {
+      this.fuseTickIn -= dt;
+      if (this.fuseTickIn <= 0) {
+        soundEngine.playFuseTick(urgency);
+        this.fuseTickIn = 0.45 - urgency * 0.33;
+      }
+    }
   }
 
   /** Game mode of the room (objective modes show rings / the king zone). */
@@ -2120,6 +2152,8 @@ export class ThreeGameEngine {
     const height = this.container.clientHeight || 1;
 
     // Objective modes: markers, HUD figures and a screen pointer toward the next ring / the zone
+    // (after the planes are placed: the firecracker sits right on top of its carrier)
+    this.updateFirecracker(dt);
     const objectiveFrame = this.objectiveTracker.update({
       snapshot: this.latestSnapshot,
       gameMode: this.gameMode,
@@ -2325,6 +2359,7 @@ export class ThreeGameEngine {
     this.debris.dispose();
     this.podium?.dispose();
     this.objectives3d.dispose();
+    this.firecrackerMarker.dispose();
     this.raceGhost.dispose();
     this.cat.dispose();
     this.roomEventFx.dispose();

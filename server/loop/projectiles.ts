@@ -7,6 +7,7 @@ import type { RewindFrame, ServerPlayer, ServerRoom } from '../types';
 import type { LoopCallbacks } from './callbacks';
 import { applyCombatDamage, damageDestructible } from './damage';
 import { isGhost } from './planePower';
+import { carriesFirecracker, passFirecrackerByPellet } from '../firecracker';
 import { segmentHitsCollider, segmentIntersectsSphere } from './geometry';
 import { colliderGone, getMoverColliders } from '../../shared/maps/movers';
 import { getEventColliders } from '../../shared/roomEvents';
@@ -120,10 +121,13 @@ export function stepProjectiles(
       owner && !owner.isBot ? getRewindSnapshot(room, computeLagCompensationMs(owner.ping)) : null;
 
     let hitPlayer: ServerPlayer | null = null;
+    // « Pétard à mèche »: the carrier's pellets pass the firecracker on (they hurt nobody)
+    const passing = carriesFirecracker(room, proj.ownerId);
     for (const target of allPlayers) {
       // « Mousse fantôme »: the pellets fly through the glider
       if (!target.sim.alive || isGhost(target)) continue;
       if (
+        !(passing && target.id !== proj.ownerId && !target.enemyKind) &&
         !canDamageTarget(
           room.settings.mode,
           room.settings.friendlyFire,
@@ -150,7 +154,10 @@ export function stepProjectiles(
       }
     }
 
-    if (hitPlayer) {
+    if (hitPlayer && passing) {
+      passFirecrackerByPellet(room, proj.ownerId, hitPlayer, callbacks);
+      room.projectiles.splice(i, 1);
+    } else if (hitPlayer) {
       applyCombatDamage(
         room,
         hitPlayer,

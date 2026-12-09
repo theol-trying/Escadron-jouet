@@ -1,5 +1,5 @@
 import type { MapDefinition } from '../../shared/maps/types';
-import { KING_TARGET, RACE_LAPS, RING_RADIUS, getKingZone, getRaceCourse, getZoneControl } from '../../shared/objectives';
+import { KING_TARGET, RING_RADIUS, getKingZone, getRaceCourse, getZoneControl, isRaceMode, raceLaps } from '../../shared/objectives';
 import type { ServerPlayer, ServerRoom } from '../types';
 import { emitScores, type LoopCallbacks } from './callbacks';
 
@@ -12,9 +12,9 @@ export function scoreObjectives(
   roundElapsed: number,
   callbacks: LoopCallbacks
 ): void {
-  if (room.settings.mode === 'ring_race') {
+  if (isRaceMode(room.settings.mode)) {
     const course = getRaceCourse(map);
-    const total = course.length * RACE_LAPS;
+    const total = course.length * raceLaps(room.settings.mode);
     for (const p of allPlayers) {
       if (!p.sim.alive || p.finishTime !== null) continue;
       const ring = course[p.objective % course.length];

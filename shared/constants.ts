@@ -42,8 +42,9 @@ export const PLANE_SPEED_SCALE = 0.72;
  * 28 = « Doublé / triplé » bonus (BonusKind 'multi').
  * 29 = six more « règles du jour » (moon, mini, infinite_turbo, random_plane, fans_max, magnets).
  * 30 = items glitter_decoy and boomerang.
+ * 31 = modes armed_race, toy_escalation and firecracker_tag (room state firecracker, kill feed bonus kinds).
  */
-export const PROTOCOL_VERSION = 30;
+export const PROTOCOL_VERSION = 31;
 
 export const REMOTE_INTERP_DELAY_MS = 95;
 export const MAX_LAG_COMPENSATION_MS = 250;

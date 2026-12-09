@@ -51,7 +51,7 @@ export function LobbyView({
   const isHost = Boolean(localPlayer?.isHost);
   const isTeams = isTeamMode(room.settings.mode);
   // Objective modes respawn without limit: the lives setting does not apply
-  const isObjective = respawnsFreely(room.settings.mode);
+  const isObjective = respawnsFreely(room.settings.mode) || room.settings.mode === 'firecracker_tag';
 
   const [inviteState, setInviteState] = useState<'idle' | 'copied' | 'failed'>('idle');
 
@@ -344,6 +344,9 @@ export function LobbyView({
                   <option value="last_plane_ffa">{FR.lobby.modeFfa}</option>
                   <option value="last_plane_teams">{FR.lobby.modeTeams}</option>
                   <option value="ring_race">{FR.lobby.modeRace}</option>
+                  <option value="armed_race">{FR.lobby.modeArmedRace}</option>
+                  <option value="toy_escalation">{FR.lobby.modeEscalation}</option>
+                  <option value="firecracker_tag">{FR.lobby.modeFirecracker}</option>
                   <option value="king_of_sky">{FR.lobby.modeKing}</option>
                   <option value="survival">{FR.lobby.modeSurvival}</option>
                   <option value="contagion">{FR.lobby.modeContagion}</option>

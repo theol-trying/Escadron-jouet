@@ -2,6 +2,7 @@ import type { ActiveDayRule, DayRuleId } from './dayRules';
 import type { ScoresUpdate } from './scores';
 import type { MatchBonus } from './bounties';
 import type { SockRoomState } from './sockSteal';
+import type { FirecrackerRoomState } from './firecracker';
 import type { PlanePowerId } from './planePowers';
 import type { WireSnapshot } from './snapshotCodec';
 import type { UpgradeId } from './survivalUpgrades';
@@ -70,7 +71,13 @@ export type GameModeId =
   /** « Contagion »: the pilots shot down come back as flies (shared/contagion.ts) */
   | 'contagion'
   /** « Vole la chaussette »: capture the other team's sock (shared/sockSteal.ts) */
-  | 'sock_steal';
+  | 'sock_steal'
+  /** « Course armée »: the ring race in 3 laps, with guns, items and powers */
+  | 'armed_race'
+  /** « Escalade des jouets »: each kill moves you to the next plane of the ladder (shared/escalation.ts) */
+  | 'toy_escalation'
+  /** « Pétard à mèche »: pass the lit firecracker on before it blows up (shared/firecracker.ts) */
+  | 'firecracker_tag';
 
 export type MapId = 'desk' | 'kitchen' | 'garden' | 'attic' | 'bedroom' | 'bathroom' | 'garage' | 'living_room';
 
@@ -185,6 +192,8 @@ export interface RoomState {
   dayRule?: ActiveDayRule | null;
   /** « Vole la chaussette »: both socks and the captures (null in the other modes) */
   socks?: SockRoomState | null;
+  /** « Pétard à mèche »: who carries it and when it blows (null in the other modes) */
+  firecracker?: FirecrackerRoomState | null;
 }
 
 /** The vote for the next room of the public room. */
@@ -396,7 +405,7 @@ export interface KillFeedEntry {
   sockTeam?: 'red' | 'blue';
   /** « Contagion »: a pilot stung down by a fly (it comes back as a fly) */
   infection?: boolean;
-  bonusKind?: 'streak' | 'shutdown' | 'multi';
+  bonusKind?: 'streak' | 'shutdown' | 'multi' | 'ladder' | 'firecracker' | 'firecracker_lit';
   /** Kills in a row (streak) or length of the streak ended (shutdown) */
   bonusCount?: number;
   powerUpId?: PowerUpId;

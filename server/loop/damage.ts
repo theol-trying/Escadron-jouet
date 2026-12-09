@@ -8,6 +8,7 @@ import { round2 } from './geometry';
 import { isGhost } from './planePower';
 import { awardKillBonuses, noteDamage } from './bounties';
 import { onContagionDeath } from './infection';
+import { onEscalationKill } from '../escalation';
 import type { PlanePowerId } from '../../shared/planePowers';
 
 /** Damage to props and planes: hits, kills, crashes, kill feed. */
@@ -124,6 +125,7 @@ export function applyCombatDamage(
       timestamp: now,
     });
     awardKillBonuses(room, killer, target, now, callbacks);
+    onEscalationKill(room, killer, target, callbacks);
     emitScores(room, callbacks);
   }
 }
@@ -177,6 +179,7 @@ export function handlePlaneCrashDamage(
       timestamp: now,
     });
     awardKillBonuses(room, recentAttacker && recentAttacker.id !== player.id ? recentAttacker : null, player, now, callbacks);
+    onEscalationKill(room, recentAttacker && recentAttacker.id !== player.id ? recentAttacker : null, player, callbacks);
     emitScores(room, callbacks);
   }
 }

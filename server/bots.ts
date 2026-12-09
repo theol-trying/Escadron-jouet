@@ -10,12 +10,12 @@ import type { VacuumState } from '../shared/powerups';
 import { FLUSH_CENTER, FLUSH_RADIUS, getEventColliders, getRoomEvent } from '../shared/roomEvents';
 import type { MapCollider, MapDefinition } from '../shared/maps/types';
 import { PLANE_ARCHETYPES, PAINT_ORDER, PLANE_ORDER, STICKER_ORDER } from '../shared/planes';
-import { RING_RADIUS, getKingZone, getRaceCourse, getSockBases } from '../shared/objectives';
+import { RING_RADIUS, getKingZone, getRaceCourse, getSockBases, isRaceMode } from '../shared/objectives';
 import { isSockTeam, otherTeam, type SockRoomState } from '../shared/sockSteal';
 import { canDamageTarget } from '../shared/rules';
 import { planePower, powersAllowed } from '../shared/planePowers';
 import type { BotDifficulty, PlayerCosmetics, PlayerInputState, RoomSettings } from '../shared/types';
-import type { BotPersonality, ServerPlayer } from './types';
+import type { BotPersonality, ServerFirecracker, ServerPlayer } from './types';
 
 /**
  * Skill levels chosen by the host. "normal" is the original behaviour.
@@ -140,7 +140,9 @@ export function computeBotInput(
   /** « Vole la chaussette »: where the socks are */
   socks: SockRoomState | null = null,
   /** A rubber missile or a spinning top homing on this bot: how far (null when none) */
-  threatDist: number | null = null
+  threatDist: number | null = null,
+  /** « Pétard à mèche »: who carries the firecracker */
+  firecracker: ServerFirecracker | null = null
 ): PlayerInputState {
   // A fly: the « Survie » enemy, or a pilot turned into a fly in « Contagion »: it rams and stings
   const isFly = bot.enemyKind === 'fly' || bot.cosmetics.planeId === 'fly';
@@ -259,7 +261,7 @@ export function computeBotInput(
   // Race: distance to the next ring when the bot is heading at it (obstacle probes beyond it are ignored)
   let ringAheadDist = Infinity;
   let throttleOverride: number | null = null;
-  if (settings.mode === 'ring_race') {
+  if (isRaceMode(settings.mode)) {
     const course = getRaceCourse(map);
     const ring = course[bot.objective % course.length];
     const ox = sim.x - ring.x;
@@ -347,6 +349,48 @@ export function computeBotInput(
       if (!carrying && !chase) {
         const d = Math.hypot(goal.x - sim.x, goal.y - sim.y, goal.z - sim.z);
         wantsBoost = sim.boost > 40 && d > 140;
+      }
+    }
+  }
+
+  // « Pétard à mèche »: the carrier rams (or shoots at) the nearest pilot it may pass it to; the
+  // others keep away from it
+  if (settings.mode === 'firecracker_tag' && firecracker?.carrierId && !bot.enemyKind) {
+    if (firecracker.carrierId === bot.id) {
+      let best: ServerPlayer | null = null;
+      let bestD = Infinity;
+      for (const other of allPlayers) {
+        if (other === bot || !other.sim.alive || other.sim.lives <= 0 || other.enemyKind) continue;
+        if (other.id === firecracker.lastCarrierId && firecracker.noReturn > 0) continue;
+        const d = Math.hypot(other.sim.x - sim.x, other.sim.y - sim.y, other.sim.z - sim.z);
+        if (d < bestD) {
+          bestD = d;
+          best = other;
+        }
+      }
+      if (best) {
+        nearestEnemy = best;
+        enemyDist = bestD;
+        targetIsEnemy = true;
+        targetX = best.sim.x;
+        targetY = best.sim.y;
+        targetZ = best.sim.z;
+        wantsBoost = sim.boost > 20 && bestD > 50;
+      }
+    } else {
+      const carrier = allPlayers.find((p) => p.id === firecracker.carrierId && p.sim.alive);
+      if (carrier) {
+        const dx = sim.x - carrier.sim.x;
+        const dy = sim.y - carrier.sim.y;
+        const dz = sim.z - carrier.sim.z;
+        const d = Math.hypot(dx, dy, dz) || 1;
+        if (d < 170) {
+          targetIsEnemy = false;
+          targetX = sim.x + (dx / d) * 140;
+          targetY = sim.y + (dy / d) * 40;
+          targetZ = sim.z + (dz / d) * 140;
+          wantsBoost = d < 90 && sim.boost > 15;
+        }
       }
     }
   }

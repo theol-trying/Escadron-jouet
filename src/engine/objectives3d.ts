@@ -1,7 +1,7 @@
 import { zoneColor } from '../settings/accessibility';
 import * as THREE from 'three';
 import type { MapDefinition } from '../../shared/maps/types';
-import { KING_ZONE_RADIUS, RING_RADIUS, getRaceCourse, type KingZone } from '../../shared/objectives';
+import { KING_ZONE_RADIUS, RING_RADIUS, getRaceCourse, isRaceMode, type KingZone } from '../../shared/objectives';
 import type { GameModeId } from '../../shared/types';
 import type { SockRoomState } from '../../shared/sockSteal';
 import { SockRenderer } from './sockVisuals';
@@ -63,7 +63,7 @@ export class ObjectiveRenderer {
     this.mode = mode;
     this.clearMarkers();
 
-    if (mode === 'ring_race') {
+    if (isRaceMode(mode)) {
       for (const r of getRaceCourse(map)) {
         const mesh = new THREE.Mesh(this.ringGeo, this.ringMats.rest);
         mesh.position.set(r.x, r.y, r.z);
