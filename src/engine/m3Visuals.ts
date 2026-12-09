@@ -36,6 +36,8 @@ interface SecondaryProjVisual {
   firecrackerBody: THREE.Mesh;
   glueMineBody: THREE.Mesh;
   heavyBombBody: THREE.Mesh;
+  dartBody: THREE.Mesh;
+  topBody: THREE.Group;
 }
 
 /** Effects the special items and pickups draw with (shared with the rest of the match). */
@@ -143,6 +145,20 @@ export class MatchExtrasRenderer {
     const mineMat = createCelMaterial(0xeab308);
     const bombMat = createCelMaterial(0x374151);
     const finMat = createCelMaterial(0xdc2626);
+    // Darts: a thin teal shaft, a silver point, white feathers
+    const dartGeo = new THREE.CylinderGeometry(0.32, 0.32, 4.2, 6).rotateX(Math.PI / 2);
+    const dartTipGeo = new THREE.ConeGeometry(0.42, 1.4, 6).rotateX(Math.PI / 2).translate(0, 0, 2.8);
+    const featherGeo = new THREE.BoxGeometry(0.06, 1.1, 1.3).translate(0, 0.45, -1.7);
+    const dartMat = createCelMaterial(0x14b8a6);
+    const dartTipMat = createCelMaterial(0xe2e8f0);
+    const featherMat = createCelMaterial(0xffffff);
+    // Spinning top: indigo body pointing down, a yellow rim, a little handle
+    const topBodyGeo = new THREE.ConeGeometry(3.6, 4.4, 16).rotateX(Math.PI).translate(0, -1.6, 0);
+    const topRimGeo = new THREE.CylinderGeometry(3.9, 3.9, 1.1, 18).translate(0, 0.9, 0);
+    const topHandleGeo = new THREE.CylinderGeometry(0.55, 0.55, 2.6, 8).translate(0, 2.6, 0);
+    const topMat = createCelMaterial(0x6366f1);
+    const topRimMat = createCelMaterial(0xfde68a);
+    this.disposables.push(dartGeo, dartTipGeo, featherGeo, dartMat, dartTipMat, featherMat, topBodyGeo, topRimGeo, topHandleGeo, topMat, topRimMat);
 
     this.disposables.push(
       missileGeo,
@@ -181,7 +197,22 @@ export class MatchExtrasRenderer {
         heavyBombBody.add(fin);
       }
 
-      group.add(missileBody, waterSphere, firecrackerBody, glueMineBody, heavyBombBody);
+      const dartBody = new THREE.Mesh(dartGeo, dartMat);
+      dartBody.add(new THREE.Mesh(dartTipGeo, dartTipMat));
+      for (const rot of [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]) {
+        const f = new THREE.Mesh(featherGeo, featherMat);
+        f.rotation.z = rot;
+        dartBody.add(f);
+      }
+      addCartoonOutline(dartBody, 1.25, undefined, 'toy');
+      const topBody = new THREE.Group();
+      const topCone = new THREE.Mesh(topBodyGeo, topMat);
+      addCartoonOutline(topCone, 1.08, undefined, 'toy');
+      const topRim = new THREE.Mesh(topRimGeo, topRimMat);
+      addCartoonOutline(topRim, 1.08, undefined, 'toy');
+      topBody.add(topCone, topRim, new THREE.Mesh(topHandleGeo, topMat));
+
+      group.add(missileBody, waterSphere, firecrackerBody, glueMineBody, heavyBombBody, dartBody, topBody);
       scene.add(group);
       this.secProjs.push({
         group,
@@ -190,6 +221,8 @@ export class MatchExtrasRenderer {
         firecrackerBody,
         glueMineBody,
         heavyBombBody,
+        dartBody,
+        topBody,
       });
     }
 
@@ -360,6 +393,12 @@ export class MatchExtrasRenderer {
       slot.firecrackerBody.visible = sp.kind === 'firecracker';
       slot.glueMineBody.visible = sp.kind === 'glue_mine';
       slot.heavyBombBody.visible = sp.kind === 'heavy_bomb';
+      slot.dartBody.visible = sp.kind === 'dart';
+      slot.topBody.visible = sp.kind === 'spinning_top';
+      if (sp.kind === 'spinning_top') {
+        // The top stays upright and spins, wobbling a little
+        slot.group.rotation.set(Math.sin(elapsedTime * 5 + i) * 0.18, elapsedTime * 16, Math.cos(elapsedTime * 5 + i) * 0.18);
+      }
       slot.waterSphere.scale.set(1, 1, 1);
       slot.glueMineBody.scale.setScalar(1);
       if (sp.kind === 'glue_mine') {
@@ -404,6 +443,7 @@ export class MatchExtrasRenderer {
     const tz = pos.z - sp.vz * inv * back;
     const flicker = 0.7 + 0.3 * Math.sin(performance.now() * 0.05 + sp.id);
     if (sp.kind === 'rubber_missile') fx.glow.add(tx, ty, tz, 3.2 * flicker, 0xff9a3c, 0.9);
+    else if (sp.kind === 'spinning_top') fx.glow.add(pos.x, pos.y, pos.z, 6 * flicker, 0xa5b4fc, 0.45);
     else if (sp.kind === 'firecracker') {
       fx.glow.add(tx, ty, tz, 2.6 * flicker, 0xfff1b0, 1);
       fx.glow.add(tx, ty, tz, 4.5 * flicker, 0xff7a1a, 0.5);
@@ -422,6 +462,15 @@ export class MatchExtrasRenderer {
       } else if (sp.kind === 'water_bomb') {
         fx.pool.spawnBurst(pos.x, pos.y - 2, pos.z, 1, [0x7dd3fc, 0xe0f2fe], 6, 0.6, 90, 0.5);
         wait += 0.07 / rate;
+      } else if (sp.kind === 'dart') {
+        // A faint streak behind the dart
+        fx.pool.spawnBurst(pos.x, pos.y, pos.z, 1, [0x5eead4, 0xffffff], 4, 0.25, 0, 0.18);
+        wait += 0.025 / rate;
+      } else if (sp.kind === 'spinning_top') {
+        // Sparks thrown off the rim as it spins
+        const a = performance.now() * 0.02 + sp.id;
+        fx.pool.spawnBurst(pos.x + Math.cos(a) * 4, pos.y + 1, pos.z + Math.sin(a) * 4, 1, [0xfde68a, 0xa5b4fc, 0xffffff], 18, 0.4, 20, 0.25);
+        wait += 0.05 / rate;
       } else if (sp.kind === 'heavy_bomb') {
         // A thin trail of smoke behind the falling bomb
         fx.smoke.puff(pos.x, pos.y, pos.z, 0.1, 1.6, 0.5);
@@ -463,6 +512,15 @@ export class MatchExtrasRenderer {
       fx.pool.spawnBurst(x, y, z, n(12, 18), [0xf97316, 0xfde047, 0x374151], 85, 1.4, 40, 0.5);
       fx.smoke.puff(x, y, z, 0.5, 9, 1.3);
       soundEngine.playPopExplosion(pos);
+      soundEngine.playPopExplosion(pos);
+    } else if (sp.kind === 'dart') {
+      fx.glow.flash(x, y, z, 6, 0x99f6e4, 0.15, 0.8);
+      fx.pool.spawnBurst(x, y, z, n(4, 6), [0x14b8a6, 0xffffff, 0xe2e8f0], 35, 0.9, 30, 0.3);
+    } else if (sp.kind === 'spinning_top') {
+      fx.glow.flash(x, y, z, 16, 0xa5b4fc, 0.3, 0.9);
+      fx.glow.shockwave(x, y, z, 16, 0xfde68a, 0.4);
+      fx.pool.spawnBurst(x, y, z, n(8, 12), [0x6366f1, 0xfde68a, 0xffffff], 60, 1.2, 30, 0.45);
+      fx.confetti.burst(x, y, z, n(6, 18), [0x6366f1, 0xfde68a, 0xa5b4fc], 50);
       soundEngine.playPopExplosion(pos);
     } else if (sp.kind === 'glue_mine') {
       fx.glow.flash(x, y, z, 9, 0xfde047, 0.25, 0.7);

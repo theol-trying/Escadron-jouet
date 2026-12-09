@@ -1,5 +1,6 @@
 import type { PlaneId, PowerUpId } from '../../shared/types';
 import type { PlanePowerId } from '../../shared/planePowers';
+import type { BonusKind } from '../../shared/bounties';
 import type { MapDefinition } from '../../shared/maps/types';
 import { RoomSoundscape } from './roomSoundscape';
 import { EARSHOT, spatialModel } from './spatialMix';
@@ -702,6 +703,12 @@ class SoundEngine {
     }
   }
 
+  /** A bonus earned (streak, end of a streak, assist, rescue): a bright little chime. */
+  public playBonus(kind: BonusKind): void {
+    const notes = kind === 'streak' ? [659, 784, 988, 1319] : kind === 'shutdown' ? [523, 659, 784, 1047] : [784, 1047];
+    notes.forEach((f, i) => this.blip('triangle', f, f, 0.09, 0.16, undefined, i * 0.07));
+  }
+
   public playVictoryFanfare(): void {
     this.unlock();
     [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
@@ -740,6 +747,14 @@ class SoundEngine {
     } else if (powerUpId === 'bubble_shield') {
       // Bubble inflating
       this.blip('sine', 220, 660, 0.15, 0.3, pos);
+    } else if (powerUpId === 'dart') {
+      // Thwip!
+      this.noiseBurst('highpass', 5200, 2400, 0.12, 0.07, pos, 1.6);
+      this.blip('square', 1250, 820, 0.07, 0.06, pos);
+    } else if (powerUpId === 'spinning_top') {
+      // The top is pulled and whirrs off
+      this.blip('triangle', 260, 1100, 0.15, 0.45, pos);
+      this.noiseBurst('bandpass', 900, 2600, 0.08, 0.4, pos, 3);
     } else if (powerUpId === 'repair_tape') {
       this.playRepair();
     } else {

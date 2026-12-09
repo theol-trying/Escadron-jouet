@@ -532,6 +532,14 @@ export const FR = {
     hangar: 'Pouvoir',
   },
 
+  // Bonuses earned by the pilot (shared/bounties.ts), shown for a moment in the middle of the screen
+  bonus: {
+    streak: (n: number, pts: number) => `🔥 Série de ${n} ! +${pts} et un peu de coque`,
+    shutdown: (name: string, n: number, pts: number) => `🛑 Fin de la série de ${name} (${n}) ! +${pts}`,
+    assist: (name: string, pts: number) => `🤝 Aide sur ${name} +${pts}`,
+    rescue: (name: string, pts: number) => `🛟 Sauvetage de ${name} ! +${pts}`,
+  },
+
   dayRules: {
     name: {
       none: 'Normale',
@@ -671,6 +679,7 @@ export const FR = {
     colPilot: 'Pilote',
     colTeam: 'Équipe',
     colKills: 'Éliminations',
+    colAssists: 'Aides',
     colDeaths: 'Chutes',
     colLives: 'Vies',
     colRounds: 'Manches',
@@ -678,6 +687,8 @@ export const FR = {
     killGun: 'a abattu',
     killSecondary: 'a éliminé avec',
     killCrash: 's’est écrasé',
+    bonusStreak: (n: number) => `🔥 série de ${n} !`,
+    bonusShutdown: 'met fin à la série de',
     killOob: 'est sorti de la zone',
     killVacuum: 'a été aspiré par l’aspirateur',
     killHazard: 'a percuté',

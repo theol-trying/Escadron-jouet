@@ -160,6 +160,7 @@ export function MatchEndModal({
               <tr className="border-b border-slate-300 text-slate-500">
                 <th className="py-1.5">{FR.hud.colPilot}</th>
                 <th className="py-1.5 text-right">{FR.hud.colKills}</th>
+                <th className="py-1.5 text-right">{FR.hud.colAssists}</th>
                 <th className="py-1.5 text-right">{FR.hud.colDeaths}</th>
                 <th className="py-1.5 text-right">{FR.hud.colRounds}</th>
                 <th className="py-1.5 text-right">{FR.hud.colScore}</th>
@@ -175,6 +176,7 @@ export function MatchEndModal({
                 >
                   <td className="py-1.5 font-bold">{row.nickname}</td>
                   <td className="font-mono-num py-1.5 text-right">{row.kills}</td>
+                  <td className="font-mono-num py-1.5 text-right">{row.assists ?? 0}</td>
                   <td className="font-mono-num py-1.5 text-right">{row.deaths}</td>
                   <td className="font-mono-num py-1.5 text-right">{row.roundWins}</td>
                   <td className="font-mono-num py-1.5 text-right font-extrabold">{row.score}</td>

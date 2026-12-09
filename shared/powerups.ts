@@ -11,6 +11,9 @@ export interface PowerUpDefinition {
   kind: 'offensive' | 'defensive' | 'mobility' | 'utility';
 }
 
+/** Cruise speed of the « Toupie volante » (slow: it can be outrun with the turbo) */
+export const SPINNING_TOP_SPEED = 120;
+
 export const POWERUP_ORDER: PowerUpId[] = [
   'rubber_missile',
   'water_bomb',
@@ -20,6 +23,8 @@ export const POWERUP_ORDER: PowerUpId[] = [
   'bubble_shield',
   'repair_tape',
   'magnet',
+  'dart',
+  'spinning_top',
 ];
 
 export const POWERUPS: Record<PowerUpId, PowerUpDefinition> = {
@@ -94,6 +99,24 @@ export const POWERUPS: Record<PowerUpId, PowerUpDefinition> = {
     colorHex: '#EC4899',
     accentHex: '#CBD5E1',
     kind: 'utility',
+  },
+  dart: {
+    id: 'dart',
+    nameFr: 'Fléchettes',
+    shortDescFr: 'Fléchette très rapide, tout droit (x3)',
+    uses: 3,
+    colorHex: '#14B8A6',
+    accentHex: '#CCFBF1',
+    kind: 'offensive',
+  },
+  spinning_top: {
+    id: 'spinning_top',
+    nameFr: 'Toupie volante',
+    shortDescFr: 'Toupie lente qui poursuit l’ennemi le plus proche',
+    uses: 1,
+    colorHex: '#6366F1',
+    accentHex: '#FDE68A',
+    kind: 'offensive',
   },
 };
 

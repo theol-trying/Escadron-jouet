@@ -9,8 +9,10 @@ import { KING_CONTESTED_RATE, getKingZone, getRaceCourse } from '../shared/objec
 import { ITEM_RAIN_MAX, MISSILES_REFILL_SECONDS, MISSILES_START } from '../shared/dayRules';
 import { initRoundEntities, spawnPlayerAtIndex, stepRoomTick, type LoopCallbacks } from './gameLoop';
 import { stepItemRain } from './loop/powerUps';
+import { SPINNING_TOP_SPEED } from '../shared/powerups';
 import { segmentHitsCollider } from './loop/geometry';
-import { applyCombatDamage } from './loop/damage';
+import { applyCombatDamage, handlePlaneCrashDamage } from './loop/damage';
+import { ASSIST_POINTS, RESCUE_POINTS, SHUTDOWN_POINTS, streakBonus, type MatchBonus } from '../shared/bounties';
 import { ROUND_END_WITH_REPLAY } from './loop/round';
 import { getMoverColliders } from '../shared/maps/movers';
 import { DEFAULT_ROOM_SETTINGS, type ServerPlayer, type ServerRoom } from './types';
@@ -693,4 +695,92 @@ test('plane powers: each hangar plane has one, used once then on cooldown, with 
   racer.inputQueue.push(makeInput(1, 1 / 30, { usePower: true }));
   stepRoomTick(r5, 1 / 30, cb);
   assert.equal(racer.powerCooldown ?? 0, 0);
+});
+
+test('new items: three fast straight darts, a slow spinning top that chases the nearest enemy', () => {
+  const cb = makeCallbacks();
+  const a = makePlayer('a');
+  const b = makePlayer('b', { sim: { ...makePlayer('b').sim, x: 60, z: -160 } });
+  const room = makeRoom([a, b]);
+  b.sim.invulnTimer = 0;
+
+  // Darts: 3 uses, very fast, straight ahead
+  a.sim.secondaryPowerUp = 'dart';
+  a.sim.secondaryUses = 3;
+  a.inputQueue.push(makeInput(1, 1 / 30, { useSecondary: true }));
+  stepRoomTick(room, 1 / 30, cb);
+  const dart = room.secondaryProjectiles.find((s) => s.kind === 'dart');
+  assert.ok(dart, 'a dart is thrown');
+  assert.ok(Math.hypot(dart.vx, dart.vy, dart.vz) > 500);
+  assert.equal(a.sim.secondaryUses, 2);
+
+  // Spinning top: slow, and it turns toward the enemy off to the side
+  room.secondaryProjectiles.length = 0;
+  a.sim.secondaryPowerUp = 'spinning_top';
+  a.sim.secondaryUses = 1;
+  a.sim.secondaryCooldown = 0;
+  a.inputQueue.push(makeInput(2, 1 / 30, { useSecondary: true }));
+  stepRoomTick(room, 1 / 30, cb);
+  const top = room.secondaryProjectiles.find((s) => s.kind === 'spinning_top');
+  assert.ok(top, 'the top is launched');
+  assert.equal(a.sim.secondaryPowerUp, null);
+  for (let i = 0; i < 20; i++) stepRoomTick(room, 1 / 30, cb);
+  assert.ok(Math.abs(Math.hypot(top.vx, top.vy, top.vz) - SPINNING_TOP_SPEED) < 1, 'constant slow speed');
+  assert.ok(top.vx > 10, 'it veers toward the enemy');
+});
+
+test('bonuses: streaks with a little repair, end of a streak, assists, rescue of a teammate', () => {
+  assert.deepEqual(
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 12].map((n) => streakBonus(n)?.points ?? 0),
+    [0, 0, 50, 0, 100, 0, 0, 150, 0, 150]
+  );
+  const feed: KillFeedEntry[] = [];
+  const bonuses: MatchBonus[] = [];
+  const cb: LoopCallbacks = { ...makeCallbacks(feed), emitBonus: (_r, b) => bonuses.push(b) };
+  const ace = makePlayer('ace');
+  const helper = makePlayer('helper');
+  const victims = [1, 2, 3].map((i) => makePlayer(`v${i}`, { sim: { ...makePlayer(`v${i}`).sim, x: 50 * i } }));
+  const room = makeRoom([ace, helper, ...victims]);
+  for (const p of room.players.values()) p.sim.invulnTimer = 0;
+
+  // The helper hits the first victim, the ace finishes it: an assist for the helper
+  applyCombatDamage(room, victims[0], helper, 20, 0, 0, 0, 'gun', undefined, cb);
+  applyCombatDamage(room, victims[0], ace, 500, 0, 0, 0, 'gun', undefined, cb);
+  assert.equal(helper.assists, 1);
+  assert.equal(helper.score, ASSIST_POINTS);
+  assert.ok(bonuses.some((b) => b.playerId === 'helper' && b.kind === 'assist' && b.name === 'v1'));
+  assert.equal(ace.score, 100, 'no assist for the killer itself');
+
+  // Three in a row: the streak bonus, points and a little hull back
+  ace.sim.hp = 50;
+  applyCombatDamage(room, victims[1], ace, 500, 0, 0, 0, 'gun', undefined, cb);
+  applyCombatDamage(room, victims[2], ace, 500, 0, 0, 0, 'gun', undefined, cb);
+  assert.equal(ace.streak, 3);
+  assert.equal(ace.score, 300 + 50);
+  assert.equal(ace.sim.hp, 60);
+  assert.ok(feed.some((e) => e.reason === 'bonus' && e.bonusKind === 'streak' && e.bonusCount === 3 && e.killerName === 'ace'));
+
+  // The helper shoots the ace down: end of a streak of 3
+  const before = helper.score;
+  applyCombatDamage(room, ace, helper, 999, 0, 0, 0, 'gun', undefined, cb);
+  assert.equal(ace.streak, 0);
+  assert.equal(helper.score, before + 100 + SHUTDOWN_POINTS);
+  assert.ok(feed.some((e) => e.reason === 'bonus' && e.bonusKind === 'shutdown' && e.victimName === 'ace' && e.bonusCount === 3));
+
+  // Teams: a blue plane hitting a red one is shot down by another red: a rescue
+  const red1 = makePlayer('red1', { team: 'red' });
+  const red2 = makePlayer('red2', { team: 'red' });
+  const blue = makePlayer('blue', { team: 'blue', sim: { ...makePlayer('blue').sim, x: 80 } });
+  const r2 = makeRoom([red1, red2, blue]);
+  r2.settings = { ...r2.settings, mode: 'last_plane_teams' };
+  for (const p of r2.players.values()) p.sim.invulnTimer = 0;
+  applyCombatDamage(r2, red1, blue, 10, 0, 0, 0, 'gun', undefined, cb);
+  applyCombatDamage(r2, blue, red2, 999, 0, 0, 0, 'gun', undefined, cb);
+  assert.equal(red2.score, 100 + RESCUE_POINTS);
+  assert.ok(bonuses.some((b) => b.playerId === 'red2' && b.kind === 'rescue' && b.name === 'red1'));
+
+  // Crashing ends a streak too (no killer, no bonus)
+  red2.streak = 4;
+  handlePlaneCrashDamage(r2, red2, 999, 'crash', cb);
+  assert.equal(red2.streak, 0);
 });

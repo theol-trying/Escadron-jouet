@@ -1,4 +1,5 @@
 import type { ActiveDayRule, DayRuleId } from './dayRules';
+import type { MatchBonus } from './bounties';
 import type { PlanePowerId } from './planePowers';
 import type { WireSnapshot } from './snapshotCodec';
 import type { UpgradeId } from './survivalUpgrades';
@@ -37,13 +38,17 @@ export type PowerUpId =
   | 'turbo_battery'
   | 'bubble_shield'
   | 'repair_tape'
-  | 'magnet';
+  | 'magnet'
+  | 'dart'
+  | 'spinning_top';
 
 export type SecondaryProjectileKind =
   | 'rubber_missile'
   | 'water_bomb'
   | 'firecracker'
   | 'glue_mine'
+  | 'dart'
+  | 'spinning_top'
   // The die-cast bomber's power (shared/planePowers.ts)
   | 'heavy_bomb';
 
@@ -122,6 +127,8 @@ export interface MatchScoreEntry {
   planeId: PlaneId;
   paintId: PaintId;
   kills: number;
+  /** Opponents hit just before someone else shot them down */
+  assists: number;
   deaths: number;
   /** Deaths by own fault: crash, out of bounds, hazard, vacuum */
   crashes: number;
@@ -370,7 +377,11 @@ export interface KillFeedEntry {
   killerTeam: TeamId;
   victimName: string;
   victimTeam: TeamId;
-  reason: 'gun' | 'crash' | 'oob' | 'secondary' | 'vacuum' | 'hazard';
+  /** bonus = a streak reached or ended (shared/bounties.ts), not a plane shot down */
+  reason: 'gun' | 'crash' | 'oob' | 'secondary' | 'vacuum' | 'hazard' | 'bonus';
+  bonusKind?: 'streak' | 'shutdown';
+  /** Kills in a row (streak) or length of the streak ended (shutdown) */
+  bonusCount?: number;
   powerUpId?: PowerUpId;
   /** Shot down by a plane's power (the bomber's heavy bomb) */
   powerId?: PlanePowerId;
@@ -483,6 +494,8 @@ export interface ServerToClientEvents {
   'game:snapshot': (snapshot: WireSnapshot) => void;
   'game:hit': (event: HitFeedbackEvent) => void;
   'game:killfeed': (entry: KillFeedEntry) => void;
+  /** A bonus earned by the pilot this socket belongs to (streak, assist, rescue…) */
+  'game:bonus': (bonus: MatchBonus) => void;
   'room:error': (message: string) => void;
   'net:probe': (ack: () => void) => void;
   'server:hello': (info: { protocol: number }) => void;

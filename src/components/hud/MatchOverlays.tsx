@@ -67,6 +67,7 @@ export function ScoreboardModal({ room, localPlayerId }: { room: RoomState; loca
               <th className="py-2">{FR.hud.colPilot}</th>
               {teams && <th className="py-2">{FR.hud.colTeam}</th>}
               <th className="py-2 text-right">{FR.hud.colKills}</th>
+              <th className="py-2 text-right">{FR.hud.colAssists}</th>
               <th className="py-2 text-right">{FR.hud.colDeaths}</th>
               <th className="py-2 text-right">{FR.hud.colLives}</th>
               <th className="py-2 text-right">{FR.hud.colRounds}</th>
@@ -88,6 +89,7 @@ export function ScoreboardModal({ room, localPlayerId }: { room: RoomState; loca
                   </td>
                 )}
                 <td className="font-mono-num py-2 text-right">{row.kills}</td>
+                <td className="font-mono-num py-2 text-right">{row.assists ?? 0}</td>
                 <td className="font-mono-num py-2 text-right">{row.deaths}</td>
                 <td className="font-mono-num py-2 text-right">{row.livesRemaining}</td>
                 <td className="font-mono-num py-2 text-right">{row.roundWins}</td>

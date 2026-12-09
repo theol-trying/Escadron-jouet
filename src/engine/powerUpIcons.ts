@@ -232,6 +232,54 @@ export function drawPowerUpIcon(ctx: CanvasRenderingContext2D, id: PowerUpId, si
       ctx.fillRect(62, 64, 9, 8);
       break;
     }
+    case 'dart': {
+      // A dart flying up-right: feathers, shaft, silver point
+      ctx.save();
+      ctx.translate(50, 50);
+      ctx.rotate(Math.PI / 4);
+      ctx.beginPath();
+      ctx.moveTo(-4, 14);
+      ctx.lineTo(-11, 30);
+      ctx.lineTo(0, 24);
+      ctx.lineTo(11, 30);
+      ctx.lineTo(4, 14);
+      ctx.closePath();
+      shape();
+      ctx.beginPath();
+      roundedRect(ctx, -4, -16, 8, 32, 3);
+      shape();
+      ctx.beginPath();
+      ctx.moveTo(-5, -16);
+      ctx.lineTo(0, -32);
+      ctx.lineTo(5, -16);
+      ctx.closePath();
+      shape('#CBD5E1');
+      ctx.restore();
+      break;
+    }
+    case 'spinning_top': {
+      // Handle, rim, body ending in a point, speed lines
+      ctx.beginPath();
+      roundedRect(ctx, 45, 18, 10, 16, 3);
+      shape();
+      ctx.beginPath();
+      ctx.moveTo(22, 40);
+      ctx.quadraticCurveTo(50, 30, 78, 40);
+      ctx.lineTo(50, 82);
+      ctx.closePath();
+      shape();
+      ctx.beginPath();
+      roundedRect(ctx, 20, 36, 60, 9, 4);
+      shape(def.accentHex);
+      ctx.beginPath();
+      ctx.moveTo(14, 58);
+      ctx.lineTo(26, 58);
+      ctx.moveTo(74, 58);
+      ctx.lineTo(86, 58);
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.stroke();
+      break;
+    }
     default: {
       const never: never = id;
       return never;

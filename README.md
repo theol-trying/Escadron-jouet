@@ -65,6 +65,28 @@ puis utiliser un objet, vue cockpit). Les consignes affichent tes propres touche
 Le pouvoir se recharge tout seul (jauge en bas à droite, « Prêt · G » quand il est disponible) et revient plein à
 chaque nouvelle vie ; les bots s’en servent aussi. Pas de pouvoir dans la course ni dans le Premier vol.
 
+### Les objets
+
+Missiles élastiques (à tête chercheuse, x2), bombe à eau, pétard, mine de colle, pile turbo, bulle bouclier, scotch
+réparateur, aimant, et deux petits nouveaux :
+
+- 🎯 **Fléchettes** (x3) : très rapides et tout droit, une piqûre sèche à qui se trouve dans le viseur.
+- 🌀 **Toupie volante** : lente mais tenace, elle tourne en l’air et poursuit l’ennemi le plus proche pendant 10 s
+  (le turbo permet de la semer).
+
+### Les primes
+
+Un avion abattu rapporte 100 points ; en plus :
+
+| Prime | Quand | Gain |
+|---|---|---|
+| 🔥 **Série** | 3, 5, 8 avions abattus sans tomber (puis tous les 4) | +50 / +100 / +150 et un peu de coque (10 / 15 / 20) ; annoncée à tous |
+| 🛑 **Fin de série** | abattre un pilote qui en était à 3 ou plus | +75 ; annoncée à tous |
+| 🤝 **Aide** | avoir touché l’avion dans les 6 s avant qu’un autre l’abatte | +50 et une « aide » au tableau des scores |
+| 🛟 **Sauvetage** | abattre l’ennemi qui venait (moins de 3 s) de toucher un coéquipier | +50 |
+
+Chaque pilote voit ses propres primes au milieu de l’écran, avec un petit carillon.
+
 ### Les pièces
 
 - **Le bureau** — clavier canyon, tiroir tunnel, tours de briques, ventilateur oscillant.
@@ -122,7 +144,7 @@ le départ, une manche gagnée ou perdue, la fin du match, les vagues de la Surv
 - **Caméra vivante** : en vue poursuite, l’image penche un peu avec l’avion et regarde dans le virage ; elle zoome
   d’un coup quand on abat quelqu’un et s’élargit au déclenchement du turbo (inclinaison à couper dans *Paramètres*).
 - **Objets visibles** : chaque avion porte l’objet ramassé — missiles, pétards ou colle sous les ailes (un par usage
-  restant), bombe à eau, pile, bulle, scotch ou aimant sous le ventre. Les objets lancés laissent leur trace (fumée du
+  restant), bombe à eau, pile, bulle, scotch, aimant, fléchettes ou toupie sous le ventre. Les objets lancés laissent leur trace (fumée du
   missile, mèche du pétard, gouttes) et leur fin se voit (pop, explosion et confettis, flaque de colle).
 - **Bonus lisibles** : chaque bonus flottant montre son pictogramme (le même que dans la case objet du HUD), fait un
   « pop » coloré quand quelqu’un le prend et brille pendant la panne.

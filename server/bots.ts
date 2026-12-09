@@ -492,10 +492,13 @@ export function computeBotInput(
       wantsSecondary = true;
     } else if (sim.secondaryPowerUp === 'glue_mine' && enemyDist < 65) {
       wantsSecondary = true;
+    } else if (sim.secondaryPowerUp === 'spinning_top' && nearestEnemy && enemyDist < 260) {
+      wantsSecondary = true;
     } else if (
       (sim.secondaryPowerUp === 'rubber_missile' ||
         sim.secondaryPowerUp === 'firecracker' ||
-        sim.secondaryPowerUp === 'water_bomb') &&
+        sim.secondaryPowerUp === 'water_bomb' ||
+        sim.secondaryPowerUp === 'dart') &&
       nearestEnemy &&
       !obstacleAhead &&
       enemyDist < 185 &&

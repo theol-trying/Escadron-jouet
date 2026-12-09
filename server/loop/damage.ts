@@ -6,6 +6,7 @@ import type { ServerPlayer, ServerRoom } from '../types';
 import type { LoopCallbacks } from './callbacks';
 import { round2 } from './geometry';
 import { isGhost } from './planePower';
+import { awardKillBonuses, noteDamage } from './bounties';
 import type { PlanePowerId } from '../../shared/planePowers';
 
 /** Damage to props and planes: hits, kills, crashes, kill feed. */
@@ -75,6 +76,7 @@ export function applyCombatDamage(
   if (!absorbedBySpawnProtection && attacker) {
     target.lastHitBy = attacker.id;
     target.lastHitAt = now;
+    if (!res.shieldBlocked) noteDamage(target, attacker, now);
   }
 
   callbacks.emitHit(room, {
@@ -103,6 +105,8 @@ export function applyCombatDamage(
         if (heal > 0) attacker.sim.hp = Math.min(attacker.sim.maxHp, attacker.sim.hp + heal);
       }
     }
+    // Streaks, end of streak, assists, rescue (after the line of the kill itself)
+    const killer = attacker && attacker.id !== target.id ? attacker : null;
     callbacks.emitKillFeed(room, {
       id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
       killerName: attacker?.nickname ?? 'Inconnu',
@@ -114,6 +118,7 @@ export function applyCombatDamage(
       ...(powerId ? { powerId } : {}),
       timestamp: now,
     });
+    awardKillBonuses(room, killer, target, now, callbacks);
     callbacks.emitRoomState(room);
   }
 }
@@ -165,6 +170,7 @@ export function handlePlaneCrashDamage(
       hazardNameFr,
       timestamp: now,
     });
+    awardKillBonuses(room, recentAttacker && recentAttacker.id !== player.id ? recentAttacker : null, player, now, callbacks);
     callbacks.emitRoomState(room);
   }
 }

@@ -126,6 +126,9 @@ export function spawnPlayerAtIndex(
   // Every life starts with the plane's power ready
   player.powerCooldown = 0;
   player.powerTimer = 0;
+  // A new life: a new streak, old hits forgotten
+  player.streak = 0;
+  player.recentDamagers = undefined;
   player.inputQueue.length = 0;
   player.lastInput = null;
   player.idleRepeatTime = 0;

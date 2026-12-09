@@ -9,7 +9,7 @@ import {
 } from '../../shared/dayRules';
 import { getPlaneForward } from '../../shared/flightPhysics';
 import type { MapDefinition } from '../../shared/maps/types';
-import { POWERUPS, pickRandomPowerUp } from '../../shared/powerups';
+import { POWERUPS, SPINNING_TOP_SPEED, pickRandomPowerUp } from '../../shared/powerups';
 import type { PowerUpId } from '../../shared/types';
 import { canDamageTarget } from '../../shared/rules';
 import type { ServerPlayer, ServerRoom } from '../types';
@@ -286,6 +286,49 @@ export function activateSecondaryPowerUp(
       radius: 3.5,
       ttl: 1.15,
       maxTtl: 1.15,
+    });
+    return;
+  }
+
+  if (powerUpId === 'dart') {
+    // Straight, very fast, a sharp sting
+    const speed = 620;
+    room.secondaryProjectiles.push({
+      id: room.nextProjectileId++,
+      kind: 'dart',
+      ownerId: player.id,
+      team: player.team,
+      x: player.sim.x + fwd.x * 8,
+      y: player.sim.y + fwd.y * 8,
+      z: player.sim.z + fwd.z * 8,
+      vx: fwd.x * speed,
+      vy: fwd.y * speed,
+      vz: fwd.z * speed,
+      damage: 24,
+      radius: 2.6,
+      ttl: 0.9,
+      maxTtl: 0.9,
+    });
+    return;
+  }
+
+  if (powerUpId === 'spinning_top') {
+    // Slow, but it chases the nearest opponent for a long while (shared steering in secondary.ts)
+    room.secondaryProjectiles.push({
+      id: room.nextProjectileId++,
+      kind: 'spinning_top',
+      ownerId: player.id,
+      team: player.team,
+      x: player.sim.x + fwd.x * 10,
+      y: player.sim.y + fwd.y * 10,
+      z: player.sim.z + fwd.z * 10,
+      vx: fwd.x * SPINNING_TOP_SPEED,
+      vy: fwd.y * SPINNING_TOP_SPEED,
+      vz: fwd.z * SPINNING_TOP_SPEED,
+      damage: 32,
+      radius: 5,
+      ttl: 10,
+      maxTtl: 10,
     });
     return;
   }

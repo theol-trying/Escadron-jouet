@@ -8,13 +8,13 @@ import {
   pickRandomPowerUp,
 } from './powerups';
 
-test('all 8 power-ups are defined with French labels and valid uses', () => {
-  assert.equal(POWERUP_ORDER.length, 8);
+test('all 10 power-ups are defined with French labels and valid uses', () => {
+  assert.equal(POWERUP_ORDER.length, 10);
   for (const id of POWERUP_ORDER) {
     const def = POWERUPS[id];
     assert.ok(def, `missing definition for ${id}`);
     assert.ok(def.nameFr.length >= 4);
-    assert.ok(def.uses >= 1 && def.uses <= 2);
+    assert.ok(def.uses >= 1 && def.uses <= 3);
   }
 });
 

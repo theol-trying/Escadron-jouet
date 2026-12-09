@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, t
 import { PROTOCOL_VERSION } from '../../shared/constants';
 import { MAP_ORDER } from '../../shared/maps/index';
 import { decodeSnapshot, type WireSnapshot } from '../../shared/snapshotCodec';
+import type { MatchBonus } from '../../shared/bounties';
 import type { EnemySignal, KickReason, KillFeedEntry, MapId, PlaneHonk, PlayerCosmetics, QuickMessage, RoomSettings, RoomState } from '../../shared/types';
 import { soundEngine } from '../audio/soundEngine';
 import type { ThreeGameEngine } from '../engine/ThreeGameEngine';
@@ -32,6 +33,8 @@ export interface GameSocketDeps {
   setErrorMessage: Dispatch<SetStateAction<string | null>>;
   setKillFeed: Dispatch<SetStateAction<KillFeedEntry[]>>;
   setQuickChat: Dispatch<SetStateAction<QuickChatLine[]>>;
+  /** Own bonuses (streak, assist…): a short line in the middle of the screen */
+  setBonusNotice: Dispatch<SetStateAction<string | null>>;
   setPaused: Dispatch<SetStateAction<boolean>>;
   setShowHangar: Dispatch<SetStateAction<boolean>>;
   /** The server announced a restart (new version deployed) */
@@ -86,6 +89,7 @@ export function useGameSocket(deps: GameSocketDeps) {
     setErrorMessage,
     setKillFeed,
     setQuickChat,
+    setBonusNotice,
     setPaused,
     setShowHangar,
     setServerRestarting,
@@ -290,6 +294,21 @@ export function useGameSocket(deps: GameSocketDeps) {
       soundEngine.playHonk(h.planeId, { x: h.x, y: h.y, z: h.z });
     };
 
+    // A bonus of ours: a line in the middle of the screen (added to the one still shown) and a chime
+    const onBonus = (b: MatchBonus) => {
+      const name = b.name ?? '';
+      const text =
+        b.kind === 'streak'
+          ? FR.bonus.streak(b.count ?? 0, b.points)
+          : b.kind === 'shutdown'
+            ? FR.bonus.shutdown(name, b.count ?? 0, b.points)
+            : b.kind === 'rescue'
+              ? FR.bonus.rescue(name, b.points)
+              : FR.bonus.assist(name, b.points);
+      setBonusNotice((prev) => (prev ? `${prev} · ${text}` : text).slice(-160));
+      soundEngine.playBonus(b.kind);
+    };
+
     const onRoomError = (msg: string) => {
       setErrorMessage(msg);
     };
@@ -334,6 +353,7 @@ export function useGameSocket(deps: GameSocketDeps) {
     socket.on('game:snapshot', onSnapshot);
     socket.on('game:hit', onHit);
     socket.on('game:killfeed', onKillFeed);
+    socket.on('game:bonus', onBonus);
     socket.on('room:error', onRoomError);
     socket.on('room:kicked', onKicked);
     socket.on('mj:announce', onAnnounce);
@@ -382,6 +402,7 @@ export function useGameSocket(deps: GameSocketDeps) {
       socket.off('game:snapshot', onSnapshot);
       socket.off('game:hit', onHit);
       socket.off('game:killfeed', onKillFeed);
+      socket.off('game:bonus', onBonus);
       socket.off('room:error', onRoomError);
       socket.off('room:kicked', onKicked);
       socket.off('mj:announce', onAnnounce);

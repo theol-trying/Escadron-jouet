@@ -192,6 +192,10 @@ export class RoomManager {
         emitSnapshot: (r, snap) => this.io.to(r.code).emit('game:snapshot', encodeSnapshot(snap)),
         emitHit: (r, ev) => this.io.to(r.code).emit('game:hit', ev),
         emitKillFeed: (r, kf) => this.io.to(r.code).emit('game:killfeed', kf),
+        emitBonus: (r, bonus) => {
+          const p = r.players.get(bonus.playerId);
+          if (p && !p.isBot && p.connected && p.socketId) this.io.to(p.socketId).emit('game:bonus', bonus);
+        },
       });
 
       // The tick that ends a round still sends its update (the last plane shot down is shown down)
@@ -1297,6 +1301,9 @@ export class RoomManager {
       player.propsBroken = 0;
       player.roundWins = 0;
       player.score = 0;
+      player.assists = 0;
+      player.streak = 0;
+      player.recentDamagers = undefined;
       player.lastHitBy = null;
       player.objective = 0;
       player.finishTime = null;
@@ -1364,6 +1371,7 @@ export class RoomManager {
         planeId: p.cosmetics.planeId,
         paintId: p.cosmetics.paintId,
         kills: p.kills,
+        assists: p.assists ?? 0,
         deaths: p.deaths,
         crashes: p.crashes,
         pickups: p.pickups,

@@ -66,6 +66,13 @@ function sharedParts(): Shared {
   const batteryMat = mat('turbo_battery');
   const tapeMat = mat('repair_tape');
   const magnetMat = mat('magnet');
+  const dartMat = mat('dart');
+  const topMat = mat('spinning_top');
+  const topRimMat = accent('spinning_top');
+  const dartShaft = new THREE.CylinderGeometry(0.08, 0.08, 1.5, 5).rotateX(Math.PI / 2);
+  const dartPoint = new THREE.ConeGeometry(0.12, 0.4, 5).rotateX(Math.PI / 2).translate(0, 0, -0.95);
+  const topCone = new THREE.ConeGeometry(0.55, 0.7, 12).rotateX(Math.PI).translate(0, -0.2, 0);
+  const topRim = new THREE.CylinderGeometry(0.6, 0.6, 0.18, 14).translate(0, 0.2, 0);
   // Firecracker: red-orange stick with a band and a dark fuse at the back
   const crackerBody = new THREE.CylinderGeometry(0.28, 0.28, 1.9, 10).rotateX(Math.PI / 2);
   const crackerBand = new THREE.CylinderGeometry(0.3, 0.3, 0.3, 10).rotateX(Math.PI / 2);
@@ -118,6 +125,22 @@ function sharedParts(): Shared {
         return g;
       },
       bubble_shield: () => mesh(bubble, bubbleMat, false),
+      dart: () => {
+        // A little bundle of three darts
+        const g = new THREE.Group();
+        for (const [x, y] of [[-0.18, 0], [0.18, 0], [0, 0.22]]) {
+          const d = new THREE.Group();
+          d.add(mesh(dartShaft, dartMat, false), mesh(dartPoint, silver, false));
+          d.position.set(x, y, 0);
+          g.add(d);
+        }
+        return g;
+      },
+      spinning_top: () => {
+        const g = new THREE.Group();
+        g.add(mesh(topCone, topMat), mesh(topRim, topRimMat, false));
+        return g;
+      },
       repair_tape: () => mesh(tape, tapeMat),
       magnet: () => {
         const g = new THREE.Group();
@@ -190,6 +213,8 @@ export class HeldItemRack {
     if (this.belly && this.shownId === 'water_bomb') {
       const w = Math.sin(elapsedTime * 9) * 0.06;
       this.belly.scale.set(1 + w, 1 - w, 1 + w);
+    } else if (this.belly && this.shownId === 'spinning_top') {
+      this.belly.rotation.y = elapsedTime * 6;
     } else if (this.belly && this.shownId === 'bubble_shield') {
       this.belly.scale.setScalar(1 + Math.sin(elapsedTime * 4) * 0.08);
     } else if (this.shownId === 'glue_mine') {

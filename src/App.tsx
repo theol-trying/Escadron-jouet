@@ -78,6 +78,7 @@ export default function App() {
   const gameMaster = useSyncExternalStore(gameMasterStore.subscribe, gameMasterStore.getState);
   // « Bille dorée trouvée ! » shown a few seconds in flight
   const [marbleNotice, setMarbleNotice] = useState<string | null>(null);
+  const [bonusNotice, setBonusNotice] = useState<string | null>(null);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(() =>
     soundEngine.getSettings()
   );
@@ -237,6 +238,11 @@ export default function App() {
     });
   }, [engineReady]);
   useEffect(() => {
+    if (!bonusNotice) return;
+    const t = window.setTimeout(() => setBonusNotice(null), 2800);
+    return () => window.clearTimeout(t);
+  }, [bonusNotice]);
+  useEffect(() => {
     if (!marbleNotice) return;
     const t = window.setTimeout(() => setMarbleNotice(null), 4000);
     return () => window.clearTimeout(t);
@@ -255,6 +261,7 @@ export default function App() {
     setErrorMessage,
     setKillFeed,
     setQuickChat,
+    setBonusNotice,
     setPaused,
     setShowHangar,
     setServerRestarting,
@@ -412,6 +419,15 @@ export default function App() {
             getSocket().emit('room:voteMap', mapId);
           }}
         />
+      )}
+
+      {inMatch && bonusNotice && (
+        <div
+          data-testid="bonus-notice"
+          className="pointer-events-none fixed left-1/2 top-[22%] z-40 max-w-[90vw] -translate-x-1/2 rounded-full border-2 border-orange-500 bg-orange-50/95 px-5 py-2 text-center text-sm font-black text-orange-900 shadow-lg"
+        >
+          {bonusNotice}
+        </div>
       )}
 
       {inMatch && marbleNotice && (

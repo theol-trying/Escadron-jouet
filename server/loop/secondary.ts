@@ -9,6 +9,7 @@ import { colliderGone, getMoverColliders } from '../../shared/maps/movers';
 import { getEventColliders } from '../../shared/roomEvents';
 import { SPLASH_TARGET } from '../../shared/types';
 import { HEAVY_BOMB } from '../../shared/planePowers';
+import { SPINNING_TOP_SPEED } from '../../shared/powerups';
 import { isGhost } from './planePower';
 
 /**
@@ -32,12 +33,13 @@ export function stepSecondaryProjectiles(
     const prevY = sp.y;
     const prevZ = sp.z;
 
-    if (sp.kind === 'rubber_missile') {
-      // Home gently toward closest valid target
+    if (sp.kind === 'rubber_missile' || sp.kind === 'spinning_top') {
+      // Home toward the closest valid target: gently for the missile, slowly but for long for the top
+      const top = sp.kind === 'spinning_top';
       let bestTarget: ServerPlayer | null = null;
-      let bestDist = 240;
+      let bestDist = top ? 320 : 240;
       for (const cand of allPlayers) {
-        if (!cand.sim.alive) continue;
+        if (!cand.sim.alive || isGhost(cand)) continue;
         if (
           !canDamageTarget(
             room.settings.mode,
@@ -57,12 +59,12 @@ export function stepSecondaryProjectiles(
         }
       }
       if (bestTarget) {
-        const curSpeed = Math.hypot(sp.vx, sp.vy, sp.vz) || 250;
+        const curSpeed = top ? SPINNING_TOP_SPEED : Math.hypot(sp.vx, sp.vy, sp.vz) || 250;
         const tx = bestTarget.sim.x - sp.x;
         const ty = bestTarget.sim.y - sp.y;
         const tz = bestTarget.sim.z - sp.z;
         const tLen = Math.hypot(tx, ty, tz) || 1;
-        const steer = 4.2 * dt;
+        const steer = (top ? 2.4 : 4.2) * dt;
         sp.vx += ((tx / tLen) * curSpeed - sp.vx) * steer;
         sp.vy += ((ty / tLen) * curSpeed - sp.vy) * steer;
         sp.vz += ((tz / tLen) * curSpeed - sp.vz) * steer;
