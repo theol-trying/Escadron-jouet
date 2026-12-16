@@ -1,9 +1,11 @@
 import { PAINT_PALETTES, STICKERS } from '../shared/planes';
 import type { PaintId, PlayerCosmetics, StickerId } from '../shared/types';
 import { MARBLE_TOTAL, isMarbleId } from './goldenMarbles';
+import { localSaveChanged } from './cloudSave/notify';
 
 /**
- * Paints and stickers unlocked by playing, saved on this device only (cosmetic, no server check).
+ * Paints and stickers unlocked by playing, saved on this device (cosmetic, no server check), and in the
+ * online save when the pilot has a « code pilote » (src/cloudSave/).
  * Items without a requirement are available from the start.
  */
 export interface UnlockRequirement {
@@ -48,20 +50,27 @@ export interface UnlockedItem {
 
 const KEY = 'ej_progress';
 
+/** Progress read back from anywhere (this device, the online save): every field checked, null if not one. */
+export function parseProgress(raw: unknown): PlayerProgress | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const p = raw as Partial<PlayerProgress>;
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+  return {
+    matches: n(p.matches),
+    wins: n(p.wins),
+    kills: n(p.kills),
+    challenges: n(p.challenges),
+    marbles: Array.isArray(p.marbles) ? [...new Set(p.marbles.filter(isMarbleId))] : [],
+    kept: Array.isArray(p.kept) ? [...new Set(p.kept.filter((k): k is string => typeof k === 'string' && k.length <= 40))].slice(0, 60) : [],
+  };
+}
+
 export function loadProgress(current: PlayerCosmetics): PlayerProgress {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const p = JSON.parse(raw) as Partial<PlayerProgress>;
-      const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
-      return {
-        matches: n(p.matches),
-        wins: n(p.wins),
-        kills: n(p.kills),
-        challenges: n(p.challenges),
-        marbles: Array.isArray(p.marbles) ? [...new Set(p.marbles.filter(isMarbleId))] : [],
-        kept: Array.isArray(p.kept) ? p.kept.filter((k): k is string => typeof k === 'string') : [],
-      };
+      const p = parseProgress(JSON.parse(raw));
+      if (p) return p;
     }
   } catch {
     // corrupted or unavailable storage: start fresh
@@ -85,6 +94,8 @@ export function saveProgress(p: PlayerProgress): void {
   } catch {
     // storage unavailable: progress simply won't persist
   }
+  // (« Sauvegarde en ligne »: sent a moment later when the pilot has a code)
+  localSaveChanged();
 }
 
 const have = (p: PlayerProgress, kind: UnlockRequirement['kind']) => (kind === 'marbles' ? p.marbles.length : p[kind]);

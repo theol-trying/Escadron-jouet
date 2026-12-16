@@ -1,3 +1,4 @@
+import { localSaveChanged } from '../cloudSave/notify';
 import * as THREE from 'three';
 import type { MapDefinition } from '../../shared/maps/types';
 import {
@@ -187,6 +188,7 @@ function recordRaceTime(mapId: MapId, time: number): { time: number; best: numbe
   if (newRecord) {
     try {
       localStorage.setItem(key, String(time));
+      localSaveChanged();
     } catch {
       // storage unavailable
     }

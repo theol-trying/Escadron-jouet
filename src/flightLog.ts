@@ -1,3 +1,4 @@
+import { localSaveChanged } from './cloudSave/notify';
 import type { GameModeId, MapId } from '../shared/types';
 
 /**
@@ -253,40 +254,62 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >=
 export function loadFlightLog(now: Date): FlightLog {
   const today = dayKey(now);
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || 'null') as Partial<FlightLog> | null;
-    if (raw && typeof raw === 'object') {
-      const t = (raw.totals ?? {}) as Partial<FlightLog['totals']>;
-      const progress: Record<string, number> = {};
-      if (raw.progress && typeof raw.progress === 'object') {
-        for (const [k, v] of Object.entries(raw.progress)) if (CHALLENGE_POOL.some((c) => c.id === k)) progress[k] = num(v);
-      }
-      const log: FlightLog = {
-        day: typeof raw.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.day) ? raw.day : today,
-        progress,
-        done: Array.isArray(raw.done) ? raw.done.filter((d): d is string => typeof d === 'string') : [],
-        streak: num(raw.streak),
-        lastDoneDay: typeof raw.lastDoneDay === 'string' ? raw.lastDoneDay : null,
-        totals: {
-          matches: num(t.matches),
-          wins: num(t.wins),
-          kills: num(t.kills),
-          pickups: num(t.pickups),
-          props: num(t.props),
-          challenges: num(t.challenges),
-          bestScore: num(t.bestScore),
-        },
-        history: Array.isArray(raw.history)
-          ? raw.history
-              .filter((h): h is MatchLogEntry => !!h && typeof h === 'object' && typeof (h as MatchLogEntry).at === 'number')
-              .slice(0, LOG_HISTORY)
-          : [],
-      };
-      return rollDay(log, today);
-    }
+    const log = parseFlightLog(JSON.parse(localStorage.getItem(KEY) || 'null'), today);
+    if (log) return rollDay(log, today);
   } catch {
     // unreadable: start a new log
   }
   return emptyFlightLog(today);
+}
+
+/** A log read back from anywhere (this device, the online save): every field checked, null if not one. */
+export function parseFlightLog(value: unknown, today: string): FlightLog | null {
+  const raw = value as Partial<FlightLog> | null;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const t = (raw.totals ?? {}) as Partial<FlightLog['totals']>;
+  const progress: Record<string, number> = {};
+  if (raw.progress && typeof raw.progress === 'object') {
+    for (const [k, v] of Object.entries(raw.progress)) if (CHALLENGE_POOL.some((c) => c.id === k)) progress[k] = num(v);
+  }
+  const isDay = (d: unknown): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+  return {
+    day: isDay(raw.day) ? raw.day : today,
+    progress,
+    done: Array.isArray(raw.done) ? [...new Set(raw.done.filter((d): d is string => CHALLENGE_POOL.some((c) => c.id === d)))] : [],
+    streak: num(raw.streak),
+    lastDoneDay: isDay(raw.lastDoneDay) ? raw.lastDoneDay : null,
+    totals: {
+      matches: num(t.matches),
+      wins: num(t.wins),
+      kills: num(t.kills),
+      pickups: num(t.pickups),
+      props: num(t.props),
+      challenges: num(t.challenges),
+      bestScore: num(t.bestScore),
+    },
+    history: Array.isArray(raw.history)
+      ? raw.history.map(parseLogEntry).filter((h): h is MatchLogEntry => h !== null).slice(0, LOG_HISTORY)
+      : [],
+  };
+}
+
+/** One line of the history, every field checked (the page shows them). */
+function parseLogEntry(value: unknown): MatchLogEntry | null {
+  const h = value as Partial<MatchLogEntry> | null;
+  // A date the page can show (a far-off one would make the « Carnet » fail to display)
+  if (!h || typeof h !== 'object' || typeof h.at !== 'number' || !(h.at > 0 && h.at <= Date.now() + 86_400_000)) return null;
+  if (typeof h.mode !== 'string' || typeof h.mapId !== 'string') return null;
+  return {
+    at: h.at,
+    mode: h.mode,
+    mapId: h.mapId,
+    rank: num(h.rank),
+    pilots: num(h.pilots),
+    kills: num(h.kills),
+    deaths: num(h.deaths),
+    score: num(h.score),
+    won: h.won === true,
+  };
 }
 
 export function saveFlightLog(log: FlightLog): void {
@@ -295,4 +318,5 @@ export function saveFlightLog(log: FlightLog): void {
   } catch {
     // storage unavailable: the log simply won't persist
   }
+  localSaveChanged();
 }

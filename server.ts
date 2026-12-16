@@ -5,6 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server as SocketIOServer } from 'socket.io';
 import { RoomManager } from './server/roomManager';
+import { createCloudSaveRouter } from './server/cloudSave';
+import { createKvFromEnv } from './server/storage/kv';
 import type { ClientToServerEvents, ServerToClientEvents } from './shared/types';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -109,11 +111,31 @@ async function bootstrap() {
     roomManager.handleConnection(socket);
   });
 
+  // « Sauvegarde en ligne »: Upstash Redis when UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are set
+  const saveStore = createKvFromEnv(process.env, isProd);
+  let saveStoreReachable: boolean | null = null;
+  if (saveStore) {
+    void saveStore.ping().then((ok) => {
+      saveStoreReachable = ok;
+      console.log(
+        saveStore.backend === 'upstash'
+          ? `[sauvegarde] Upstash ${ok ? 'joint' : 'INJOIGNABLE (vérifier les deux variables)'}`
+          : '[sauvegarde] Stockage en mémoire (développement : perdu à l’arrêt du serveur)'
+      );
+    });
+  } else {
+    console.log('[sauvegarde] Sauvegarde en ligne désactivée (variables Upstash absentes)');
+  }
+  app.use('/api/sauvegarde', createCloudSaveRouter(saveStore));
+
   app.get('/healthz', (_req, res) => {
     res.status(200).json({
       ok: true,
       rooms: roomManager.getRoomCount(),
       uptime: Math.round(process.uptime()),
+      // « upstash » / « memoire » / « desactivee », and whether Upstash answered at startup
+      sauvegarde: saveStore ? saveStore.backend : 'desactivee',
+      ...(saveStore?.backend === 'upstash' ? { upstash: saveStoreReachable === null ? 'en cours' : saveStoreReachable ? 'ok' : 'injoignable' } : {}),
     });
   });
 

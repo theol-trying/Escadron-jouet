@@ -4,6 +4,7 @@ import type { AudioSettings } from '../audio/soundEngine';
 import { FR } from '../i18n/fr';
 import type { GameplaySettings } from '../settings/gameplaySettings';
 import { currentAutoLevel } from '../settings/autoQuality';
+import { CloudSavePanel } from './CloudSavePanel';
 
 interface SettingsModalProps {
   audio: AudioSettings;
@@ -341,6 +342,10 @@ export function SettingsModal({
               className="h-5 w-5 shrink-0 accent-sky-500"
             />
           </label>
+        </div>
+
+        <div className="mt-4">
+          <CloudSavePanel />
         </div>
 
         <div className="mt-6 flex items-center justify-between gap-3">

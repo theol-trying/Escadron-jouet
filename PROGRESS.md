@@ -194,6 +194,16 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
               GameMasterModal depuis Paramètres et le 🎩 du salon : salons en direct, retirer / bannir / lever,
               lancer / retour au salon / fermer, prendre la main, message à tous) ; PROTOCOL 20
 
+16/12 : « Sauvegarde en ligne » faite (code pilote de 12 caractères, Paramètres → 💾) : progression, billes, carnet,
+  records, avion et pseudo envoyés dans Upstash Redis (server/storage/kv.ts, client REST sans paquet ; routes
+  server/cloudSave.ts sous /api/sauvegarde ; page src/cloudSave/ + src/components/CloudSavePanel.tsx). Clés
+  « escadron: » + empreinte SHA-256 du code, 13 mois sans écriture = effacée. Sans UPSTASH_REDIS_REST_URL et
+  UPSTASH_REDIS_REST_TOKEN sur Render : désactivée (mémoire en développement). /healthz indique « sauvegarde » et
+  « upstash ». Écriture conditionnelle (base = savedAt vu par la page, 409 + fusion sinon), plafonds par jour
+  (nouvelles sauvegardes, commandes Upstash), adresse via CF-Connecting-IP sur Render.
+  Reste à l'utilisateur : poser les deux variables sur Render (README « Sauvegarde en ligne »).
+  Couvre la piste « Sauvegarde transportable » du point 9.
+
 ➜ REPRENDRE ICI (9/12, suite) : chantier « Go pour » du 9/12 arrêté à la demande de l'utilisateur après le point
   « S : objets, modes et règles du jour » ; on reprendra une prochaine fois au point 7 ci-dessous.
   Fait et en ligne : souris capturée (trait de visée, virage selon l'écart, Clavier seul / Clavier + souris dans la

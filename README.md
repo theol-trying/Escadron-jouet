@@ -226,8 +226,8 @@ Sans la variable (ou avec moins de 16 caractères), le panneau répond que le Ma
 
 ### Progression
 
-Certaines peintures et autocollants se débloquent en jouant (progression enregistrée dans le navigateur ; le hangar
-affiche ce qu’il reste à faire pour chaque objet) :
+Certaines peintures et autocollants se débloquent en jouant (progression enregistrée dans le navigateur, et en ligne
+avec un code pilote, voir « Sauvegarde en ligne » ; le hangar affiche ce qu’il reste à faire pour chaque objet) :
 
 | Objet | Condition |
 |---|---|
@@ -253,6 +253,45 @@ menu pause. L’interface (scores, jauges) n’apparaît pas sur les images.
 
 En fin de match : podium 3D et titres (As du jour, Kamikaze, Ramasse-tout, Démolisseur, Increvable).
 Les seuils se règlent dans [`src/progression.ts`](src/progression.ts).
+
+### Sauvegarde en ligne (code pilote)
+
+La progression vit d’abord **dans le navigateur** (`localStorage`) : un redémarrage ou un redéploiement du serveur
+Render ne l’efface pas, mais vider les données du navigateur, la navigation privée ou un autre appareil repartent de
+zéro. Pour l’éviter, **Paramètres → 💾 Sauvegarde en ligne → Créer mon code pilote** : un code de 12 caractères
+(`ABCD-EFGH-JKMN`, sans O, I ni L) à noter. Sur un autre appareil : **J’ai déjà un code pilote** → **Récupérer**.
+
+- Ce qui part en ligne : compteurs et objets débloqués, billes dorées, carnet de vol, records de course, avion
+  choisi et pseudo. Les réglages (touches, son, graphismes) et les fantômes de course restent sur chaque appareil.
+- Envoi automatique quelques secondes après chaque changement (fin de match, bille trouvée…), et à la fermeture de
+  la page ; à l’ouverture, la sauvegarde en ligne est fusionnée avec celle de l’appareil (on garde le meilleur des
+  deux : compteurs les plus hauts, toutes les billes, meilleur temps de chaque course, tout l’historique).
+- Rien n’est écrasé à l’aveugle : chaque envoi indique la version en ligne sur laquelle l’appareil se base ; si un
+  autre appareil a écrit entre-temps, le serveur la renvoie, la page fusionne puis renvoie.
+- Le serveur ne garde qu’une empreinte (SHA-256) du code, jamais le code lui-même ; qui a le code peut lire et
+  écraser la sauvegarde. Une sauvegarde non mise à jour pendant 13 mois s’efface toute seule.
+- Limites : 20 lectures et 12 écritures par minute et par adresse, 5 nouvelles sauvegardes par jour et par adresse
+  (200 en tout), 16 Ko par sauvegarde et 8 000 commandes Upstash par jour pour tout le jeu (de la marge pour les
+  autres sites sur la même base) ; un envoi identique au précédent ne coûte rien. Sur Render, l’adresse est celle
+  que donne Cloudflare (`CF-Connecting-IP`).
+
+**Brancher Upstash Redis (offre gratuite), une seule fois :**
+
+1. Sur [console.upstash.com](https://console.upstash.com) : la base Redis déjà utilisée par les autres sites convient
+   (toutes les clés du jeu commencent par `escadron:`, aucun mélange). Sinon **Create Database** → Redis, offre
+   **Free**, région proche de celle du service Render.
+2. Dans la page de la base, partie **REST API** : copie **UPSTASH_REDIS_REST_URL** (adresse en `https://…upstash.io`)
+   et **UPSTASH_REDIS_REST_TOKEN** (le jeton complet, pas le « read-only »).
+3. Sur [dashboard.render.com](https://dashboard.render.com) : service **escadron** → **Environment** → **Add
+   Environment Variable** deux fois, avec exactement ces deux noms et ces deux valeurs → **Save Changes** (Render
+   redéploie tout seul).
+4. Vérifier : `https://escadron.onrender.com/healthz` doit afficher `"sauvegarde":"upstash"` et `"upstash":"ok"`
+   (`"injoignable"` : adresse ou jeton erroné). Dans le jeu, le bouton **Créer mon code pilote** apparaît.
+
+Sans ces deux variables, la sauvegarde en ligne est désactivée sur Render (le panneau l’indique, le jeu marche comme
+avant) ; en développement (`npm run dev`), elle utilise un stockage en mémoire perdu à l’arrêt du serveur. Code :
+[`server/storage/kv.ts`](server/storage/kv.ts) (client REST Upstash, sans paquet supplémentaire),
+[`server/cloudSave.ts`](server/cloudSave.ts) (routes `/api/sauvegarde`), [`src/cloudSave/`](src/cloudSave/) (page).
 
 ---
 
@@ -459,7 +498,8 @@ Le projet se déploie en **un seul Web Service Node.js** (client, API et Socket.
    - **Build Command** : `npm ci --include=dev && npm run build`
    - **Start Command** : `npm start`
    - **Health Check Path** : `/healthz`
-   - **Environment Variables** : `NODE_ENV` = `production` (et `MAITRE_DU_JEU_TOKEN`, voir « Maître du jeu »)
+   - **Environment Variables** : `NODE_ENV` = `production` (et `MAITRE_DU_JEU_TOKEN`, voir « Maître du jeu » ;
+     `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, voir « Sauvegarde en ligne »)
 3. Une fois le service **Live**, ouvre son adresse : les joueurs se connectent automatiquement.
 
 Sur l’offre gratuite, le serveur s’endort après ~15 minutes sans joueur et met jusqu’à une minute à repartir ; le jeu

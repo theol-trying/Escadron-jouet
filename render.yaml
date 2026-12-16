@@ -9,3 +9,10 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # Secrets to fill in on the Render dashboard (Environment), never in this file
+      - key: MAITRE_DU_JEU_TOKEN
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false

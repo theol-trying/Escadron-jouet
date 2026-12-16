@@ -1,3 +1,4 @@
+import { localSaveChanged } from '../cloudSave/notify';
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { RoomState } from '../../shared/types';
 import { soundEngine } from '../audio/soundEngine';
@@ -78,6 +79,7 @@ export function useTutorial(engineRef: MutableRefObject<ThreeGameEngine | null>,
     if (active && step === 'done' && !completed) {
       try {
         localStorage.setItem(DONE_KEY, '1');
+        localSaveChanged();
       } catch {
         // storage unavailable
       }

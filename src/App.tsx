@@ -15,6 +15,7 @@ import { HudOverlay, type HudHandle } from './components/HudOverlay';
 import { LobbyView } from './components/LobbyView';
 import { MatchEndModal } from './components/MatchEndModal';
 import { ServerWakeBanner } from './components/ServerWakeBanner';
+import { localSaveChanged } from './cloudSave/notify';
 import { SettingsModal } from './components/SettingsModal';
 import { TitleScreen } from './components/TitleScreen';
 import type { TouchInputState } from './components/TouchControls';
@@ -190,6 +191,7 @@ export default function App() {
   useEffect(() => {
     try {
       localStorage.setItem('ej_nickname', nickname);
+      localSaveChanged();
     } catch {
       // ignore storage errors
     }
@@ -198,6 +200,7 @@ export default function App() {
   useEffect(() => {
     try {
       localStorage.setItem('ej_cosmetics', JSON.stringify(cosmetics));
+      localSaveChanged();
     } catch {
       // ignore storage errors
     }
