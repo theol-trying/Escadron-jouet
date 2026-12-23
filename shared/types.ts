@@ -162,6 +162,8 @@ export interface MatchScoreEntry {
 export interface RoomState {
   code: string;
   phase: RoomPhase;
+  /** The match being played or just finished: a page counts each one once, even reloaded on the podium */
+  matchId?: string | null;
   settings: RoomSettings;
   players: PlayerLobbyInfo[];
   roundNumber: number;

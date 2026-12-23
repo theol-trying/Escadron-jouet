@@ -26,7 +26,7 @@ const eveningKey = (p: ServerPlayer) => (p.isBot ? `b:${p.nickname}` : `h:${p.se
 /** End of a match: one more match for every pilot of it, one more win for its winners. */
 export function recordEveningResult(room: ServerRoom): void {
   if (isTutorial(room.settings.mode)) return;
-  const pilots = Array.from(room.players.values()).filter((p) => !p.enemyKind);
+  const pilots = Array.from(room.players.values()).filter((p) => !p.enemyKind && p.flewInMatch !== false);
   if (pilots.length === 0) return;
   const winners = new Set(
     matchWinnerIds(

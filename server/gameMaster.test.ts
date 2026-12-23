@@ -8,7 +8,6 @@ import {
   BanList,
   addressKey,
   cleanAnnouncement,
-  clientAddress,
   gameMasterTokenFrom,
   tokenMatches,
 } from './gameMaster';
@@ -57,9 +56,7 @@ test('maître du jeu: bans by tab or address, time-limited, can be lifted', () =
   assert.notEqual(addressKey('1.2.3.4'), '1.2.3.4', 'raw address never kept');
 });
 
-test('maître du jeu: address behind the proxy, announcements cleaned', () => {
-  assert.equal(clientAddress({ 'x-forwarded-for': '9.9.9.9, 10.0.0.1' }, '10.0.0.1'), '9.9.9.9');
-  assert.equal(clientAddress({}, '::1'), '::1');
+test('maître du jeu: announcements cleaned', () => {
   assert.equal(cleanAnnouncement('  Bonne\nsoirée   à tous !  '), 'Bonne soirée à tous !');
   assert.equal(cleanAnnouncement('   '), null);
   assert.equal(cleanAnnouncement(12), null);

@@ -37,13 +37,6 @@ export function addressKey(address: string): string {
   return digest(`escadrille:${address}`).toString('hex').slice(0, 24);
 }
 
-/** Address of a socket.io client behind Render's proxy (first entry of x-forwarded-for). */
-export function clientAddress(headers: Record<string, unknown>, fallback: string): string {
-  const fwd = headers['x-forwarded-for'];
-  const first = (Array.isArray(fwd) ? fwd[0] : typeof fwd === 'string' ? fwd : '').split(',')[0].trim();
-  return first || fallback || 'inconnue';
-}
-
 /** Wrong token attempts per address: AUTH_MAX_FAILURES per window, then wait. */
 export class AuthLimiter {
   private failures = new Map<string, { count: number; since: number }>();

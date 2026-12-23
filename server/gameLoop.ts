@@ -108,6 +108,7 @@ export function stepRoomTick(
       continue;
     }
 
+    player.flewInMatch = true;
     const latestInput = stepPlayerFlight(room, player, allPlayers, map, arch, dt, callbacks);
     stepPlanePower(player, dt);
     // « Tout le monde a l'aimant » (règle du jour): every pilot's aura stays on

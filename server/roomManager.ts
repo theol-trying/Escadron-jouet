@@ -9,10 +9,10 @@ import {
   HOST_KICK_BLOCK_MS,
   addressKey,
   cleanAnnouncement,
-  clientAddress,
   gameMasterTokenFrom,
   tokenMatches,
 } from './gameMaster';
+import { clientAddress } from './clientAddress';
 import {
   assignBalancedTeam,
   autoBalanceTeams,
@@ -112,8 +112,6 @@ export class RoomManager {
   /** When each address created its last rooms (key of the address, never the raw one) */
   private readonly roomCreations = new Map<string, number[]>();
   private lastAnnounceAt = 0;
-  /** The shared public room quick play sends everyone to */
-  private mainRoomCode: string | null = null;
   private socketToRoom = new Map<string, { roomCode: string; playerId: string }>();
   private rateBuckets = new Map<string, RateBucket>();
   private io: TypedIO;
@@ -625,7 +623,7 @@ export class RoomManager {
   /** Key of the socket's address (the raw address is never kept). */
   private addressKeyOf(socket: TypedSocket): string {
     const hs = (socket as unknown as { handshake?: { headers?: Record<string, unknown>; address?: string } }).handshake;
-    return addressKey(clientAddress(hs?.headers ?? {}, hs?.address ?? socket.id));
+    return addressKey(clientAddress(hs?.headers ?? {}, hs?.address || socket.id));
   }
 
   /** The host's room and the other human pilot it acts on (null if not allowed). */
@@ -804,9 +802,6 @@ export class RoomManager {
         }
         room = this.createRoom(restore.isPrivate !== false, code);
         this.applySettings(room, restore);
-        if (!room.settings.isPrivate && !(this.mainRoomCode && this.rooms.has(this.mainRoomCode))) {
-          this.mainRoomCode = room.code;
-        }
         restored = true;
       }
       if (!room) {
@@ -814,20 +809,14 @@ export class RoomManager {
         return;
       }
     } else if (mode === 'quick') {
-      // A single public room for now: quick play always brings everyone to the same one, even
-      // while a match is running (newcomers then wait for the next round as spectators)
-      const main = this.mainRoomCode ? this.rooms.get(this.mainRoomCode) : undefined;
-      const humans = main ? Array.from(main.players.values()).filter((p) => !p.isBot).length : 0;
-      if (main && humans < main.settings.maxPlayers) {
-        room = main;
-      } else {
+      room = this.publicRoomFor(sessionToken);
+      if (!room) {
         const refusal = this.roomCreationRefusal(socket, Date.now(), false);
         if (refusal) {
           respond({ ok: false, error: refusal });
           return;
         }
         room = this.createRoom(false);
-        if (!main) this.mainRoomCode = room.code;
       }
     } else {
       const refusal = this.roomCreationRefusal(socket, Date.now(), false);
@@ -852,6 +841,13 @@ export class RoomManager {
     const prevBinding = this.socketToRoom.get(socket.id);
     if (prevBinding && prevBinding.roomCode !== room.code) {
       this.handleLeaveSocket(socket);
+    } else if (prevBinding) {
+      // (a page always sends the same token: another one would leave a pilot nobody flies behind it)
+      const seat = room.players.get(prevBinding.playerId);
+      if (seat && seat.sessionToken !== sessionToken) {
+        respond({ ok: false, error: 'Tu es déjà dans ce salon.' });
+        return;
+      }
     }
 
     // Check reconnect by sessionToken
@@ -900,7 +896,6 @@ export class RoomManager {
     }
 
     const playerId = `p_${Math.random().toString(36).slice(2, 10)}`;
-    const hasHumanHost = Array.from(room.players.values()).some((p) => !p.isBot && p.isHost && p.connected);
 
     const team: TeamId = isTeamMode(room.settings.mode)
       ? assignBalancedTeam(Array.from(room.players.values()))
@@ -913,9 +908,9 @@ export class RoomManager {
       sessionToken,
       socketId: socket.id,
       nickname,
-      isHost: !hasHumanHost,
+      isHost: false,
       isBot: false,
-      ready: !hasHumanHost,
+      ready: false,
       connected: true,
       disconnectedAt: null,
       team,
@@ -962,6 +957,7 @@ export class RoomManager {
       idleTicks: 0,
       extrapolated: 0,
       lastProcessedSeq: 0,
+      flewInMatch: false,
       kills: 0,
       crashes: 0,
       pickups: 0,
@@ -976,6 +972,9 @@ export class RoomManager {
     };
 
     room.players.set(playerId, newPlayer);
+    // Host when the room has none (a host who just dropped keeps the role while it may come back)
+    this.reassignHostIfNeeded(room);
+    newPlayer.ready = newPlayer.isHost;
     this.syncBots(room);
 
     // Joining mid-match: objective modes respawn freely, so fly right away; in elimination modes the
@@ -996,6 +995,26 @@ export class RoomManager {
     if (room.phase === 'playing' || room.phase === 'countdown') {
       socket.emit('game:snapshot', encodeSnapshot(buildCompactSnapshot(room)));
     }
+  }
+
+  /**
+   * Quick play brings everyone together, even while a match is running (newcomers then wait for the next
+   * round as spectators): the public room where this pilot still has a seat, else the fullest one with a
+   * free seat. Undefined when they are all full: a new one opens, and fills up in the same way.
+   */
+  private publicRoomFor(sessionToken: string): ServerRoom | undefined {
+    let best: ServerRoom | undefined;
+    let bestHumans = -1;
+    for (const room of this.rooms.values()) {
+      if (room.settings.isPrivate) continue;
+      const humans = Array.from(room.players.values()).filter((p) => !p.isBot);
+      if (humans.some((p) => p.sessionToken === sessionToken)) return room;
+      if (humans.length < room.settings.maxPlayers && humans.length > bestHumans) {
+        best = room;
+        bestHumans = humans.length;
+      }
+    }
+    return best;
   }
 
   private handleLeaveSocket(socket: TypedSocket): void {
@@ -1022,7 +1041,6 @@ export class RoomManager {
 
   private deleteRoom(code: string): void {
     this.rooms.delete(code);
-    if (this.mainRoomCode === code) this.mainRoomCode = null;
     this.roomErrors.delete(code);
     for (const key of this.hostKicks.keys()) {
       if (key.startsWith(`${code}:`)) this.hostKicks.delete(key);
@@ -1183,8 +1201,9 @@ export class RoomManager {
     }
   }
 
-  private syncBots(room: ServerRoom): void {
-    if (room.phase !== 'lobby') return;
+  /** The bots that fill the room, in the lobby or as a match starts (also straight from the podium). */
+  private syncBots(room: ServerRoom, starting = false): void {
+    if (room.phase !== 'lobby' && !starting) return;
     removeEnemies(room);
     // Remove excess or all bots if disabled (the guided first flight is always solo)
     if (!room.settings.botsEnabled || room.settings.mode === 'tutorial') {
@@ -1329,7 +1348,7 @@ export class RoomManager {
 
   private startMatch(room: ServerRoom): void {
     removeEnemies(room);
-    this.syncBots(room);
+    this.syncBots(room, true);
     if (room.settings.mode === 'survival') {
       for (const p of room.players.values()) p.team = 'blue';
     }
@@ -1357,6 +1376,8 @@ export class RoomManager {
       room.roundHadBothTeams = false;
     }
 
+    room.matchId = `${room.code}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    room.hadRivals = room.players.size > 1;
     room.roundNumber = 1;
     // Survival: a single long round (8 waves)
     room.maxRounds = room.settings.mode === 'survival' ? 1 : 3;
@@ -1374,6 +1395,7 @@ export class RoomManager {
 
     let idx = 0;
     for (const player of room.players.values()) {
+      player.flewInMatch = false;
       player.kills = 0;
       player.deaths = 0;
       player.crashes = 0;
@@ -1445,8 +1467,9 @@ export class RoomManager {
           : {}),
       });
 
-      // The scoreboard is for pilots only
-      if (p.enemyKind) continue;
+      // The scoreboard is for pilots only; at the end, for those who flew in that match (not for
+      // someone who arrives on the podium)
+      if (p.enemyKind || (room.phase === 'match_end' && p.flewInMatch === false)) continue;
       scoreboard.push({
         playerId: p.id,
         nickname: p.nickname,
@@ -1472,6 +1495,7 @@ export class RoomManager {
     return {
       code: room.code,
       phase: room.phase,
+      matchId: room.matchId ?? null,
       settings: { ...room.settings },
       players,
       roundNumber: room.roundNumber,

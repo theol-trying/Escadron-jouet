@@ -201,8 +201,25 @@ Consigne : jeu PC d'abord (pas de priorité téléphone / tactile).
   UPSTASH_REDIS_REST_TOKEN sur Render : désactivée (mémoire en développement). /healthz indique « sauvegarde » et
   « upstash ». Écriture conditionnelle (base = savedAt vu par la page, 409 + fusion sinon), plafonds par jour
   (nouvelles sauvegardes, commandes Upstash), adresse via CF-Connecting-IP sur Render.
-  Reste à l'utilisateur : poser les deux variables sur Render (README « Sauvegarde en ligne »).
+  Les deux variables sont posées sur Render (vérifié le 23/12 : /healthz répond « upstash: ok »).
   Couvre la piste « Sauvegarde transportable » du point 9.
+
+23/12 : revue complète puis 9 bugs corrigés (tests : server/matchFlow.test.ts, server/clientAddress.test.ts,
+  src/countedMatch.test.ts ; PROTOCOL 32) :
+  - un match compte une seule fois, même après F5 sur le podium (matchId dans l'état du salon, src/countedMatch.ts) ;
+    qui arrive sur le podium n'est ni au tableau ni au classement de la soirée (flewInMatch) ; vainqueur calculé
+    comme sur le serveur (matchWinnerIds) ;
+  - bots : délai avant le premier tir compté à chaque manche (roundElapsed, plus l'horloge du salon) ;
+  - pouvoir, objet et tonneau pressés au compte à rebours ou une fois abattu : oubliés (dropQueuedActions) ;
+  - « Rejouer » remet le bon nombre de bots ; un seul hôte même si quelqu'un entre pendant son F5 ;
+  - dernier adversaire parti sans bots : fin du match, victoire de celui qui reste (lastPilotInRoom ; pas en Survie,
+    ni en vol seul voulu) ;
+  - musique revenue à son tempo après une mort subite ;
+  - salons publics pleins : les suivants se retrouvent ensemble dans un second (publicRoomFor) ;
+  - adresse du visiteur : CF-Connecting-IP partout sur Render (server/clientAddress.ts) ;
+  - une page ne peut plus prendre une seconde place dans son salon avec un autre jeton.
+  Proposé ensuite, au choix de l'utilisateur : lisibilité de la salle de bain et des avions lointains, prendre la
+  place d'un bot en arrivant, classements en ligne (Upstash), Coupe de la maison.
 
 ➜ REPRENDRE ICI (9/12, suite) : chantier « Go pour » du 9/12 arrêté à la demande de l'utilisateur après le point
   « S : objets, modes et règles du jour » ; on reprendra une prochaine fois au point 7 ci-dessous.

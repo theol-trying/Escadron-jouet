@@ -1,10 +1,11 @@
 import { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { PlayerCosmetics, RoomState } from '../../shared/types';
-import { isTeamMode } from '../../shared/rules';
+import { isTeamMode, matchWinnerIds } from '../../shared/rules';
 import { music } from '../audio/music';
 import { matchJingle, roundJingle, survivalJingle } from '../audio/jingleScores';
 import { soundEngine } from '../audio/soundEngine';
 import type { ThreeGameEngine } from '../engine/ThreeGameEngine';
+import { claimMatch } from '../countedMatch';
 import { recordMatch, saveProgress, type PlayerProgress, type UnlockedItem } from '../progression';
 import { loadFlightLog, recordMatchInLog, saveFlightLog, type ChallengeDef } from '../flightLog';
 
@@ -58,6 +59,8 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
     const prevPhase = lastPhaseRef.current;
     const phaseChanged = prevPhase !== phase;
     lastPhaseRef.current = phase;
+    // (a round over: the music sped up by the sudden death slows down)
+    if (phaseChanged && phase !== 'playing') music.setIntensity(false);
     if (phaseChanged && phase !== 'match_end') {
       setNewUnlocks([]);
       setNewChallenges([]);
@@ -107,18 +110,12 @@ export function useMatchPhase(deps: MatchPhaseDeps): void {
       document.body.dataset.state = 'gameover';
       soundEngine.stopFlightAudio();
       if (phaseChanged) {
-        // Count the match for unlocks: kills, and a win when first (FFA) or on the winning team
+        // Count the match for unlocks: kills, and a win (same winners as the server's evening board)
         const me = room.scoreboard.find((e) => e.playerId === localPlayerIdRef.current);
-        let wonMatch: boolean | null = null;
-        if (me) {
-          const wins = room.teamRoundWins;
-          const won =
-            room.settings.mode === 'survival'
-              ? wins.blue > 0
-              : isTeamMode(room.settings.mode)
-              ? (me.team === 'red' && wins.red > wins.blue) || (me.team === 'blue' && wins.blue > wins.red)
-              : room.scoreboard[0]?.playerId === me.playerId;
-          wonMatch = won;
+        const won = !!me && matchWinnerIds(room.settings.mode, room.teamRoundWins, room.scoreboard).includes(me.playerId);
+        const wonMatch = me ? won : null;
+        // (once: not again after a reload on the podium)
+        if (me && claimMatch(room.matchId)) {
           // Flight log (this device): history, totals and the daily challenges (not the tutorial)
           let challengesDone = 0;
           if (room.settings.mode !== 'tutorial') {

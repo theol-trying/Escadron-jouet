@@ -931,6 +931,8 @@ export class ThreeGameEngine {
     this.snapshotClock.reset();
     this.destroyedColliderIds.clear();
     this.knownDestroyedProps.clear();
+    // (the music sped up by a sudden death goes back to its normal pace)
+    music.setIntensity(false);
     this.wasSuddenDeath = false;
     for (const group of this.mapHandles.destructibleGroups.values()) {
       group.visible = true;
@@ -1628,12 +1630,22 @@ export class ThreeGameEngine {
     }
   }
 
+  /** Item, power and roll pressed while they cannot be used: forgotten, they never go off later. */
+  public dropQueuedActions(): void {
+    this.inputState.useSecondaryQueued = false;
+    this.inputState.usePowerQueued = false;
+    this.inputState.barrelRollQueued = 0;
+  }
+
   public stepAndSendInput(
     dt: number,
     emitInput: (inp: PlayerInputState) => void,
     canControl: boolean
   ): void {
-    if (this.mode !== 'playing' || !this.localSim || !this.localSim.alive) return;
+    if (this.mode !== 'playing' || !this.localSim || !this.localSim.alive) {
+      this.dropQueuedActions();
+      return;
+    }
 
     const barrelRollDir = canControl ? this.inputState.barrelRollQueued : 0;
     this.inputState.barrelRollQueued = 0;

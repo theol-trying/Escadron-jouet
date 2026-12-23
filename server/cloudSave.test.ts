@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import { SAVE_LIMITS, clientAddress, createCloudSaveRouter, saveStorageKey, type SaveLimits } from './cloudSave';
+import { SAVE_LIMITS, createCloudSaveRouter, saveStorageKey, type SaveLimits } from './cloudSave';
 import { KEY_PREFIX, createKvFromEnv, createMemoryKv, createUpstashKv, type KvStore } from './storage/kv';
 import { SAVE_MAX_BYTES, SAVE_TTL_SECONDS, formatSaveCode, newSaveCode, normalizeSaveCode } from '../shared/saveCode';
 
@@ -168,14 +168,6 @@ test('save routes: switched off without a store, 503 when the store fails, limit
     assert.equal((await post(`${base}/lire`, { code: CODE }, from('9.9.9.9'))).status, 429, 'over the limit');
     assert.equal((await post(`${base}/lire`, { code: CODE }, from('8.8.8.8'))).status, 404, 'another address is not affected');
   });
-});
-
-test('visitor address: Cloudflare header on Render, else the first forwarded one, else the socket', () => {
-  const req = (headers: Record<string, unknown>) => ({ headers, socket: { remoteAddress: '127.0.0.1' } });
-  assert.equal(clientAddress(req({ 'cf-connecting-ip': '5.6.7.8', 'x-forwarded-for': '1.1.1.1, 10.0.0.1' }), true), '5.6.7.8');
-  assert.equal(clientAddress(req({ 'cf-connecting-ip': '5.6.7.8', 'x-forwarded-for': '1.1.1.1, 10.0.0.1' }), false), '1.1.1.1');
-  assert.equal(clientAddress(req({ 'x-forwarded-for': '1.1.1.1, 10.0.0.1' }), true), '1.1.1.1');
-  assert.equal(clientAddress(req({}), true), '127.0.0.1');
 });
 
 test('save routes: a device that missed a newer save gets it back instead of overwriting it', async () => {

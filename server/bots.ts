@@ -133,7 +133,7 @@ export function computeBotInput(
   dt: number,
   elapsedTime: number,
   powerUps: ServerPowerUpPickup[] = [],
-  /** Seconds since the round started (objective modes: zone schedule) */
+  /** Seconds since the round started (opening grace before the first shot; objective modes: zone schedule) */
   roundElapsed = 0,
   /** Sudden death: the giant vacuum (its safe circle shrinks, its nozzle sucks planes in) */
   vacuum: VacuumState | null = null,
@@ -558,9 +558,9 @@ export function computeBotInput(
   }
   const aimY = Math.max(-1, Math.min(1, dotUp * skill.steer * 0.91));
 
-  // Shoot when enemy is in front cone and weapon is cool enough (after 3s opening grace)
+  // Shoot when enemy is in front cone and weapon is cool enough (after the opening grace of each round)
   if (
-    elapsedTime > skill.grace &&
+    roundElapsed > skill.grace &&
     triggerWindow &&
     nearestEnemy &&
     !obstacleAhead &&
@@ -573,7 +573,7 @@ export function computeBotInput(
   }
 
   // Smart secondary power-up usage
-  if (elapsedTime > 4.0 && sim.secondaryPowerUp && sim.secondaryCooldown <= 0) {
+  if (roundElapsed > 4.0 && sim.secondaryPowerUp && sim.secondaryCooldown <= 0) {
     if (sim.secondaryPowerUp === 'repair_tape' && sim.hp < sim.maxHp * 0.7) {
       wantsSecondary = true;
     } else if (sim.secondaryPowerUp === 'bubble_shield' && enemyDist < 120) {
@@ -608,7 +608,7 @@ export function computeBotInput(
   // The plane's own power (shared/planePowers.ts), when it helps
   let wantsPower = false;
   const power = planePower(bot.cosmetics.planeId);
-  if (power && !bot.enemyKind && powersAllowed(settings.mode) && elapsedTime > 4 && (bot.powerCooldown ?? 0) <= 0 && nearestEnemy) {
+  if (power && !bot.enemyKind && powersAllowed(settings.mode) && roundElapsed > 4 && (bot.powerCooldown ?? 0) <= 0 && nearestEnemy) {
     if (power.id === 'rafale') wantsPower = enemyDist < skill.fireRange && shotDot > 0.9 && !obstacleAhead;
     else if (power.id === 'rewind') wantsPower = sim.overheated || sim.heat > 75 || sim.hp < sim.maxHp * 0.6;
     else if (power.id === 'ghost' || power.id === 'rotor_shield') wantsPower = sim.hp < sim.maxHp * 0.65 && enemyDist < 130;

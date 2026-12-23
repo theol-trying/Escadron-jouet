@@ -12,6 +12,7 @@ import {
   checkObjectiveRound,
   getRaceCourse,
   isObjectiveMode,
+  isSurvival,
   isTutorial,
   respawnsFreely,
   roundDuration,
@@ -149,6 +150,17 @@ export function spawnPlayerAtIndex(
   player.dtBudget = 0.05;
 }
 
+/**
+ * The only pilot left when all the others have left the room (bots off): nobody to play against any
+ * more, the round and the match end there. Null otherwise, in « Survie » (a team against the waves), in
+ * the guided first flight, and in a match started alone (free flight).
+ */
+export function lastPilotInRoom(room: ServerRoom): ServerPlayer | null {
+  if (!room.hadRivals || isTutorial(room.settings.mode) || isSurvival(room.settings.mode)) return null;
+  const pilots = Array.from(room.players.values()).filter((p) => !p.enemyKind);
+  return pilots.length === 1 ? pilots[0] : null;
+}
+
 /** Between rounds: next round (everyone back at a spawn point) or end of the match. */
 export function stepRoundEnd(room: ServerRoom, dt: number, callbacks: LoopCallbacks): void {
   room.roundEndTimer -= dt;
@@ -166,7 +178,7 @@ export function stepRoundEnd(room: ServerRoom, dt: number, callbacks: LoopCallba
     // the match when a single pilot remains — otherwise the next round could only end on the timer.
     const teamsPlayable =
       matchOver || !isTeams || ensureBothTeams(Array.from(room.players.values()));
-    if (matchOver || !teamsPlayable) {
+    if (matchOver || !teamsPlayable || lastPilotInRoom(room)) {
       // (« Contagion »: everyone back in their own plane for the podium)
       restoreHomePlanes(room);
       room.phase = 'match_end';
@@ -263,9 +275,19 @@ export function settleRound(
 ): void {
   // The guided first flight never ends on its own (the pilot leaves when done)
   if (isTutorial(room.settings.mode)) return;
-  if (decided === null) return;
+  if (allPlayers.length > 1) room.hadRivals = true;
+  const alone = lastPilotInRoom(room);
+  if (decided === null && !alone) return;
   const objectiveMode = isObjectiveMode(room.settings.mode);
-  const outcome = decided
+  const inTeams = isTeamMode(room.settings.mode) || room.settings.mode === 'contagion';
+  const outcome = alone
+    ? {
+        finished: true,
+        winnerId: inTeams ? null : alone.id,
+        winnerTeam: inTeams ? alone.team : ('none' as const),
+        winnerName: alone.nickname,
+      }
+    : decided
     ? decided
     : objectiveMode
     ? {
@@ -313,7 +335,7 @@ export function settleRound(
       // (« Contagion »: the last pilot stung down)
       (room.settings.mode === 'contagion' && outcome.winnerTeam === 'red');
     room.finalBlow =
-      elimination && last && room.elapsedTime - last.at < FINAL_BLOW_WINDOW
+      !alone && elimination && last && room.elapsedTime - last.at < FINAL_BLOW_WINDOW
         ? { victimId: last.victimId, killerId: last.killerId }
         : null;
     room.roundEndTimer = room.finalBlow ? ROUND_END_WITH_REPLAY : 3.6;
@@ -323,7 +345,11 @@ export function settleRound(
       winnerName: outcome.winnerName,
     };
 
-    if (room.settings.mode === 'contagion') {
+    if (alone) {
+      if (isTeamMode(room.settings.mode) && alone.team !== 'none') room.teamRoundWins[alone.team]++;
+      alone.roundWins++;
+      alone.score += 250;
+    } else if (room.settings.mode === 'contagion') {
       // Pilots still flying when the timer ends, or the patients zéro when nobody is left
       for (const p of allPlayers) {
         if (p.enemyKind) continue;

@@ -178,7 +178,8 @@ le départ, une manche gagnée ou perdue, la fin du match, les vagues de la Surv
 ### Salon, invitations
 
 - **Partie rapide** : tout le monde arrive dans le même salon public, même en cours de match (on regarde la manche en
-  cours, puis on rejoint le combat à la suivante ; en course et au roi du ciel, on vole tout de suite). Ce salon
+  cours, puis on rejoint le combat à la suivante ; en course et au roi du ciel, on vole tout de suite). S’il est plein, un second
+  s’ouvre et les suivants s’y retrouvent. Ce salon
   **vit tout seul** : la partie démarre d’elle-même 25 secondes après l’arrivée du premier pilote (5 secondes dès que
   tous les invités sont prêts), et les pilotes **votent pour la pièce suivante** parmi trois (dans le salon avant la
   première partie, puis sur le podium, 16 secondes, avant un court retour au salon de 12 secondes) ; sans vote, la

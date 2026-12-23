@@ -77,13 +77,13 @@ function makePlane(id: string, isBot: boolean, x: number, y: number, z: number, 
 }
 
 /** Bot on a clear desk spawn lane, enemy straight ahead at `dist`; returns whether it shoots. */
-function firesAt(difficulty: BotDifficulty, dist: number, elapsed = 10): boolean {
+function firesAt(difficulty: BotDifficulty, dist: number, elapsed = 10, roundElapsed = elapsed): boolean {
   const spawn = MAPS.desk.spawns[0];
   const bot = makePlane('bot_a', true, spawn.x, spawn.y, spawn.z, spawn.yaw);
   const fwd = getPlaneForward(bot.sim);
   const enemy = makePlane('human', false, spawn.x + fwd.x * dist, spawn.y, spawn.z + fwd.z * dist, spawn.yaw);
   const settings = { ...DEFAULT_ROOM_SETTINGS, botDifficulty: difficulty };
-  return computeBotInput(bot, [bot, enemy], settings, MAPS.desk, 1 / 30, elapsed, []).fire;
+  return computeBotInput(bot, [bot, enemy], settings, MAPS.desk, 1 / 30, elapsed, [], roundElapsed).fire;
 }
 
 test('bot difficulty: expert shoots from farther away, easy needs to be closer and fires in bursts', () => {
@@ -103,6 +103,8 @@ test('bot difficulty: expert shoots from farther away, easy needs to be closer a
   // Opening grace: easy bots wait longer before shooting
   assert.equal(firesAt('easy', 120, BOT_SKILL.normal.grace + 0.5), false);
   assert.equal(firesAt('normal', 120, BOT_SKILL.normal.grace + 0.5), true);
+  // …at every round: the room's own clock never goes back to 0
+  assert.equal(firesAt('normal', 120, 100, 1), false);
 });
 
 test('sudden death: a bot caught outside the shrinking circle flies back in instead of circling out there', () => {

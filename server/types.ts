@@ -137,6 +137,8 @@ export interface ServerPlayer {
   contagionRound?: number;
   botThinkTimer?: number;
   botTargetId?: string | null;
+  /** In the air at least once since the match started (undefined: unknown, counted as such) */
+  flewInMatch?: boolean;
   ready: boolean;
   connected: boolean;
   disconnectedAt: number | null;
@@ -191,6 +193,10 @@ export interface ServerRoom {
   suddenDeath: boolean;
   suddenDeathElapsed: number;
   roundHadBothTeams: boolean;
+  /** The match being played or just finished (new at each start) */
+  matchId?: string;
+  /** Several pilots have been in this match: the last one left in the room ends it */
+  hadRivals?: boolean;
   /** Race: round time of the first finisher (starts the finish grace period) */
   raceFirstFinishAt: number | null;
   teamRoundWins: { red: number; blue: number };
